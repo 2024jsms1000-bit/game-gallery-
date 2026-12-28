@@ -320,55 +320,41 @@ async function main() {
     // 제출 폴더가 비어 있으면 기존 게임을 삭제하지 않고 유지한다.
     console.log("제출 파일이 없어 기존 게임 목록을 보존합니다.");
 
-    for (const g of prev) {
-      if (overrides[g.id]?.hide === true) {
-        skipped.push({
-          sourceName: g.sourceName,
-          driveId: g.driveId,
-          reason: "교사가 숨김",
-          studentNo: g.studentNo,
-          name: g.name,
-        });
-      } else {
-        games.push({
-          ...g,
-          buf: null,
-          isNew: false,
-          isChanged: false,
-        });
-      }
-    }
-  } else {
-    for (const g of results) {
-      const o = overrides[g.id];
-      if (o && typeof o.title === "string" && o.title.trim()) {
-        g.title = o.title.trim();
-      }
-      if (o && o.hide === true) {
-        skipped.push({
-          sourceName: g.sourceName,
-          driveId: g.driveId,
-          reason: "교사가 숨김",
-        });
-      } else {
-        games.push(g);
-      }
-    }
+    const games = [];
 
-    for (const g of kept) {
-      if (overrides[g.id]?.hide === true) {
-        skipped.push({
-          sourceName: g.sourceName,
-          driveId: g.driveId,
-          reason: "교사가 숨김",
-        });
-      } else {
-        games.push({ ...g, buf: null });
-      }
-    }
+for (const g of results) {
+  const o = overrides[g.id];
+
+  if (o && typeof o.title === "string" && o.title.trim()) {
+    g.title = o.title.trim();
   }
 
-  games.sort((a, b) => a.studentNo.localeCompare(b.studentNo) || a.id.localeCompare(b.id));
+  if (o && o.hide === true) {
+    skipped.push({
+      sourceName: g.sourceName,
+      driveId: g.driveId,
+      reason: "교사가 숨김",
+    });
+  } else {
+    games.push(g);
+  }
+}
+
+for (const g of kept) {
+  if (overrides[g.id]?.hide === true) {
+    skipped.push({
+      sourceName: g.sourceName,
+      driveId: g.driveId,
+      reason: "교사가 숨김",
+    });
+  } else {
+    games.push({ ...g, buf: null });
+  }
+}
+
+games.sort((a, b) =>
+  a.studentNo.localeCompare(b.studentNo) || a.id.localeCompare(b.id)
+);
   skipped.sort((a, b) => a.sourceName.localeCompare(b.sourceName));
 
   // 5. 쓰기
