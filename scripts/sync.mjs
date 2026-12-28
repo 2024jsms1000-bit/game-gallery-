@@ -313,50 +313,48 @@ async function main() {
     finish(c, id, now, null);
   }
 
-   // overrides
+     // overrides
   const games = [];
 
   if (sources.length === 0) {
-    // 제출 폴더가 비어 있으면 기존 게임을 삭제하지 않고 유지한다.
-    console.log("제출 파일이 없어 기존 게임 목록을 보존합니다.");
-
-    const games = [];
-
-for (const g of results) {
-  const o = overrides[g.id];
-
-  if (o && typeof o.title === "string" && o.title.trim()) {
-    g.title = o.title.trim();
-  }
-
-  if (o && o.hide === true) {
-    skipped.push({
-      sourceName: g.sourceName,
-      driveId: g.driveId,
-      reason: "교사가 숨김",
-    });
+    console.log("제출 폴더가 비어 있어 기존 게임 목록을 삭제합니다.");
   } else {
-    games.push(g);
-  }
-}
+    for (const g of results) {
+      const o = overrides[g.id];
 
-for (const g of kept) {
-  if (overrides[g.id]?.hide === true) {
-    skipped.push({
-      sourceName: g.sourceName,
-      driveId: g.driveId,
-      reason: "교사가 숨김",
-    });
-  } else {
-    games.push({ ...g, buf: null });
-  }
-}
+      if (o && typeof o.title === "string" && o.title.trim()) {
+        g.title = o.title.trim();
+      }
 
-games.sort((a, b) =>
-  a.studentNo.localeCompare(b.studentNo) || a.id.localeCompare(b.id)
-);
+      if (o && o.hide === true) {
+        skipped.push({
+          sourceName: g.sourceName,
+          driveId: g.driveId,
+          reason: "교사가 숨김",
+        });
+      } else {
+        games.push(g);
+      }
+    }
+
+    for (const g of kept) {
+      if (overrides[g.id]?.hide === true) {
+        skipped.push({
+          sourceName: g.sourceName,
+          driveId: g.driveId,
+          reason: "교사가 숨김",
+        });
+      } else {
+        games.push({ ...g, buf: null });
+      }
+    }
+  }
+
+  games.sort((a, b) =>
+    a.studentNo.localeCompare(b.studentNo) || a.id.localeCompare(b.id)
+  );
+
   skipped.sort((a, b) => a.sourceName.localeCompare(b.sourceName));
-
   // 5. 쓰기
   await mkdir(PLAY_DIR, { recursive: true });
   await mkdir(path.dirname(GAMES_JSON), { recursive: true });
