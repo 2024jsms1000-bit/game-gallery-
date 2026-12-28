@@ -205,6 +205,7 @@ async function main() {
   for (const n of inboxNames) sources.push({ driveId: `local:${n}`, sourceName: n, localPath: path.join(INBOX_DIR, n) });
 
   // 2~3. 내려받기 + 해석
+  console.log("동기화 대상 파일:", sources.map(s => s.sourceName).join(", ") || "없음");
   const skipped = [];
   const kept = []; // 내려받기 실패했지만 이전 결과를 유지하는 항목
   const cur = [];
