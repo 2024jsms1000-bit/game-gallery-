@@ -95,7 +95,8 @@ async function listFolder(folderId) {
   const re = /id="entry-([\w-]+)"[\s\S]*?class="flip-entry-title">([^<]*)<(?:(?!id="entry-)[\s\S])*?flip-entry-last-modified"><div>([^<]*)</g;
   let m;
   while ((m = re.exec(html))) entries.push({ driveId: m[1], sourceName: decodeEntities(m[2]).trim(), mtime: parseClock(m[3]) });
-  if (entries.length === 0) throw new Error("폴더에서 항목을 하나도 찾지 못함 (공유 설정 또는 화면 구조 변경 가능성)");
+  // 폴더가 비어 있으면 빈 목록으로 반환한다.
+  // 기존 게임 데이터는 아래 단계에서 별도로 보존한다.
   return entries.filter((e) => /\.html$/i.test(e.sourceName));
 }
 
@@ -311,17 +312,59 @@ async function main() {
     finish(c, id, now, null);
   }
 
-  // overrides
+   // overrides
   const games = [];
-  for (const g of results) {
-    const o = overrides[g.id];
-    if (o && typeof o.title === "string" && o.title.trim()) g.title = o.title.trim();
-    if (o && o.hide === true) skipped.push({ sourceName: g.sourceName, driveId: g.driveId, reason: "교사가 숨김" });
-    else games.push(g);
-  }
-  for (const g of kept) {
-    if (overrides[g.id]?.hide === true) skipped.push({ sourceName: g.sourceName, driveId: g.driveId, reason: "교사가 숨김" });
-    else games.push({ ...g, buf: null });
+
+  if (sources.length === 0) {
+    // 제출 폴더가 비어 있으면 기존 게임을 삭제하지 않고 유지한다.
+    console.log("제출 파일이 없어 기존 게임 목록을 보존합니다.");
+
+    for (const g of prev) {
+      if (overrides[g.id]?.hide === true) {
+        skipped.push({
+          sourceName: g.sourceName,
+          driveId: g.driveId,
+          reason: "교사가 숨김",
+          studentNo: g.studentNo,
+          name: g.name,
+        });
+      } else {
+        games.push({
+          ...g,
+          buf: null,
+          isNew: false,
+          isChanged: false,
+        });
+      }
+    }
+  } else {
+    for (const g of results) {
+      const o = overrides[g.id];
+      if (o && typeof o.title === "string" && o.title.trim()) {
+        g.title = o.title.trim();
+      }
+      if (o && o.hide === true) {
+        skipped.push({
+          sourceName: g.sourceName,
+          driveId: g.driveId,
+          reason: "교사가 숨김",
+        });
+      } else {
+        games.push(g);
+      }
+    }
+
+    for (const g of kept) {
+      if (overrides[g.id]?.hide === true) {
+        skipped.push({
+          sourceName: g.sourceName,
+          driveId: g.driveId,
+          reason: "교사가 숨김",
+        });
+      } else {
+        games.push({ ...g, buf: null });
+      }
+    }
   }
 
   games.sort((a, b) => a.studentNo.localeCompare(b.studentNo) || a.id.localeCompare(b.id));
