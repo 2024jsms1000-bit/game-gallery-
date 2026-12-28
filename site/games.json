@@ -1,19 +1,5 @@
 {
-  "updatedAt": "2026-12-28T13:39:11.079Z",
-  "games": [
-    {
-      "id": "3100",
-      "studentNo": "3100",
-      "name": "김지사",
-      "title": "Neon Stack - 네온 블록 스태킹",
-      "file": "3100.html",
-      "driveId": "13X52S0AnvrWKz2ZlJnw-fNzyxiFwBiqK",
-      "sourceName": "3100김지사.html",
-      "hash": "6e8bdb757aac156f",
-      "size": 40168,
-      "addedAt": "2026-12-28T13:39:11.079Z",
-      "updatedAt": "2026-12-28T13:39:11.079Z"
-    }
-  ],
+  "updatedAt": "2026-12-28T14:19:43.701Z",
+  "games": [],
   "rejected": []
 }
