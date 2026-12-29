@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>꿀벌 기분 시뮬레이터</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Cute Korean Font (Jua & Gowun Dodum) -->
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Gowun Dodum', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+
+        /* 배경 낮/밤 전환 */
+        .sky-day {
+            background: linear-gradient(180deg, #7dd3fc 0%, #bae6fd 45%, #fef9c3 85%, #dcfce7 100%);
+        }
+        .sky-night {
+            background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 50%, #312e81 85%, #1e293b 100%);
+        }
+
+        /* 구름 흘러가기 애니메이션 */
+        @keyframes floatCloud {
+            0% { transform: translateX(-150px); }
+            100% { transform: translateX(calc(100vw + 150px)); }
+        }
+        .cloud-1 { animation: floatCloud 35s linear infinite; }
+        .cloud-2 { animation: floatCloud 48s linear infinite; animation-delay: -18s; }
+        .cloud-3 { animation: floatCloud 60s linear infinite; animation-delay: -32s; }
+
+        /* 별 반짝임 */
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+        .star { animation: twinkle 2.5s ease-in-out infinite; }
+
+        /* 꽃 흔들림 */
+        @keyframes sway {
+            0%, 100% { transform: rotate(-6deg); }
+            50% { transform: rotate(6deg); }
+        }
+        .flower-sway {
+            transform-origin: bottom center;
+            animation: sway 3s ease-in-out infinite;
+        }
+
+        /* 꿀벌 날갯짓 */
+        @keyframes wingLeft {
+            0%, 100% { transform: rotate(-15deg) scaleY(1); }
+            50% { transform: rotate(-45deg) scaleY(0.5); }
+        }
+        @keyframes wingRight {
+            0%, 100% { transform: rotate(15deg) scaleY(1); }
+            50% { transform: rotate(45deg) scaleY(0.5); }
+        }
+        .wing-l {
+            transform-origin: 95px 72px;
+            animation: wingLeft 0.1s ease-in-out infinite;
+        }
+        .wing-r {
+            transform-origin: 125px 72px;
+            animation: wingRight 0.1s ease-in-out infinite;
+        }
+        .sleeping .wing-l, .sleeping .wing-r {
+            animation-duration: 1.5s;
+        }
+
+        /* 꿀벌 기본 떠다니기 */
+        @keyframes beeHover {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-16px) rotate(2deg); }
+        }
+        .bee-hover {
+            animation: beeHover 2.2s ease-in-out infinite;
+        }
+
+        /* 꿀벌 춤추기 */
+        @keyframes beeDance {
+            0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+            20% { transform: translate(-35px, -25px) rotate(-18deg) scale(1.08); }
+            40% { transform: translate(35px, -10px) rotate(18deg) scale(1.08); }
+            60% { transform: translate(-25px, 15px) rotate(-12deg) scale(1.05); }
+            80% { transform: translate(25px, -20px) rotate(15deg) scale(1.1); }
+            100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+        }
+        .bee-dance {
+            animation: beeDance 0.8s ease-in-out infinite !important;
+        }
+
+        /* 꿀벌 낮잠 자기 */
+        @keyframes beeSleep {
+            0%, 100% { transform: translateY(15px) rotate(-8deg); }
+            50% { transform: translateY(24px) rotate(-5deg); }
+        }
+        .bee-sleep {
+            animation: beeSleep 3s ease-in-out infinite !important;
+        }
+
+        /* 꿀벌 털기/샤워 */
+        @keyframes beeShake {
+            0%, 100% { transform: translateX(0) rotate(0deg); }
+            20% { transform: translateX(-10px) rotate(-8deg); }
+            40% { transform: translateX(10px) rotate(8deg); }
+            60% { transform: translateX(-10px) rotate(-8deg); }
+            80% { transform: translateX(10px) rotate(8deg); }
+        }
+        .bee-shake {
+            animation: beeShake 0.4s ease-in-out infinite !important;
+        }
+
+        /* 파티클(하트, 꿀, Zzz, 물방울) 떠오르기 */
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(0.7); }
+            50% { opacity: 1; transform: translateY(-45px) scale(1.2); }
+            100% { opacity: 0; transform: translateY(-90px) scale(0.9); }
+        }
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            animation: floatUp 1.2s ease-out forwards;
+            z-index: 40;
+        }
+
+        /* 말풍선 팝 */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            70% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .bubble-pop {
+            animation: popIn 0.3s ease-out;
+        }
+
+        /* 버튼 3D 버블 효과 */
+        .game-btn {
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.12);
+        }
+        .game-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.12);
+        }
+        .game-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            transform: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col justify-between relative sky-day transition-colors duration-1000" id="sky-bg">
+
+    <!-- 밤하늘 별들 (낮잠 모드 시 표시) -->
+    <div id="stars-layer" class="absolute inset-0 pointer-events-none opacity-0 transition-opacity duration-1000 z-0"></div>
+
+    <!-- 해 & 달 -->
+    <div id="celestial-body" class="absolute top-6 right-8 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-yellow-300 shadow-[0_0_40px_rgba(253,224,71,0.8)] transition-all duration-1000 z-0 flex items-center justify-center">
+        <div id="moon-crater" class="hidden w-12 h-12 rounded-full bg-indigo-900/20 -translate-x-2 -translate-y-1"></div>
+    </div>
+
+    <!-- 구름 레이어 -->
+    <div id="clouds-layer" class="absolute inset-0 pointer-events-none overflow-hidden z-0 transition-opacity duration-1000">
+        <div class="cloud-1 absolute top-12 opacity-90">
+            <svg width="110" height="50" viewBox="0 0 110 50" fill="white">
+                <path d="M25,40 Q10,40 10,28 Q10,18 22,18 Q26,5 42,5 Q58,5 62,18 Q72,12 84,18 Q98,18 98,30 Q98,40 84,40 Z"/>
+            </svg>
+        </div>
+        <div class="cloud-2 absolute top-28 opacity-80 scale-75">
+            <svg width="110" height="50" viewBox="0 0 110 50" fill="white">
+                <path d="M25,40 Q10,40 10,28 Q10,18 22,18 Q26,5 42,5 Q58,5 62,18 Q72,12 84,18 Q98,18 98,30 Q98,40 84,40 Z"/>
+            </svg>
+        </div>
+        <div class="cloud-3 absolute top-20 opacity-75 scale-110">
+            <svg width="110" height="50" viewBox="0 0 110 50" fill="white">
+                <path d="M25,40 Q10,40 10,28 Q10,18 22,18 Q26,5 42,5 Q58,5 62,18 Q72,12 84,18 Q98,18 98,30 Q98,40 84,40 Z"/>
+            </svg>
+        </div>
+    </div>
+
+    <!-- 상단 헤더: 타이틀, 점수(꿀/레벨), 상태 게이지 -->
+    <header class="relative z-20 w-full max-w-2xl mx-auto px-3 pt-3 sm:pt-4">
+        <div class="bg-white/80 backdrop-blur-md rounded-3xl p-3 sm:p-4 shadow-lg border-2 border-amber-200/80">
+            <!-- 타이틀 & 레벨/꿀 카운터 -->
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl sm:text-3xl">🐝</span>
+                    <div>
+                        <h1 class="font-jua text-lg sm:text-2xl text-amber-800 leading-none">꿀벌 기분 시뮬레이터</h1>
+                        <p class="text-xs text-amber-700/80 font-bold" id="mood-badge">현재 기분: 행복해요! 😊</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="bg-amber-100 border border-amber-300 rounded-2xl px-2.5 py-1 text-center shadow-inner">
+                        <span class="text-[10px] text-amber-700 block leading-none font-bold">레벨</span>
+                        <span class="font-jua text-amber-900 text-sm sm:text-base" id="level-text">Lv.1</span>
+                    </div>
+                    <div class="bg-yellow-100 border border-yellow-400 rounded-2xl px-3 py-1 flex items-center gap-1 shadow-inner">
+                        <span class="text-base">🍯</span>
+                        <span class="font-jua text-amber-900 text-sm sm:text-base" id="honey-text">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 상태 게이지 4종 -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+                <!-- 기분 -->
+                <div class="bg-pink-50/90 rounded-2xl p-2 border border-pink-200">
+                    <div class="flex justify-between text-xs font-bold text-pink-700 mb-1">
+                        <span>💖 기분</span>
+                        <span id="val-mood">80%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-pink-200/70 rounded-full overflow-hidden">
+                        <div id="bar-mood" class="h-full bg-gradient-to-r from-pink-400 to-rose-500 rounded-full transition-all duration-300" style="width: 80%;"></div>
+                    </div>
+                </div>
+                <!-- 배부름 -->
+                <div class="bg-amber-50/90 rounded-2xl p-2 border border-amber-200">
+                    <div class="flex justify-between text-xs font-bold text-amber-700 mb-1">
+                        <span>🍯 배부름</span>
+                        <span id="val-hunger">75%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-amber-200/70 rounded-full overflow-hidden">
+                        <div id="bar-hunger" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full transition-all duration-300" style="width: 75%;"></div>
+                    </div>
+                </div>
+                <!-- 에너지 -->
+                <div class="bg-emerald-50/90 rounded-2xl p-2 border border-emerald-200">
+                    <div class="flex justify-between text-xs font-bold text-emerald-700 mb-1">
+                        <span>⚡ 에너지</span>
+                        <span id="val-energy">85%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-emerald-200/70 rounded-full overflow-hidden">
+                        <div id="bar-energy" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full transition-all duration-300" style="width: 85%;"></div>
+                    </div>
+                </div>
+                <!-- 청결도 -->
+                <div class="bg-sky-50/90 rounded-2xl p-2 border border-sky-200">
+                    <div class="flex justify-between text-xs font-bold text-sky-700 mb-1">
+                        <span>✨ 청결도</span>
+                        <span id="val-clean">80%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-sky-200/70 rounded-full overflow-hidden">
+                        <div id="bar-clean" class="h-full bg-gradient-to-r from-sky-400 to-blue-500 rounded-full transition-all duration-300" style="width: 80%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 중앙 무대: 말풍선 & 꿀벌 캐릭터 & 꽃밭 미니게임 영역 -->
+    <main id="stage" class="relative z-10 flex-1 flex flex-col items-center justify-center w-full overflow-hidden px-4">
+        <!-- 파티클 생성 컨테이너 -->
+        <div id="particle-container" class="absolute inset-0 pointer-events-none"></div>
+        <!-- 클릭 가능한 꽃 스폰 컨테이너 (꽃가루 모으기 시 등장) -->
+        <div id="flower-game-layer" class="absolute inset-0 z-20 pointer-events-none"></div>
+
+        <!-- 귀여운 말풍선 -->
+        <div id="speech-bubble" class="relative bg-white/95 border-2 border-amber-300 rounded-3xl px-5 py-2.5 shadow-md mb-4 max-w-xs sm:max-w-sm text-center bubble-pop z-10">
+            <p id="speech-text" class="font-jua text-amber-900 text-base sm:text-lg">윙윙~ 오늘 날씨가 정말 좋아요!</p>
+            <div class="absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-4 h-4 bg-white border-r-2 border-b-2 border-amber-300 rotate-45"></div>
+        </div>
+
+        <!-- 꿀벌 SVG 캐릭터 (클릭/터치로 쓰다듬기) -->
+        <div id="bee-wrapper" class="relative cursor-pointer bee-hover z-10 active:scale-95 transition-transform" title="꿀벌을 쓰다듬어 주세요!">
+            <svg id="bee-svg" width="210" height="190" viewBox="0 0 210 190" class="w-44 h-40 sm:w-56 sm:h-52 drop-shadow-xl">
+                <!-- 왼쪽 날개 -->
+                <g class="wing-l">
+                    <ellipse cx="75" cy="52" rx="34" ry="20" fill="#e0f2fe" stroke="#bae6fd" stroke-width="3" opacity="0.9"/>
+                    <ellipse cx="75" cy="50" rx="22" ry="10" fill="#ffffff" opacity="0.6"/>
+                </g>
+                <!-- 오른쪽 날개 -->
+                <g class="wing-r">
+                    <ellipse cx="135" cy="52" rx="34" ry="20" fill="#e0f2fe" stroke="#bae6fd" stroke-width="3" opacity="0.9"/>
+                    <ellipse cx="135" cy="50" rx="22" ry="10" fill="#ffffff" opacity="0.6"/>
+                </g>
+
+                <!-- 더듬이 -->
+                <path d="M90 56 Q78 28 66 32" fill="none" stroke="#451a03" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="65" cy="33" r="5" fill="#451a03"/>
+                <path d="M120 56 Q132 28 144 32" fill="none" stroke="#451a03" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="145" cy="33" r="5" fill="#451a03"/>
+
+                <!-- 침 -->
+                <polygon points="105,172 95,152 115,152" fill="#451a03"/>
+
+                <!-- 몸통 (노란색 + 줄무늬) -->
+                <defs>
+                    <clipPath id="bodyClip">
+                        <ellipse cx="105" cy="112" rx="58" ry="50"/>
+                    </clipPath>
+                </defs>
+                <ellipse cx="105" cy="112" rx="58" ry="50" fill="#fde047" stroke="#451a03" stroke-width="4.5"/>
+                <g clip-path="url(#bodyClip)">
+                    <rect x="40" y="106" width="130" height="16" fill="#451a03"/>
+                    <rect x="40" y="134" width="130" height="15" fill="#451a03"/>
+                    <!-- 하이라이트 -->
+                    <ellipse cx="82" cy="82" rx="24" ry="12" fill="#fef9c3" opacity="0.7" transform="rotate(-15 82 82)"/>
+                </g>
+
+                <!-- 작은 발 -->
+                <path d="M84 156 Q80 168 74 166" fill="none" stroke="#451a03" stroke-width="4" stroke-linecap="round"/>
+                <path d="M126 156 Q130 168 136 166" fill="none" stroke="#451a03" stroke-width="4" stroke-linecap="round"/>
+
+                <!-- 볼터치 (기분에 따라 투명도 조절) -->
+                <ellipse id="blush-l" cx="74" cy="96" rx="9" ry="5.5" fill="#fb7185" opacity="0.65"/>
+                <ellipse id="blush-r" cx="136" cy="96" rx="9" ry="5.5" fill="#fb7185" opacity="0.65"/>
+
+                <!-- 표정 그룹 (JS에서 동적으로 변경) -->
+                <g id="bee-face">
+                    <!-- 기본 눈 -->
+                    <circle cx="84" cy="86" r="7" fill="#451a03"/>
+                    <circle cx="81.5" cy="83.5" r="2.5" fill="#ffffff"/>
+                    <circle cx="126" cy="86" r="7" fill="#451a03"/>
+                    <circle cx="123.5" cy="83.5" r="2.5" fill="#ffffff"/>
+                    <!-- 기본 미소 -->
+                    <path d="M97 96 Q105 104 113 96" fill="none" stroke="#451a03" stroke-width="3.5" stroke-linecap="round"/>
+                </g>
+            </svg>
+        </div>
+
+        <!-- 안내 힌트 -->
+        <p class="mt-2 text-xs sm:text-sm font-bold text-amber-900/70 bg-white/50 px-3 py-1 rounded-full" id="hint-text">
+            꿀벌을 톡톡 쓰다듬어 주면 기분이 좋아져요! 💕
+        </p>
+    </main>
+
+    <!-- 초원 & 꽃밭 배경 (하단 장식) -->
+    <div id="meadow" class="relative w-full h-14 sm:h-16 bg-gradient-to-t from-green-500 to-lime-400 rounded-t-[50%] scale-x-110 -mb-6 z-10 pointer-events-none transition-colors duration-1000">
+        <!-- 흔들리는 꽃들 -->
+        <div class="absolute -top-6 left-[10%] text-2xl sm:text-3xl flower-sway">🌼</div>
+        <div class="absolute -top-7 left-[25%] text-3xl sm:text-4xl flower-sway" style="animation-delay: 0.5s;">🌷</div>
+        <div class="absolute -top-5 left-[42%] text-2xl sm:text-3xl flower-sway" style="animation-delay: 1s;">🌸</div>
+        <div class="absolute -top-7 right-[30%] text-3xl sm:text-4xl flower-sway" style="animation-delay: 0.3s;">🌻</div>
+        <div class="absolute -top-6 right-[14%] text-2xl sm:text-3xl flower-sway" style="animation-delay: 0.8s;">🌼</div>
+    </div>
+
+    <!-- 하단 상호작용 버튼 패널 -->
+    <footer class="relative z-30 w-full max-w-2xl mx-auto px-2 pb-3 sm:pb-4">
+        <div class="bg-white/90 backdrop-blur-md rounded-3xl p-2 sm:p-3 shadow-xl border-2 border-amber-200 grid grid-cols-5 gap-1.5 sm:gap-2">
+            <!-- 꽃가루 모으기 -->
+            <button id="btn-pollen" onclick="startPollenGame()" class="game-btn flex flex-col items-center justify-center bg-gradient-to-b from-pink-100 to-pink-200 hover:from-pink-200 hover:to-pink-300 border-2 border-pink-300 rounded-2xl py-2 sm:py-2.5 px-1 text-pink-900">
+                <span class="text-xl sm:text-2xl mb-0.5">🌸</span>
+                <span class="font-jua text-[11px] sm:text-sm leading-tight text-center">꽃가루<br class="sm:hidden"> 모으기</span>
+            </button>
+            <!-- 꿀 먹기 -->
+            <button id="btn-eat" onclick="actionEat()" class="game-btn flex flex-col items-center justify-center bg-gradient-to-b from-amber-100 to-amber-200 hover:from-amber-200 hover:to-amber-300 border-2 border-amber-300 rounded-2xl py-2 sm:py-2.5 px-1 text-amber-900">
+                <span class="text-xl sm:text-2xl mb-0.5">🍯</span>
+                <span class="font-jua text-[11px] sm:text-sm leading-tight text-center">꿀<br class="sm:hidden"> 먹기</span>
+            </button>
+            <!-- 윙윙 춤추기 -->
+            <button id="btn-dance" onclick="actionDance()" class="game-btn flex flex-col items-center justify-center bg-gradient-to-b from-purple-100 to-purple-200 hover:from-purple-200 hover:to-purple-300 border-2 border-purple-300 rounded-2xl py-2 sm:py-2.5 px-1 text-purple-900">
+                <span class="text-xl sm:text-2xl mb-0.5">🎵</span>
+                <span class="font-jua text-[11px] sm:text-sm leading-tight text-center">윙윙<br class="sm:hidden"> 춤추기</span>
+            </button>
+            <!-- 낮잠 자기 -->
+            <button id="btn-sleep" onclick="toggleSleep()" class="game-btn flex flex-col items-center justify-center bg-gradient-to-b from-indigo-100 to-indigo-200 hover:from-indigo-200 hover:to-indigo-300 border-2 border-indigo-300 rounded-2xl py-2 sm:py-2.5 px-1 text-indigo-900">
+                <span class="text-xl sm:text-2xl mb-0.5" id="sleep-icon">🌙</span>
+                <span class="font-jua text-[11px] sm:text-sm leading-tight text-center" id="sleep-label">낮잠<br class="sm:hidden"> 자기</span>
+            </button>
+            <!-- 샤워하기/털기 -->
+            <button id="btn-clean" onclick="actionClean()" class="game-btn flex flex-col items-center justify-center bg-gradient-to-b from-sky-100 to-sky-200 hover:from-sky-200 hover:to-sky-300 border-2 border-sky-300 rounded-2xl py-2 sm:py-2.5 px-1 text-sky-900">
+                <span class="text-xl sm:text-2xl mb-0.5">🛁</span>
+                <span class="font-jua text-[11px] sm:text-sm leading-tight text-center">꽃가루<br class="sm:hidden"> 털기</span>
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        // --- 게임 상태 관리 ---
+        const state = {
+            mood: 80,      // 기분 (0~100)
+            hunger: 75,    // 배부름 (0~100)
+            energy: 85,    // 에너지 (0~100)
+            clean: 80,     // 청결도 (0~100)
+            honey: 0,      // 모은 꿀 (점수)
+            level: 1,      // 레벨
+            isSleeping: false,
+            currentAction: null, // 'dance', 'clean', 'pollen', null
+            lastSpeechTime: 0
+        };
+
+        // DOM 요소 캐싱
+        const skyBg = document.getElementById('sky-bg');
+        const starsLayer = document.getElementById('stars-layer');
+        const celestialBody = document.getElementById('celestial-body');
+        const moonCrater = document.getElementById('moon-crater');
+        const cloudsLayer = document.getElementById('clouds-layer');
+        const meadow = document.getElementById('meadow');
+        const beeWrapper = document.getElementById('bee-wrapper');
+        const beeFace = document.getElementById('bee-face');
+        const blushL = document.getElementById('blush-l');
+        const blushR = document.getElementById('blush-r');
+        const speechBubble = document.getElementById('speech-bubble');
+        const speechText = document.getElementById('speech-text');
+        const moodBadge = document.getElementById('mood-badge');
+        const hintText = document.getElementById('hint-text');
+        const particleContainer = document.getElementById('particle-container');
+        const flowerGameLayer = document.getElementById('flower-game-layer');
+
+        // 별 생성 (밤하늘용)
+        function initStars() {
+            for (let i = 0; i < 35; i++) {
+                const star = document.createElement('div');
+                star.className = 'star absolute rounded-full bg-yellow-100';
+                const size = Math.random() * 3 + 2;
+                star.style.width = `${size}px`;
+                star.style.height = `${size}px`;
+                star.style.top = `${Math.random() * 65}%`;
+                star.style.left = `${Math.random() * 98}%`;
+                star.style.animationDelay = `${Math.random() * 3}s`;
+                starsLayer.appendChild(star);
+            }
+        }
+
+        // 값 범위 제한 (0 ~ 100)
+        function clamp(val) {
+            return Math.max(0, Math.min(100, Math.round(val)));
+        }
+
+        // 말풍선 업데이트
+        function say(message, force = false) {
+            const now = Date.now();
+            if (!force && now - state.lastSpeechTime < 2500) return;
+            state.lastSpeechTime = now;
+
+            speechText.textContent = message;
+            speechBubble.classList.remove('bubble-pop');
+            void speechBubble.offsetWidth; // 리플로우 트리거
+            speechBubble.classList.add('bubble-pop');
+        }
+
+        // 파티클 생성 (하트, 꿀, 별, 물방울, Zzz)
+        function spawnParticle(emoji, count = 1, originX = null, originY = null) {
+            const stageRect = document.getElementById('stage').getBoundingClientRect();
+            const beeRect = beeWrapper.getBoundingClientRect();
+
+            for (let i = 0; i < count; i++) {
+                const el = document.createElement('div');
+                el.className = 'particle text-2xl sm:text-3xl';
+                el.textContent = emoji;
+
+                let x, y;
+                if (originX !== null && originY !== null) {
+                    x = originX - stageRect.left + (Math.random() * 40 - 20);
+                    y = originY - stageRect.top + (Math.random() * 20 - 10);
+                } else {
+                    x = (beeRect.left - stageRect.left) + (beeRect.width / 2) + (Math.random() * 90 - 45);
+                    y = (beeRect.top - stageRect.top) + (beeRect.height / 2) + (Math.random() * 40 - 20);
+                }
+
+                el.style.left = `${x}px`;
+                el.style.top = `${y}px`;
+                el.style.animationDelay = `${i * 0.08}s`;
+                particleContainer.appendChild(el);
+
+                setTimeout(() => el.remove(), 1300);
+            }
+        }
+
+        // 꿀 & 레벨 추가
+        function addHoney(amount) {
+            state.honey += amount;
+            const newLevel = Math.floor(state.honey / 50) + 1;
+            if (newLevel > state.level) {
+                state.level = newLevel;
+                spawnParticle('🌟', 6);
+                say(`와아! 레벨 ${state.level}(이)가 되었어요! 🎉`, true);
+            }
+            document.getElementById('honey-text').textContent = state.honey;
+            document.getElementById('level-text').textContent = `Lv.${state.level}`;
+        }
+
+        // UI 게이지 및 꿀벌 표정 업데이트
+        function updateUI() {
+            // 게이지 반영
+            const metrics = ['mood', 'hunger', 'energy', 'clean'];
+            metrics.forEach(m => {
+                const val = clamp(state[m]);
+                state[m] = val;
+                document.getElementById(`val-${m}`).textContent = `${val}%`;
+                document.getElementById(`bar-${m}`).style.width = `${val}%`;
+            });
+
+            // 표정 및 기분 뱃지 결정
+            updateFaceAndMood();
+        }
+
+        function updateFaceAndMood() {
+            if (state.isSleeping) {
+                // 졸림/낮잠 표정
+                beeFace.innerHTML = `
+                    <path d="M75 88 Q84 94 93 88" fill="none" stroke="#451a03" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M117 88 Q126 94 135 88" fill="none" stroke="#451a03" stroke-width="3.5" stroke-linecap="round"/>
+                    <ellipse cx="105" cy="100" rx="5" ry="4" fill="#451a03"/>
+                `;
+                blushL.style.opacity = '0.4';
+                blushR.style.opacity = '0.4';
+                moodBadge.textContent = '현재 기분: 쿨쿨 낮잠 중... 😴';
+                return;
+            }
+
+            if (state.currentAction === 'dance') {
+                // 신남/춤 표정
+                beeFace.innerHTML = `
+                    <path d="M76 88 Q84 78 92 88" fill="none" stroke="#451a03" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M118 88 Q126 78 134 88" fill="none" stroke="#451a03" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M93 95 Q105 112 117 95 Z" fill="#f43f5e" stroke="#451a03" stroke-width="2.5"/>
+                `;
+                blushL.style.opacity = '0.9';
+                blushR.style.opacity = '0.9';
+                moodBadge.textContent = '현재 기분: 완전 신나요! 🎶';
+                return;
+            }
+
+            if (state.energy < 25) {
+                // 피곤/졸림 표정
+                beeFace.innerHTML = `
+                    <line x1="76" y1="86" x2="92" y2="86" stroke="#451a03" stroke-width="4" stroke-linecap="round"/>
+                    <line x1="118" y1="86" x2="134" y2="86" stroke="#451a03" stroke-width="4" stroke-linecap="round"/>
+                    <ellipse cx="105" cy="100" rx="6" ry="5" fill="#451a03"/>
+                `;
+                blushL.style.opacity = '0.2';
+                blushR.style.opacity = '0.2';
+                moodBadge.textContent = '현재 기분: 너무 졸려요... Zzz 🥱';
+                return;
+            }
+
+            if (state.hunger < 30 || state.mood < 35 || state.clean < 30) {
+                // 배고픔/슬픔/시무룩 표정
+                beeFace.innerHTML = `
+                    <circle cx="84" cy="88" r="6.5" fill="#451a03"/>
+                    <circle cx="82" cy="86" r="2" fill="#ffffff"/>
+                    <circle cx="126" cy="88" r="6.5" fill="#451a03"/>
+                    <circle cx="124" cy="86" r="2" fill="#ffffff"/>
+                    <path d="M95 103 Q105 94 115 103" fill="none" stroke="#451a03" stroke-width="3.5" stroke-linecap="round"/>
+                `;
+                blushL.style.opacity = '0.2';
+                blushR.style.opacity = '0.2';
+                if (state.hunger < 30) moodBadge.textContent = '현재 기분: 꼬르륵~ 배고파요 🥺';
+                else if (state.clean < 30) moodBadge.textContent = '현재 기분: 꽃가루가 찝찝해요 🤧';
+                else moodBadge.textContent = '현재 기분: 조금 심심하고 우울해요 😢';
+                return;
+            }
+
+            if (state.mood >= 85) {
+                // 아주 행복함 표정
+                beeFace.innerHTML = `
+                    <path d="M76 88 Q84 79 92 88" fill="none" stroke="#451a03" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M118 88 Q126 79 134 88" fill="none" stroke="#451a03" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M95 95 Q105 108 115 95" fill="none" stroke="#451a03" stroke-width="3.5" stroke-linecap="round"/>
+                `;
+                blushL.style.opacity = '0.85';
+                blushR.style.opacity = '0.85';
+                moodBadge.textContent = '현재 기분: 최고로 행복해요! 🥰';
+                return;
+            }
+
+            // 기본 행복 표정
+            beeFace.innerHTML = `
+                <circle cx="84" cy="86" r="7" fill="#451a03"/>
+                <circle cx="81.5" cy="83.5" r="2.5" fill="#ffffff"/>
+                <circle cx="126" cy="86" r="7" fill="#451a03"/>
+                <circle cx="123.5" cy="83.5" r="2.5" fill="#ffffff"/>
+                <path d="M97 96 Q105 104 113 96" fill="none" stroke="#451a03" stroke-width="3.5" stroke-linecap="round"/>
+            `;
+            blushL.style.opacity = '0.6';
+            blushR.style.opacity = '0.6';
+            moodBadge.textContent = '현재 기분: 기분 좋아요! 😊';
+        }
+
+        // 버튼 비활성화 토글 (낮잠 중에는 다른 버튼 잠금)
+        function setButtonsDisabled(disabled) {
+            ['btn-pollen', 'btn-eat', 'btn-dance', 'btn-clean'].forEach(id => {
+                document.getElementById(id).disabled = disabled;
+            });
+        }
+
+        // --- 상호작용 기능들 ---
+
+        // 1. 꿀벌 쓰다듬기 (클릭/터치)
+        beeWrapper.addEventListener('click', (e) => {
+            if (state.isSleeping) {
+                say("쿨쿨... 깨우지 말아 주세요~ 😴", true);
+                spawnParticle('💤', 1, e.clientX, e.clientY);
+                return;
+            }
+            state.mood += 4;
+            spawnParticle('❤️', 2, e.clientX, e.clientY);
+            const loveLines = [
+                "헤헤~ 쓰다듬어 주니까 좋아요! 💕",
+                "윙윙! 간지러워요~ 더 해주세요!",
+                "당신이 정말 좋아요! 🍯"
+            ];
+            say(loveLines[Math.floor(Math.random() * loveLines.length)]);
+            updateUI();
+        });
+
+        // 2. 꽃가루 모으기 (미니 게임)
+        function startPollenGame() {
+            if (state.isSleeping || state.currentAction === 'pollen') return;
+            if (state.energy < 15) {
+                say("너무 피곤해서 꽃가루를 못 모으겠어요... 낮잠 자요! 🥱", true);
+                return;
+            }
+
+            state.currentAction = 'pollen';
+            state.energy -= 12;
+            state.clean -= 10;
+            updateUI();
+
+            say("주변에 핀 꽃들을 톡톡 눌러 꿀을 모아주세요! 🌸", true);
+            hintText.textContent = "나타난 꽃들을 빠르게 눌러주세요!";
+            flowerGameLayer.classList.remove('pointer-events-none');
+
+            const flowers = ['🌸', '🌼', '🌷', '🌻', '🌺'];
+            let collected = 0;
+            const totalFlowers = 5;
+
+            for (let i = 0; i < totalFlowers; i++) {
+                setTimeout(() => {
+                    const btn = document.createElement('button');
+                    btn.className = 'absolute text-4xl sm:text-5xl transform transition-transform hover:scale-125 active:scale-90 cursor-pointer pointer-events-auto animate-bounce';
+                    btn.textContent = flowers[Math.floor(Math.random() * flowers.length)];
+                    btn.style.left = `${15 + Math.random() * 70}%`;
+                    btn.style.top = `${15 + Math.random() * 60}%`;
+
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        collected++;
+                        state.hunger += 6;
+                        state.mood += 5;
+                        addHoney(5);
+                        spawnParticle('🍯', 2, e.clientX, e.clientY);
+                        btn.remove();
+                        updateUI();
+
+                        if (collected === totalFlowers) {
+                            finishPollenGame();
+                        }
+                    });
+
+                    flowerGameLayer.appendChild(btn);
+
+                    // 4초 후 자동 소멸
+                    setTimeout(() => {
+                        if (btn.parentNode) btn.remove();
+                        if (flowerGameLayer.children.length === 0 && state.currentAction === 'pollen') {
+                            finishPollenGame();
+                        }
+                    }, 4500);
+                }, i * 250);
+            }
+        }
+
+        function finishPollenGame() {
+            state.currentAction = null;
+            flowerGameLayer.classList.add('pointer-events-none');
+            hintText.textContent = "꿀벌을 톡톡 쓰다듬어 주면 기분이 좋아져요! 💕";
+            say("달콤한 꽃가루를 잔뜩 모았어요! 윙윙~ 🌼", true);
+            updateUI();
+        }
+
+        // 3. 꿀 먹기
+        function actionEat() {
+            if (state.isSleeping) return;
+            state.hunger += 25;
+            state.mood += 12;
+            state.energy += 8;
+            addHoney(2);
+            spawnParticle('🍯', 4);
+            say("냠냠~ 달콤한 꿀이 최고예요! 😋", true);
+            updateUI();
+        }
+
+        // 4. 윙윙 춤추기
+        function actionDance() {
+            if (state.isSleeping || state.currentAction === 'dance') return;
+            if (state.energy < 15) {
+                say("다리가 아파서 춤추기 힘들어요... 🥱", true);
+                return;
+            }
+            state.currentAction = 'dance';
+            state.energy -= 10;
+            state.hunger -= 6;
+            state.mood += 22;
+            addHoney(4);
+
+            beeWrapper.classList.remove('bee-hover');
+            beeWrapper.classList.add('bee-dance');
+            spawnParticle('🎵', 5);
+            say("윙윙~ 신나는 꿀벌 댄스 타임! 💃", true);
+            updateUI();
+
+            setTimeout(() => {
+                beeWrapper.classList.remove('bee-dance');
+                if (!state.isSleeping) beeWrapper.classList.add('bee-hover');
+                state.currentAction = null;
+                updateUI();
+            }, 2400);
+        }
+
+        // 5. 낮잠 자기 / 일어나기 토글
+        function toggleSleep() {
+            state.isSleeping = !state.isSleeping;
+            const sleepIcon = document.getElementById('sleep-icon');
+            const sleepLabel = document.getElementById('sleep-label');
+
+            if (state.isSleeping) {
+                // 밤하늘 모드로 전환
+                skyBg.classList.remove('sky-day');
+                skyBg.classList.add('sky-night');
+                starsLayer.classList.remove('opacity-0');
+                cloudsLayer.classList.add('opacity-20');
+                celestialBody.className = 'absolute top-6 right-8 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-yellow-100 shadow-[0_0_35px_rgba(254,249,195,0.6)] transition-all duration-1000 z-0 flex items-center justify-center';
+                moonCrater.classList.remove('hidden');
+                meadow.classList.remove('from-green-500', 'to-lime-400');
+                meadow.classList.add('from-emerald-900', 'to-green-800');
+
+                beeWrapper.classList.remove('bee-hover', 'bee-dance', 'bee-shake');
+                beeWrapper.classList.add('bee-sleep', 'sleeping');
+                sleepIcon.textContent = '☀️';
+                sleepLabel.innerHTML = '일어<br class="sm:hidden">나기';
+                setButtonsDisabled(true);
+                say("조금 졸려요... 쿨쿨 Zzz 🌙", true);
+            } else {
+                // 낮 모드로 전환
+                skyBg.classList.remove('sky-night');
+                skyBg.classList.add('sky-day');
+                starsLayer.classList.add('opacity-0');
+                cloudsLayer.classList.remove('opacity-20');
+                celestialBody.className = 'absolute top-6 right-8 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-yellow-300 shadow-[0_0_40px_rgba(253,224,71,0.8)] transition-all duration-1000 z-0 flex items-center justify-center';
+                moonCrater.classList.add('hidden');
+                meadow.classList.remove('from-emerald-900', 'to-green-800');
+                meadow.classList.add('from-green-500', 'to-lime-400');
+
+                beeWrapper.classList.remove('bee-sleep', 'sleeping');
+                beeWrapper.classList.add('bee-hover');
+                sleepIcon.textContent = '🌙';
+                sleepLabel.innerHTML = '낮잠<br class="sm:hidden"> 자기';
+                setButtonsDisabled(false);
+                say("잘 잤다! 개운한 아침이에요! ☀️", true);
+            }
+            updateUI();
+        }
+
+        // 6. 샤워하기 / 꽃가루 털기
+        function actionClean() {
+            if (state.isSleeping || state.currentAction === 'clean') return;
+            state.currentAction = 'clean';
+            state.clean += 30;
+            state.mood += 10;
+            state.energy -= 5;
+
+            beeWrapper.classList.remove('bee-hover');
+            beeWrapper.classList.add('bee-shake');
+            spawnParticle('✨', 5);
+            spawnParticle('🫧', 4);
+            say("털털털~ 꽃가루가 다 털려서 상쾌해요! ✨", true);
+            updateUI();
+
+            setTimeout(() => {
+                beeWrapper.classList.remove('bee-shake');
+                if (!state.isSleeping) beeWrapper.classList.add('bee-hover');
+                state.currentAction = null;
+                updateUI();
+            }, 1500);
+        }
+
+        // --- 시간 경과 루프 (상태 자동 변화) ---
+        setInterval(() => {
+            if (state.isSleeping) {
+                state.energy += 8;
+                state.mood += 2;
+                spawnParticle('💤', 1);
+                if (state.energy >= 100) {
+                    say("에너지가 가득 찼어요! 이제 일어나요~ ☀️", true);
+                }
+            } else {
+                state.hunger -= 2;
+                state.energy -= 1.5;
+                state.clean -= 1;
+                if (state.hunger < 30 || state.clean < 30 || state.energy < 25) {
+                    state.mood -= 3;
+                }
+
+                // 상태에 따른 자동 말풍선
+                if (state.hunger < 25) say("달콤한 꿀이 먹고 싶어요~ 🍯");
+                else if (state.energy < 25) say("조금 졸려요... 낮잠 자고 싶어요 😴");
+                else if (state.clean < 25) say("몸이 찝찝해요! 꽃가루를 털어주세요 🛁");
+            }
+            updateUI();
+        }, 3000);
+
+        // 초기화
+        window.onload = () => {
+            initStars();
+            updateUI();
+        };
+    </script>
+</body>
+</html>

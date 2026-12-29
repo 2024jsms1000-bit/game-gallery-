@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ESCAPE THE FACILITY (Roblox Style)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts (Roblox 느낌의 굵고 깔끔한 폰트) -->
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            box-sizing: border-box;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050507;
+            font-family: 'Noto Sans KR', sans-serif;
+            color: white;
+        }
+        .title-font {
+            font-family: 'Black Han Sans', sans-serif;
+            letter-spacing: 0.05em;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* 크로스헤어 */
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 8px;
+            height: 8px;
+            background-color: rgba(255, 255, 255, 0.85);
+            border: 2px solid rgba(0, 0, 0, 0.6);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 20;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        #crosshair.active {
+            transform: translate(-50%, -50%) scale(1.6);
+            background-color: #facc15;
+        }
+        /* 괴물 근접 시 화면 붉은 비네팅 효과 */
+        #dangerVignette {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            background: radial-gradient(circle, transparent 40%, rgba(180, 0, 0, 0.85) 100%);
+            opacity: 0;
+            transition: opacity 0.15s ease;
+        }
+        /* 점프스케어 흔들림 애니메이션 */
+        @keyframes shake {
+            0% { transform: translate(0, 0) scale(1.05); }
+            10% { transform: translate(-15px, 10px) scale(1.1); }
+            20% { transform: translate(15px, -10px) scale(1.08); }
+            30% { transform: translate(-12px, -12px) scale(1.12); }
+            40% { transform: translate(12px, 12px) scale(1.05); }
+            50% { transform: translate(-8px, 15px) scale(1.15); }
+            60% { transform: translate(15px, -5px) scale(1.1); }
+            70% { transform: translate(-10px, -15px) scale(1.08); }
+            80% { transform: translate(10px, 10px) scale(1.12); }
+            90% { transform: translate(-5px, -8px) scale(1.06); }
+            100% { transform: translate(0, 0) scale(1); }
+        }
+        .shake-active {
+            animation: shake 0.4s infinite;
+        }
+        /* 로블록스 스타일 버튼 */
+        .roblox-btn {
+            background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+            border: 3px solid #7f1d1d;
+            box-shadow: 0 6px 0 #450a0a, 0 10px 20px rgba(0,0,0,0.6);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .roblox-btn:hover {
+            filter: brightness(1.1);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #450a0a, 0 14px 25px rgba(239,68,68,0.4);
+        }
+        .roblox-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #450a0a;
+        }
+        .roblox-btn-green {
+            background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+            border: 3px solid #14532d;
+            box-shadow: 0 6px 0 #052e16, 0 10px 20px rgba(0,0,0,0.6);
+        }
+        .roblox-btn-green:hover {
+            filter: brightness(1.1);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #052e16, 0 14px 25px rgba(34,197,94,0.4);
+        }
+        .roblox-btn-green:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #052e16;
+        }
+    </style>
+</head>
+<body class="bg-black text-white">
+
+    <!-- 3D 캔버스 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 위험 감지 붉은 비네팅 -->
+    <div id="dangerVignette"></div>
+
+    <!-- 크로스헤어 -->
+    <div id="crosshair" class="hidden"></div>
+
+    <!-- 상호작용 프롬프트 -->
+    <div id="interactPrompt" class="hidden fixed top-[56%] left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+        <div class="bg-black/80 border-2 border-yellow-400 text-yellow-300 px-4 py-2 rounded-lg font-bold text-sm sm:text-base shadow-lg flex items-center gap-2 animate-pulse">
+            <span class="bg-yellow-400 text-black px-2 py-0.5 rounded font-black text-xs">E</span>
+            <span id="interactText">줍기</span>
+        </div>
+    </div>
+
+    <!-- 중앙 알림 토스트 (키카드 부족 등) -->
+    <div id="toastMsg" class="hidden fixed top-[22%] left-1/2 -translate-x-1/2 z-40 pointer-events-none">
+        <div class="bg-red-950/90 border-2 border-red-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm sm:text-base shadow-2xl">
+            <span id="toastText">메시지</span>
+        </div>
+    </div>
+
+    <!-- 인게임 HUD (로블록스 스타일) -->
+    <div id="hud" class="hidden fixed inset-0 pointer-events-none z-20 p-4 flex flex-col justify-between">
+        <!-- 상단 HUD -->
+        <div class="flex justify-between items-start gap-2">
+            <!-- 목표 & 타이머 -->
+            <div class="bg-zinc-900/80 border-2 border-zinc-700 rounded-xl p-3 backdrop-blur-sm max-w-xs">
+                <div class="flex items-center gap-2 text-xs font-bold text-red-400 uppercase tracking-wider mb-1">
+                    <span>⚠️ 목표</span>
+                    <span class="text-zinc-500">|</span>
+                    <span id="timerDisplay" class="text-white font-mono text-sm">00:00</span>
+                </div>
+                <p id="objectiveText" class="text-sm font-bold text-zinc-100 leading-snug">
+                    키카드 3개를 찾아 탈출문을 여세요!
+                </p>
+            </div>
+
+            <!-- 음소거 & 손전등 상태 버튼 -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <div id="flashlightBadge" class="bg-zinc-900/80 border-2 border-yellow-500/80 text-yellow-300 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 backdrop-blur-sm">
+                    <span>🔦</span>
+                    <span id="flashlightStatus">ON [F]</span>
+                </div>
+                <button id="muteBtn" class="bg-zinc-900/80 hover:bg-zinc-800 border-2 border-zinc-600 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 backdrop-blur-sm cursor-pointer transition">
+                    <span id="muteIcon">🔊</span>
+                    <span class="hidden sm:inline">사운드</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 하단 HUD -->
+        <div class="flex flex-col sm:flex-row justify-between items-end sm:items-end gap-3 w-full">
+            <!-- 스태미나 바 -->
+            <div class="bg-zinc-900/80 border-2 border-zinc-700 rounded-xl p-2.5 w-full sm:w-64 backdrop-blur-sm">
+                <div class="flex justify-between items-center text-[11px] font-bold text-zinc-300 mb-1">
+                    <span>⚡ 스태미나 (SHIFT 달리기)</span>
+                    <span id="staminaPercent">100%</span>
+                </div>
+                <div class="w-full h-3 bg-zinc-950 rounded-full overflow-hidden border border-zinc-700">
+                    <div id="staminaBar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-75" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <!-- 인벤토리 슬롯 (키카드 3개) -->
+            <div class="flex items-center gap-2 bg-zinc-900/80 border-2 border-zinc-700 rounded-xl p-2 backdrop-blur-sm">
+                <div id="slot-red" class="w-12 h-12 rounded-lg bg-zinc-950 border-2 border-zinc-700 flex flex-col items-center justify-center opacity-40 transition-all">
+                    <span class="text-lg">💳</span>
+                    <span class="text-[9px] font-bold text-red-400">RED</span>
+                </div>
+                <div id="slot-blue" class="w-12 h-12 rounded-lg bg-zinc-950 border-2 border-zinc-700 flex flex-col items-center justify-center opacity-40 transition-all">
+                    <span class="text-lg">💳</span>
+                    <span class="text-[9px] font-bold text-blue-400">BLUE</span>
+                </div>
+                <div id="slot-green" class="w-12 h-12 rounded-lg bg-zinc-950 border-2 border-zinc-700 flex flex-col items-center justify-center opacity-40 transition-all">
+                    <span class="text-lg">💳</span>
+                    <span class="text-[9px] font-bold text-green-400">GREEN</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 일시정지 / 포인터 락 해제 안내 오버레이 -->
+    <div id="pauseOverlay" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-40 flex flex-col items-center justify-center p-4 text-center">
+        <h2 class="title-font text-4xl text-yellow-400 mb-3 drop-shadow-lg">일시정지</h2>
+        <p class="text-zinc-300 text-sm mb-6">화면을 클릭하거나 아래 버튼을 눌러 계속 진행하세요.</p>
+        <button id="resumeBtn" class="roblox-btn-green px-8 py-3 rounded-xl font-black text-xl text-white cursor-pointer">
+            ▶ 계속하기
+        </button>
+    </div>
+
+    <!-- 타이틀 화면 오버레이 -->
+    <div id="titleScreen" class="fixed inset-0 bg-gradient-to-b from-zinc-950/90 via-black/85 to-red-950/80 z-50 flex flex-col items-center justify-center p-4 text-center">
+        <div class="max-w-lg w-full bg-zinc-900/90 border-4 border-zinc-700 rounded-2xl p-6 sm:p-8 shadow-2xl">
+            <div class="inline-block bg-red-600/20 border border-red-500 text-red-400 text-xs font-black px-3 py-1 rounded-full mb-3 tracking-widest">
+                ROBLOX STYLE 3D HORROR ESCAPE
+            </div>
+            <h1 class="title-font text-4xl sm:text-5xl text-white drop-shadow-[0_4px_0_rgba(220,38,38,0.9)] mb-2">
+                ESCAPE THE<br>FACILITY
+            </h1>
+            <p class="text-zinc-400 text-sm mb-6">
+                버려진 연구 시설에 갇혔습니다. 복도를 배회하는 괴물을 피해 <span class="text-red-400 font-bold">빨강</span>, <span class="text-blue-400 font-bold">파랑</span>, <span class="text-green-400 font-bold">초록</span> 키카드를 찾아 탈출문을 여세요!
+            </p>
+
+            <!-- 조작법 안내 -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-6 text-left">
+                <div class="bg-zinc-950 border border-zinc-800 rounded-lg p-2.5">
+                    <div class="text-yellow-400 font-black text-xs">WASD</div>
+                    <div class="text-zinc-300 text-xs">이동</div>
+                </div>
+                <div class="bg-zinc-950 border border-zinc-800 rounded-lg p-2.5">
+                    <div class="text-yellow-400 font-black text-xs">마우스</div>
+                    <div class="text-zinc-300 text-xs">시점 회전</div>
+                </div>
+                <div class="bg-zinc-950 border border-zinc-800 rounded-lg p-2.5">
+                    <div class="text-yellow-400 font-black text-xs">SHIFT</div>
+                    <div class="text-zinc-300 text-xs">달리기</div>
+                </div>
+                <div class="bg-zinc-950 border border-zinc-800 rounded-lg p-2.5">
+                    <div class="text-yellow-400 font-black text-xs">F</div>
+                    <div class="text-zinc-300 text-xs">손전등 ON/OFF</div>
+                </div>
+                <div class="bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 col-span-2 sm:col-span-2">
+                    <div class="text-yellow-400 font-black text-xs">E</div>
+                    <div class="text-zinc-300 text-xs">키카드 줍기 / 탈출문 열기</div>
+                </div>
+            </div>
+
+            <button id="playBtn" class="roblox-btn w-full py-4 rounded-xl font-black text-2xl text-white cursor-pointer tracking-wider">
+                PLAY (게임 시작)
+            </button>
+            <p class="text-[11px] text-zinc-500 mt-3">🎧 헤드폰/이어폰 착용을 권장합니다.</p>
+        </div>
+    </div>
+
+    <!-- 게임 오버 (점프스케어) 화면 -->
+    <div id="gameOverScreen" class="hidden fixed inset-0 bg-red-950 z-50 flex flex-col items-center justify-center p-4 text-center overflow-hidden">
+        <!-- 점프스케어 괴물 얼굴 SVG -->
+        <div id="jumpscareFace" class="mb-4 shake-active">
+            <svg width="210" height="210" viewBox="0 0 100 100" class="drop-shadow-[0_0_30px_rgba(255,0,0,0.9)]">
+                <!-- 블록 머리 -->
+                <rect x="10" y="10" width="80" height="80" rx="8" fill="#09090b" stroke="#dc2626" stroke-width="3"/>
+                <!-- 빛나는 붉은 눈 -->
+                <rect x="22" y="28" width="20" height="16" fill="#ff1e1e"/>
+                <rect x="28" y="32" width="8" height="8" fill="#ffffff"/>
+                <rect x="58" y="28" width="20" height="16" fill="#ff1e1e"/>
+                <rect x="64" y="32" width="8" height="8" fill="#ffffff"/>
+                <!-- 소름끼치는 입 -->
+                <rect x="22" y="60" width="56" height="18" fill="#450a0a" stroke="#ef4444" stroke-width="2"/>
+                <path d="M26 60 L32 70 L38 60 L44 70 L50 60 L56 70 L62 60 L68 70 L74 60" stroke="#fef2f2" stroke-width="3" fill="none"/>
+            </svg>
+        </div>
+        <h2 class="title-font text-5xl sm:text-6xl text-red-500 drop-shadow-[0_4px_0_#000] mb-2">YOU DIED</h2>
+        <p class="text-red-200 font-bold text-base mb-6">괴물에게 붙잡혔습니다...</p>
+        <button id="retryBtn" class="roblox-btn px-10 py-3.5 rounded-xl font-black text-xl text-white cursor-pointer">
+            🔄 다시 도전하기
+        </button>
+    </div>
+
+    <!-- 탈출 성공 (승리) 화면 -->
+    <div id="victoryScreen" class="hidden fixed inset-0 bg-emerald-950/95 z-50 flex flex-col items-center justify-center p-4 text-center">
+        <div class="max-w-md w-full bg-zinc-900/95 border-4 border-emerald-500 rounded-2xl p-8 shadow-2xl">
+            <div class="text-6xl mb-3">🚪✨</div>
+            <h2 class="title-font text-4xl sm:text-5xl text-emerald-400 drop-shadow-[0_3px_0_#052e16] mb-2">ESCAPED!</h2>
+            <p class="text-zinc-200 font-bold mb-6">무사히 시설에서 탈출했습니다!</p>
+            <div class="bg-zinc-950 border border-emerald-800 rounded-xl p-4 mb-6">
+                <div class="text-xs text-zinc-400 font-bold mb-1">탈출 소요 시간</div>
+                <div id="victoryTime" class="text-3xl font-mono font-black text-yellow-400">00:00</div>
+            </div>
+            <button id="playAgainBtn" class="roblox-btn-green w-full py-3.5 rounded-xl font-black text-xl text-white cursor-pointer">
+                🎮 다시 플레이
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 사운드 매니저 (Web Audio API 절차적 효과음)
+        // ==========================================
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.ambientOsc = null;
+                this.ambientGain = null;
+                this.lastStepTime = 0;
+                this.lastBeatTime = 0;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                    this.startAmbient();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                if (this.ambientGain) {
+                    this.ambientGain.gain.setTargetAtTime(this.muted ? 0 : 0.045, this.ctx.currentTime, 0.1);
+                }
+                return this.muted;
+            }
+
+            // 기분 나쁜 저주파 앰비언트 드론
+            startAmbient() {
+                if (!this.ctx || this.ambientOsc) return;
+                const osc = this.ctx.createOscillator();
+                const osc2 = this.ctx.createOscillator();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.value = 48; // 낮은 험 사운드
+                osc2.type = 'triangle';
+                osc2.frequency.value = 51.5; // 불협화음
+
+                filter.type = 'lowpass';
+                filter.frequency.value = 140;
+
+                gain.gain.value = this.muted ? 0 : 0.045;
+
+                osc.connect(filter);
+                osc2.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start();
+                osc2.start();
+                this.ambientOsc = osc;
+                this.ambientGain = gain;
+            }
+
+            // 발걸음 소리
+            playFootstep(isSprinting) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const interval = isSprinting ? 0.28 : 0.45;
+                if (now - this.lastStepTime < interval) return;
+                this.lastStepTime = now;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(95 + Math.random() * 25, now);
+                osc.frequency.exponentialRampToValueAtTime(35, now + 0.08);
+
+                gain.gain.setValueAtTime(isSprinting ? 0.14 : 0.07, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            }
+
+            // 손전등 딸깍 소리
+            playFlashlight() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(900, now);
+                osc.frequency.exponentialRampToValueAtTime(300, now + 0.03);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.04);
+            }
+
+            // 키카드 줍기 효과음
+            playPickup() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+                    gain.gain.setValueAtTime(0.12, now + idx * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.06);
+                    osc.stop(now + idx * 0.06 + 0.26);
+                });
+            }
+
+            // 탈출문 열기 / 승리 효과음
+            playUnlock() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                [440, 554.37, 659.25, 880].forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+                    gain.gain.setValueAtTime(0.16, now + idx * 0.12);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.6);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.12);
+                    osc.stop(now + idx * 0.12 + 0.62);
+                });
+            }
+
+            // 심장 박동 소리 (괴물 근접 시)
+            playHeartbeat(intensity) {
+                if (this.muted || !this.ctx || intensity <= 0.05) return;
+                const now = this.ctx.currentTime;
+                const interval = Math.max(0.28, 1.0 - intensity * 0.65);
+                if (now - this.lastBeatTime < interval) return;
+                this.lastBeatTime = now;
+
+                const thump = (delay, vol) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(65, now + delay);
+                    osc.frequency.exponentialRampToValueAtTime(28, now + delay + 0.12);
+                    gain.gain.setValueAtTime(vol * intensity, now + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.14);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + delay);
+                    osc.stop(now + delay + 0.15);
+                };
+                thump(0, 0.35);
+                thump(0.14, 0.22);
+            }
+
+            // 점프스케어 비명 사운드
+            playScreech() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                for (let i = 0; i < 3; i++) {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(180 + i * 210, now);
+                    osc.frequency.linearRampToValueAtTime(950 + i * 180, now + 0.15);
+                    osc.frequency.exponentialRampToValueAtTime(90, now + 0.9);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 1.0);
+                }
+            }
+        }
+
+        const sound = new SoundManager();
+
+        // ==========================================
+        // 2. 맵 데이터 (1 = 벽, 0 = 복도/방, E = 탈출문, R/B/G = 키카드)
+        // ==========================================
+        const CELL_SIZE = 4;
+        const WALL_HEIGHT = 4.2;
+
+        // 15 x 15 미로형 폐연구소/병원 맵
+        const MAP_LAYOUT = [
+            "1111111E1111111",
+            "1R00001010000G1",
+            "101110101011101",
+            "101000000000101",
+            "101011101110101",
+            "100010000010001",
+            "111010111010111",
+            "100000101000001",
+            "101110000011101",
+            "101000111000101",
+            "101010000010101",
+            "100011101110001",
+            "101110000011101",
+            "1B00001P1000001",
+            "111111111111111"
+        ];
+
+        const MAP_ROWS = MAP_LAYOUT.length;
+        const MAP_COLS = MAP_LAYOUT[0].length;
+
+        // ==========================================
+        // 3. Three.js 씬 & 로블록스 스타일 텍스처 생성
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050508);
+        scene.fog = new THREE.FogExp2(0x050508, 0.068);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 80);
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        // 캔버스 기반 로블록스 느낌의 블록형 타일/벽 텍스처 생성 함수
+        function createBlockTexture(baseColor, lineColor, accentColor, isStudded = false) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = baseColor;
+            ctx.fillRect(0, 0, 256, 256);
+
+            // 그리드 선 (타일/블록 느낌)
+            ctx.strokeStyle = lineColor;
+            ctx.lineWidth = 4;
+            for (let i = 0; i <= 256; i += 64) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0); ctx.lineTo(i, 256);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, i); ctx.lineTo(256, i);
+                ctx.stroke();
+            }
+
+            // 약간의 낡은 얼룩 노이즈
+            for (let i = 0; i < 160; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? accentColor : 'rgba(0,0,0,0.18)';
+                ctx.fillRect(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 14, 6 + Math.random() * 14);
+            }
+
+            // 로블록스 스터드(돌기) 느낌 옵션
+            if (isStudded) {
+                for (let x = 32; x < 256; x += 64) {
+                    for (let y = 32; y < 256; y += 64) {
+                        ctx.beginPath();
+                        ctx.arc(x, y, 12, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+                        ctx.fill();
+                        ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        const wallTex = createBlockTexture('#2d3138', '#16181d', 'rgba(70,80,70,0.12)', false);
+        const floorTex = createBlockTexture('#1f2228', '#0d0f12', 'rgba(50,55,60,0.18)', true);
+        const ceilingTex = createBlockTexture('#15171c', '#08090b', 'rgba(30,30,35,0.2)', false);
+
+        const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9, metalness: 0.1 });
+        const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85, metalness: 0.1 });
+        const ceilMat = new THREE.MeshStandardMaterial({ map: ceilingTex, roughness: 0.95 });
+
+        // 기본 조명 (어두운 공포 분위기)
+        const ambientLight = new THREE.AmbientLight(0x283044, 0.55);
+        scene.add(ambientLight);
+
+        // 플레이어 손전등 (카메라에 부착)
+        const flashlight = new THREE.SpotLight(0xfff4d6, 3.2, 26, Math.PI / 5.2, 0.45, 1.3);
+        flashlight.position.set(0.25, -0.15, 0);
+        const flashlightTarget = new THREE.Object3D();
+        flashlightTarget.position.set(0, -0.1, -10);
+        camera.add(flashlight);
+        camera.add(flashlightTarget);
+        flashlight.target = flashlightTarget;
+        scene.add(camera);
+
+        // ==========================================
+        // 4. 맵 오브젝트 생성 (벽, 바닥, 천장, 조명, 키카드, 탈출문)
+        // ==========================================
+        const wallBoxes = []; // 충돌 검사용
+        const keyObjects = []; // 키카드 오브젝트 배열
+        const flickerLights = []; // 깜빡이는 복도 조명
+        let exitDoorMesh = null;
+        let exitDoorPos = new THREE.Vector3();
+        let playerSpawn = new THREE.Vector3(0, 1.7, 0);
+
+        const wallGeo = new THREE.BoxGeometry(CELL_SIZE, WALL_HEIGHT, CELL_SIZE);
+        const tileGeo = new THREE.PlaneGeometry(CELL_SIZE, CELL_SIZE);
+
+        function gridToWorld(r, c) {
+            return {
+                x: (c - MAP_COLS / 2 + 0.5) * CELL_SIZE,
+                z: (r - MAP_ROWS / 2 + 0.5) * CELL_SIZE
+            };
+        }
+
+        function createKeycard(type, colorHex, x, z) {
+            const group = new THREE.Group();
+            group.position.set(x, 1.35, z);
+
+            // 카드 본체 (로우폴리 블록)
+            const cardGeo = new THREE.BoxGeometry(0.65, 0.42, 0.08);
+            const cardMat = new THREE.MeshStandardMaterial({
+                color: colorHex,
+                emissive: colorHex,
+                emissiveIntensity: 0.75,
+                roughness: 0.2,
+                metalness: 0.5
+            });
+            const cardMesh = new THREE.Mesh(cardGeo, cardMat);
+            group.add(cardMesh);
+
+            // 검은색 마그네틱 선
+            const stripeGeo = new THREE.BoxGeometry(0.66, 0.09, 0.09);
+            const stripeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+            const stripe = new THREE.Mesh(stripeGeo, stripeMat);
+            stripe.position.y = 0.08;
+            group.add(stripe);
+
+            // 주변 은은한 빛
+            const light = new THREE.PointLight(colorHex, 1.5, 6);
+            group.add(light);
+
+            scene.add(group);
+            keyObjects.push({
+                type,
+                name: type === 'red' ? '빨간 키카드' : type === 'blue' ? '파란 키카드' : '초록 키카드',
+                mesh: group,
+                collected: false,
+                baseY: 1.35
+            });
+        }
+
+        function buildMap() {
+            for (let r = 0; r < MAP_ROWS; r++) {
+                for (let c = 0; c < MAP_COLS; c++) {
+                    const ch = MAP_LAYOUT[r][c];
+                    const { x, z } = gridToWorld(r, c);
+
+                    // 바닥
+                    const floor = new THREE.Mesh(tileGeo, floorMat);
+                    floor.rotation.x = -Math.PI / 2;
+                    floor.position.set(x, 0, z);
+                    scene.add(floor);
+
+                    // 천장
+                    const ceil = new THREE.Mesh(tileGeo, ceilMat);
+                    ceil.rotation.x = Math.PI / 2;
+                    ceil.position.set(x, WALL_HEIGHT, z);
+                    scene.add(ceil);
+
+                    if (ch === '1') {
+                        const wall = new THREE.Mesh(wallGeo, wallMat);
+                        wall.position.set(x, WALL_HEIGHT / 2, z);
+                        scene.add(wall);
+                        wallBoxes.push({
+                            minX: x - CELL_SIZE / 2,
+                            maxX: x + CELL_SIZE / 2,
+                            minZ: z - CELL_SIZE / 2,
+                            maxZ: z + CELL_SIZE / 2
+                        });
+                    } else if (ch === 'E') {
+                        // 탈출문 (철제 블록 문 + 초록색 EXIT 표시)
+                        const doorGeo = new THREE.BoxGeometry(CELL_SIZE, WALL_HEIGHT, 0.7);
+                        const doorMat = new THREE.MeshStandardMaterial({
+                            color: 0x3b3f46,
+                            emissive: 0x0b2e13,
+                            emissiveIntensity: 0.4,
+                            roughness: 0.5,
+                            metalness: 0.7
+                        });
+                        exitDoorMesh = new THREE.Mesh(doorGeo, doorMat);
+                        exitDoorMesh.position.set(x, WALL_HEIGHT / 2, z);
+                        scene.add(exitDoorMesh);
+
+                        // EXIT 표시등
+                        const signGeo = new THREE.BoxGeometry(1.8, 0.5, 0.85);
+                        const signMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+                        const sign = new THREE.Mesh(signGeo, signMat);
+                        sign.position.set(x, 3.2, z);
+                        scene.add(sign);
+
+                        const exitLight = new THREE.PointLight(0x22c55e, 1.8, 9);
+                        exitLight.position.set(x, 2.8, z + 1.2);
+                        scene.add(exitLight);
+
+                        exitDoorPos.set(x, 1.5, z + 0.8);
+                        wallBoxes.push({
+                            minX: x - CELL_SIZE / 2,
+                            maxX: x + CELL_SIZE / 2,
+                            minZ: z - 0.5,
+                            maxZ: z + 0.5
+                        });
+                    } else if (ch === 'P') {
+                        playerSpawn.set(x, 1.7, z);
+                    } else if (ch === 'R') {
+                        createKeycard('red', 0xef4444, x, z);
+                    } else if (ch === 'B') {
+                        createKeycard('blue', 0x3b82f6, x, z);
+                    } else if (ch === 'G') {
+                        createKeycard('green', 0x22c55e, x, z);
+                    }
+
+                    // 일정 간격으로 깜빡이는 형광등 배치
+                    if (ch === '0' && r % 4 === 1 && c % 4 === 3) {
+                        const lampGeo = new THREE.BoxGeometry(1.2, 0.15, 0.4);
+                        const lampMat = new THREE.MeshBasicMaterial({ color: 0xdbeafe });
+                        const lamp = new THREE.Mesh(lampGeo, lampMat);
+                        lamp.position.set(x, WALL_HEIGHT - 0.08, z);
+                        scene.add(lamp);
+
+                        const pLight = new THREE.PointLight(0x93c5fd, 1.1, 12);
+                        pLight.position.set(x, WALL_HEIGHT - 0.5, z);
+                        scene.add(pLight);
+
+                        flickerLights.push({
+                            light: pLight,
+                            mat: lampMat,
+                            baseIntensity: 1.1,
+                            offset: Math.random() * 100
+                        });
+                    }
+                }
+            }
+        }
+        buildMap();
+
+        // ==========================================
+        // 5. 로블록스 스타일 괴물 (Entity / Creepy Noob)
+        // ==========================================
+        function createMonster() {
+            const group = new THREE.Group();
+
+            const darkMat = new THREE.MeshStandardMaterial({ color: 0x0b0b0e, roughness: 0.7 });
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1111 });
+
+            // 다리
+            const legGeo = new THREE.BoxGeometry(0.48, 1.4, 0.48);
+            const leftLeg = new THREE.Mesh(legGeo, darkMat);
+            leftLeg.position.set(-0.3, 0.7, 0);
+            group.add(leftLeg);
+
+            const rightLeg = new THREE.Mesh(legGeo, darkMat);
+            rightLeg.position.set(0.3, 0.7, 0);
+            group.add(rightLeg);
+
+            // 몸통 (로블록스 직사각형)
+            const torsoGeo = new THREE.BoxGeometry(1.2, 1.45, 0.65);
+            const torso = new THREE.Mesh(torsoGeo, darkMat);
+            torso.position.set(0, 2.1, 0);
+            group.add(torso);
+
+            // 팔 (조금 더 길고 기괴하게)
+            const armGeo = new THREE.BoxGeometry(0.42, 1.8, 0.42);
+            const leftArm = new THREE.Mesh(armGeo, darkMat);
+            leftArm.position.set(-0.85, 2.0, 0.25);
+            leftArm.rotation.x = -0.5;
+            group.add(leftArm);
+
+            const rightArm = new THREE.Mesh(armGeo, darkMat);
+            rightArm.position.set(0.85, 2.0, 0.25);
+            rightArm.rotation.x = -0.5;
+            group.add(rightArm);
+
+            // 머리 (블록형)
+            const headGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+            const head = new THREE.Mesh(headGeo, darkMat);
+            head.position.set(0, 3.35, 0);
+            group.add(head);
+
+            // 빛나는 빨간 눈
+            const eyeGeo = new THREE.BoxGeometry(0.22, 0.14, 0.08);
+            const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+            leftEye.position.set(-0.22, 3.4, 0.48);
+            group.add(leftEye);
+
+            const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+            rightEye.position.set(0.22, 3.4, 0.48);
+            group.add(rightEye);
+
+            // 괴물 주변 붉은 안광
+            const glow = new THREE.PointLight(0xff0000, 2.2, 9);
+            glow.position.set(0, 3.0, 0.6);
+            group.add(glow);
+
+            scene.add(group);
+            return { group, leftLeg, rightLeg, leftArm, rightArm };
+        }
+
+        const monster = createMonster();
+        const patrolPoints = [
+            gridToWorld(3, 7),
+            gridToWorld(5, 3),
+            gridToWorld(5, 11),
+            gridToWorld(8, 7),
+            gridToWorld(10, 3),
+            gridToWorld(10, 11)
+        ].map(p => new THREE.Vector3(p.x, 0, p.z));
+
+        let currentPatrolIdx = 0;
+
+        // ==========================================
+        // 6. 게임 상태 및 입력 제어
+        // ==========================================
+        let gameState = 'title'; // 'title', 'playing', 'paused', 'gameover', 'victory'
+        let collectedKeys = { red: false, blue: false, green: false };
+        let stamina = 100;
+        let flashlightOn = true;
+        let elapsedTime = 0;
+        let yaw = 0;
+        let pitch = 0;
+        let bobTimer = 0;
+
+        const keys = {};
+        const PLAYER_RADIUS = 0.7;
+
+        // UI 요소 참조
+        const titleScreen = document.getElementById('titleScreen');
+        const hud = document.getElementById('hud');
+        const crosshair = document.getElementById('crosshair');
+        const pauseOverlay = document.getElementById('pauseOverlay');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const victoryScreen = document.getElementById('victoryScreen');
+        const interactPrompt = document.getElementById('interactPrompt');
+        const interactText = document.getElementById('interactText');
+        const toastMsg = document.getElementById('toastMsg');
+        const toastText = document.getElementById('toastText');
+        const dangerVignette = document.getElementById('dangerVignette');
+        const staminaBar = document.getElementById('staminaBar');
+        const staminaPercent = document.getElementById('staminaPercent');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const objectiveText = document.getElementById('objectiveText');
+        const flashlightStatus = document.getElementById('flashlightStatus');
+        const flashlightBadge = document.getElementById('flashlightBadge');
+        const muteBtn = document.getElementById('muteBtn');
+        const muteIcon = document.getElementById('muteIcon');
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            toastText.textContent = msg;
+            toastMsg.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toastMsg.classList.add('hidden'), 2400);
+        }
+
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = Math.floor(sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function updateInventoryUI() {
+            const count = Object.values(collectedKeys).filter(Boolean).length;
+            ['red', 'blue', 'green'].forEach(color => {
+                const slot = document.getElementById(`slot-${color}`);
+                if (collectedKeys[color]) {
+                    slot.classList.remove('opacity-40', 'border-zinc-700');
+                    const borderClass = color === 'red' ? 'border-red-500' : color === 'blue' ? 'border-blue-500' : 'border-green-500';
+                    slot.classList.add(borderClass, 'scale-105', 'bg-zinc-900');
+                } else {
+                    slot.classList.add('opacity-40', 'border-zinc-700');
+                    slot.classList.remove('border-red-500', 'border-blue-500', 'border-green-500', 'scale-105', 'bg-zinc-900');
+                }
+            });
+
+            if (count < 3) {
+                objectiveText.textContent = `키카드 수집 중 (${count}/3) - 모두 모아 탈출문을 여세요!`;
+            } else {
+                objectiveText.textContent = `모든 키카드 획득! 북쪽 초록색 EXIT 문으로 탈출하세요!`;
+            }
+        }
+
+        function resetGame() {
+            collectedKeys = { red: false, blue: false, green: false };
+            updateInventoryUI();
+            stamina = 100;
+            elapsedTime = 0;
+            flashlightOn = true;
+            flashlight.visible = true;
+            flashlightStatus.textContent = 'ON [F]';
+            flashlightBadge.classList.add('border-yellow-500/80', 'text-yellow-300');
+
+            // 플레이어 위치 초기화
+            camera.position.copy(playerSpawn);
+            yaw = 0;
+            pitch = 0;
+            camera.rotation.order = 'YXZ';
+            camera.rotation.set(0, 0, 0);
+
+            // 키카드 복원
+            keyObjects.forEach(k => {
+                k.collected = false;
+                k.mesh.visible = true;
+            });
+
+            // 괴물 위치 초기화 (플레이어와 멀리)
+            const startP = gridToWorld(3, 7);
+            monster.group.position.set(startP.x, 0, startP.z);
+            currentPatrolIdx = 1;
+
+            dangerVignette.style.opacity = '0';
+            timerDisplay.textContent = '00:00';
+        }
+
+        function startGame() {
+            sound.init();
+            resetGame();
+            gameState = 'playing';
+            titleScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            victoryScreen.classList.add('hidden');
+            pauseOverlay.classList.add('hidden');
+            hud.classList.remove('hidden');
+            crosshair.classList.remove('hidden');
+            canvas.requestPointerLock?.();
+        }
+
+        function triggerGameOver() {
+            gameState = 'gameover';
+            document.exitPointerLock?.();
+            sound.playScreech();
+            hud.classList.add('hidden');
+            crosshair.classList.add('hidden');
+            interactPrompt.classList.add('hidden');
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        function triggerVictory() {
+            gameState = 'victory';
+            document.exitPointerLock?.();
+            sound.playUnlock();
+            hud.classList.add('hidden');
+            crosshair.classList.add('hidden');
+            interactPrompt.classList.add('hidden');
+            document.getElementById('victoryTime').textContent = formatTime(elapsedTime);
+            victoryScreen.classList.remove('hidden');
+        }
+
+        // 버튼 이벤트
+        document.getElementById('playBtn').addEventListener('click', startGame);
+        document.getElementById('retryBtn').addEventListener('click', startGame);
+        document.getElementById('playAgainBtn').addEventListener('click', startGame);
+        document.getElementById('resumeBtn').addEventListener('click', () => {
+            if (gameState === 'paused') {
+                canvas.requestPointerLock?.();
+            }
+        });
+
+        muteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sound.init();
+            const isMuted = sound.toggleMute();
+            muteIcon.textContent = isMuted ? '🔇' : '🔊';
+        });
+
+        // 포인터 락 상태 변경 감지
+        document.addEventListener('pointerlockchange', () => {
+            if (document.pointerLockElement === canvas) {
+                if (gameState === 'paused') {
+                    gameState = 'playing';
+                    pauseOverlay.classList.add('hidden');
+                }
+            } else {
+                if (gameState === 'playing') {
+                    gameState = 'paused';
+                    pauseOverlay.classList.remove('hidden');
+                }
+            }
+        });
+
+        // 마우스 시점 회전
+        document.addEventListener('mousemove', (e) => {
+            if (gameState !== 'playing' || document.pointerLockElement !== canvas) return;
+            const sensitivity = 0.0022;
+            yaw -= e.movementX * sensitivity;
+            pitch -= e.movementY * sensitivity;
+            pitch = Math.max(-Math.PI / 2.4, Math.min(Math.PI / 2.4, pitch));
+            camera.rotation.order = 'YXZ';
+            camera.rotation.y = yaw;
+            camera.rotation.x = pitch;
+        });
+
+        // 키보드 입력
+        document.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            if (gameState !== 'playing') return;
+
+            if (e.code === 'KeyF') {
+                flashlightOn = !flashlightOn;
+                flashlight.visible = flashlightOn;
+                flashlightStatus.textContent = flashlightOn ? 'ON [F]' : 'OFF [F]';
+                flashlightBadge.classList.toggle('border-yellow-500/80', flashlightOn);
+                flashlightBadge.classList.toggle('text-yellow-300', flashlightOn);
+                flashlightBadge.classList.toggle('border-zinc-700', !flashlightOn);
+                flashlightBadge.classList.toggle('text-zinc-500', !flashlightOn);
+                sound.playFlashlight();
+            }
+
+            if (e.code === 'KeyE') {
+                handleInteraction();
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        // 충돌 검사 (AABB 원형 근사)
+        function canMoveTo(x, z, radius) {
+            for (let i = 0; i < wallBoxes.length; i++) {
+                const b = wallBoxes[i];
+                const closestX = Math.max(b.minX, Math.min(x, b.maxX));
+                const closestZ = Math.max(b.minZ, Math.min(z, b.maxZ));
+                const dx = x - closestX;
+                const dz = z - closestZ;
+                if (dx * dx + dz * dz < radius * radius) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // 상호작용 대상 확인
+        function getCurrentInteractable() {
+            // 키카드 확인
+            for (const k of keyObjects) {
+                if (k.collected) continue;
+                const dist = camera.position.distanceTo(k.mesh.position);
+                if (dist < 2.8) {
+                    return { type: 'key', obj: k, text: `${k.name} 줍기` };
+                }
+            }
+            // 탈출문 확인
+            const doorDist = camera.position.distanceTo(exitDoorPos);
+            if (doorDist < 3.4) {
+                const count = Object.values(collectedKeys).filter(Boolean).length;
+                if (count >= 3) {
+                    return { type: 'door', text: '탈출문 열기 (탈출!)' };
+                } else {
+                    return { type: 'door_locked', text: `잠겨있음 (키카드 ${count}/3)` };
+                }
+            }
+            return null;
+        }
+
+        function handleInteraction() {
+            const target = getCurrentInteractable();
+            if (!target) return;
+
+            if (target.type === 'key') {
+                target.obj.collected = true;
+                target.obj.mesh.visible = false;
+                collectedKeys[target.obj.type] = true;
+                sound.playPickup();
+                updateInventoryUI();
+                showToast(`✨ ${target.obj.name} 획득!`);
+            } else if (target.type === 'door') {
+                triggerVictory();
+            } else if (target.type === 'door_locked') {
+                showToast(`🔒 키카드 3개를 모두 찾아야 열 수 있습니다!`);
+            }
+        }
+
+        // ==========================================
+        // 7. 메인 게임 루프
+        // ==========================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = Math.min(clock.getDelta(), 0.05);
+            const nowSec = clock.elapsedTime;
+
+            // 키카드 부유 애니메이션
+            keyObjects.forEach((k, idx) => {
+                if (!k.collected) {
+                    k.mesh.rotation.y += delta * 1.8;
+                    k.mesh.position.y = k.baseY + Math.sin(nowSec * 3 + idx) * 0.14;
+                }
+            });
+
+            // 형광등 깜빡임 효과
+            flickerLights.forEach(fl => {
+                const n = Math.sin(nowSec * 12 + fl.offset) * Math.sin(nowSec * 29 + fl.offset);
+                if (n > 0.72) {
+                    fl.light.intensity = 0.08;
+                    fl.mat.color.setHex(0x1f2937);
+                } else {
+                    fl.light.intensity = fl.baseIntensity;
+                    fl.mat.color.setHex(0xdbeafe);
+                }
+            });
+
+            if (gameState === 'playing') {
+                elapsedTime += delta;
+                timerDisplay.textContent = formatTime(elapsedTime);
+
+                // --- 플레이어 이동 ---
+                const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+                const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+                const moveDir = new THREE.Vector3(0, 0, 0);
+
+                if (keys['KeyW'] || keys['ArrowUp']) moveDir.add(forward);
+                if (keys['KeyS'] || keys['ArrowDown']) moveDir.sub(forward);
+                if (keys['KeyD'] || keys['ArrowRight']) moveDir.add(right);
+                if (keys['KeyA'] || keys['ArrowLeft']) moveDir.sub(right);
+
+                const isMoving = moveDir.lengthSq() > 0;
+                const wantsSprint = (keys['ShiftLeft'] || keys['ShiftRight']) && isMoving && stamina > 5;
+
+                if (wantsSprint) {
+                    stamina = Math.max(0, stamina - delta * 28);
+                } else {
+                    stamina = Math.min(100, stamina + delta * (isMoving ? 10 : 18));
+                }
+
+                staminaBar.style.width = `${stamina}%`;
+                staminaPercent.textContent = `${Math.floor(stamina)}%`;
+                if (stamina < 25) {
+                    staminaBar.className = 'h-full bg-gradient-to-r from-red-600 to-orange-500 transition-all duration-75';
+                } else {
+                    staminaBar.className = 'h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-75';
+                }
+
+                const speed = wantsSprint ? 7.2 : 4.3;
+                if (isMoving) {
+                    moveDir.normalize().multiplyScalar(speed * delta);
+                    const nextX = camera.position.x + moveDir.x;
+                    const nextZ = camera.position.z + moveDir.z;
+
+                    if (canMoveTo(nextX, camera.position.z, PLAYER_RADIUS)) {
+                        camera.position.x = nextX;
+                    }
+                    if (canMoveTo(camera.position.x, nextZ, PLAYER_RADIUS)) {
+                        camera.position.z = nextZ;
+                    }
+
+                    bobTimer += delta * (wantsSprint ? 13 : 8);
+                    camera.position.y = 1.7 + Math.sin(bobTimer) * 0.08;
+                    sound.playFootstep(wantsSprint);
+                } else {
+                    camera.position.y += (1.7 - camera.position.y) * 0.15;
+                }
+
+                // --- 상호작용 UI 업데이트 ---
+                const interactable = getCurrentInteractable();
+                if (interactable) {
+                    interactPrompt.classList.remove('hidden');
+                    interactText.textContent = interactable.text;
+                    crosshair.classList.add('active');
+                } else {
+                    interactPrompt.classList.add('hidden');
+                    crosshair.classList.remove('active');
+                }
+
+                // --- 괴물 AI (순찰 및 추격) ---
+                const mPos = monster.group.position;
+                const distToPlayer = Math.hypot(camera.position.x - mPos.x, camera.position.z - mPos.z);
+                const isChasing = distToPlayer < 13.5;
+
+                let targetPos = isChasing ? camera.position : patrolPoints[currentPatrolIdx];
+                const dirX = targetPos.x - mPos.x;
+                const dirZ = targetPos.z - mPos.z;
+                const distToTarget = Math.hypot(dirX, dirZ);
+
+                if (!isChasing && distToTarget < 1.2) {
+                    currentPatrolIdx = (currentPatrolIdx + 1) % patrolPoints.length;
+                }
+
+                const mSpeed = isChasing ? 4.45 : 2.9;
+                if (distToTarget > 0.1) {
+                    const stepX = (dirX / distToTarget) * mSpeed * delta;
+                    const stepZ = (dirZ / distToTarget) * mSpeed * delta;
+
+                    if (canMoveTo(mPos.x + stepX, mPos.z, 0.55)) {
+                        mPos.x += stepX;
+                    } else if (!isChasing) {
+                        currentPatrolIdx = (currentPatrolIdx + 1) % patrolPoints.length;
+                    }
+                    if (canMoveTo(mPos.x, mPos.z + stepZ, 0.55)) {
+                        mPos.z += stepZ;
+                    }
+                    monster.group.rotation.y = Math.atan2(dirX, dirZ);
+                }
+
+                // 괴물 걷기 애니메이션
+                const swing = Math.sin(nowSec * (isChasing ? 12 : 6)) * 0.55;
+                monster.leftLeg.rotation.x = swing;
+                monster.rightLeg.rotation.x = -swing;
+
+                // 위험 감지 비네팅 및 심장박동 사운드
+                const dangerIntensity = Math.max(0, Math.min(1, 1 - (distToPlayer - 2) / 12));
+                dangerVignette.style.opacity = (dangerIntensity * 0.85).toFixed(2);
+                sound.playHeartbeat(dangerIntensity);
+
+                // 플레이어 포획 판정
+                if (distToPlayer < 1.65) {
+                    triggerGameOver();
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // 반응형 리사이즈
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // 시작 시 루프 구동
+        window.onload = function () {
+            resetGame();
+            animate();
+        };
+    </script>
+</body>
+</html>

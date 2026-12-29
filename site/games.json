@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T04:24:15.376Z",
+  "updatedAt": "2026-12-29T04:27:34.237Z",
   "games": [
     {
       "id": "1701",
@@ -65,6 +65,45 @@
       "size": 61117,
       "addedAt": "2026-12-29T04:24:15.376Z",
       "updatedAt": "2026-12-29T04:24:15.376Z"
+    },
+    {
+      "id": "1709",
+      "studentNo": "1709",
+      "name": "서승아",
+      "title": "정적의 복도",
+      "file": "1709.html",
+      "driveId": "1E5klhFgId2boCPUs0V8DxnZmZZIacdKU",
+      "sourceName": "1709 서승아.html",
+      "hash": "ef5446afecfc7921",
+      "size": 49881,
+      "addedAt": "2026-12-29T04:27:34.237Z",
+      "updatedAt": "2026-12-29T04:27:34.237Z"
+    },
+    {
+      "id": "1711",
+      "studentNo": "1711",
+      "name": "신규원",
+      "title": "꿀벌 기분 시뮬레이터",
+      "file": "1711.html",
+      "driveId": "1Zj44rzgfWeg2Q0wmxEqwRKVniyJAxEmg",
+      "sourceName": "1711신규원.html",
+      "hash": "74ba8bde5f73e108",
+      "size": 40135,
+      "addedAt": "2026-12-29T04:27:34.237Z",
+      "updatedAt": "2026-12-29T04:27:34.237Z"
+    },
+    {
+      "id": "1712",
+      "studentNo": "1712",
+      "name": "윤다빈",
+      "title": "흑백 동물 런: 32종 & 함정 지옥",
+      "file": "1712.html",
+      "driveId": "1icAqne1rXYgwNkizfqDLS0pebpcNMN_8",
+      "sourceName": "1712윤다빈.html",
+      "hash": "8c85043e7bc94762",
+      "size": 81159,
+      "addedAt": "2026-12-29T04:27:34.237Z",
+      "updatedAt": "2026-12-29T04:27:34.237Z"
     },
     {
       "id": "1713",
@@ -158,6 +197,19 @@
       "updatedAt": "2026-12-29T04:21:09.669Z"
     },
     {
+      "id": "1720",
+      "studentNo": "1720",
+      "name": "차서현",
+      "title": "ESCAPE THE FACILITY (Roblox Style)",
+      "file": "1720.html",
+      "driveId": "1wDJGwttYbP8-_90gDz8V-V2swXMfuirT",
+      "sourceName": "1720차서현.html",
+      "hash": "a195db1b28c848dc",
+      "size": 55289,
+      "addedAt": "2026-12-29T04:27:34.237Z",
+      "updatedAt": "2026-12-29T04:27:34.237Z"
+    },
+    {
       "id": "1721",
       "studentNo": "1721",
       "name": "최유나",
@@ -171,11 +223,5 @@
       "updatedAt": "2026-12-29T04:17:43.975Z"
     }
   ],
-  "rejected": [
-    {
-      "who": "code_artifact (1).html",
-      "reason": "파일명에서 학번·이름을 찾지 못함",
-      "fix": "파일 이름을 내 학번으로 저장해서 다시 올려 주세요. 예) 3115.html"
-    }
-  ]
+  "rejected": []
 }
