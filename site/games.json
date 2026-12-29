@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T04:27:34.237Z",
+  "updatedAt": "2026-12-29T04:30:34.266Z",
   "games": [
     {
       "id": "1701",
@@ -145,19 +145,6 @@
       "updatedAt": "2026-12-29T04:21:09.669Z"
     },
     {
-      "id": "1716",
-      "studentNo": "1716",
-      "name": "임채은",
-      "title": "컬러 & 숫자 콤보 배틀",
-      "file": "1716.html",
-      "driveId": "1oaizm7MgT8cdnlWheX9iiDqZ8-xvWC7B",
-      "sourceName": "1716 임채은.html",
-      "hash": "4e5080c791ed7ced",
-      "size": 50660,
-      "addedAt": "2026-12-29T04:17:43.975Z",
-      "updatedAt": "2026-12-29T04:17:43.975Z"
-    },
-    {
       "id": "1717",
       "studentNo": "1717",
       "name": "정승혁",
@@ -223,5 +210,11 @@
       "updatedAt": "2026-12-29T04:17:43.975Z"
     }
   ],
-  "rejected": []
+  "rejected": [
+    {
+      "who": "1716임ㅊ은.html",
+      "reason": "파일명에서 학번·이름을 찾지 못함",
+      "fix": "파일 이름을 내 학번으로 저장해서 다시 올려 주세요. 예) 3115.html"
+    }
+  ]
 }

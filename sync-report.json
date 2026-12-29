@@ -1,4 +1,10 @@
 {
-  "updatedAt": "2026-12-29T04:27:34.237Z",
-  "skipped": []
+  "updatedAt": "2026-12-29T04:30:34.266Z",
+  "skipped": [
+    {
+      "sourceName": "1716임ㅊ은.html",
+      "driveId": "1uLnj0C4iNQnzCXUQkLCkNZmz3YA_mdUx",
+      "reason": "파일명에서 학번·이름을 찾지 못함"
+    }
+  ]
 }
