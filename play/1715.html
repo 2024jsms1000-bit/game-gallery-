@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>세계 국가 전쟁 게임 (2026) - World Conquest</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- D3.js & TopoJSON -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+    <!-- Google Fonts: Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #0b1120;
+            color: #e2e8f0;
+            overflow-x: hidden;
+            user-select: none;
+        }
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        /* 지도 스타일 */
+        #map-container {
+            background: radial-gradient(circle at 50% 50%, #172554 0%, #0f172a 65%, #020617 100%);
+            touch-action: none;
+        }
+        .country-path {
+            stroke: #0f172a;
+            stroke-width: 0.6px;
+            transition: fill 0.2s ease, opacity 0.2s ease, stroke-width 0.15s ease;
+            cursor: pointer;
+        }
+        .country-path:hover {
+            stroke: #ffffff;
+            stroke-width: 1.5px;
+            filter: brightness(1.18);
+        }
+        .country-selected {
+            stroke: #facc15 !important;
+            stroke-width: 2.2px !important;
+            filter: brightness(1.25);
+        }
+        .country-target {
+            stroke: #fb7185 !important;
+            stroke-width: 2px !important;
+            stroke-dasharray: 4 2;
+            animation: pulseStroke 1s infinite;
+        }
+        .country-friendly-target {
+            stroke: #34d399 !important;
+            stroke-width: 2px !important;
+            stroke-dasharray: 4 2;
+        }
+        @keyframes pulseStroke {
+            0%, 100% { stroke-opacity: 1; }
+            50% { stroke-opacity: 0.4; }
+        }
+        /* 팝업 애니메이션 */
+        .float-text {
+            position: absolute;
+            font-weight: 900;
+            pointer-events: none;
+            animation: floatUp 1.2s ease-out forwards;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+            z-index: 40;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -45px) scale(1.25); }
+        }
+        .sea-route {
+            stroke: rgba(148, 163, 184, 0.45);
+            stroke-width: 1.1px;
+            stroke-dasharray: 3, 3;
+            fill: none;
+            pointer-events: none;
+        }
+        .troop-label {
+            font-size: 9px;
+            font-weight: 800;
+            fill: #ffffff;
+            text-anchor: middle;
+            dominant-baseline: central;
+            pointer-events: none;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,0.95);
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900/95 border-b border-slate-700/80 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20 shrink-0">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20 text-xl">
+                🌍
+            </div>
+            <div>
+                <h1 class="text-base sm:text-lg font-black tracking-tight text-white flex items-center gap-2">
+                    세계 국가 전쟁 <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">2026판</span>
+                </h1>
+                <p class="text-[11px] text-slate-400">목표: 전 세계 영토 <strong class="text-amber-400">90%</strong> 정복 · 최대 23개국 참전</p>
+            </div>
+        </div>
+
+        <!-- 현재 1위 국가 & 90% 게이지 바 -->
+        <div class="flex-1 max-w-md mx-2 hidden md:flex flex-col gap-1">
+            <div class="flex justify-between text-xs font-bold">
+                <span id="leader-label" class="text-slate-200 flex items-center gap-1.5">
+                    👑 1위: <span class="text-amber-300">대기 중</span>
+                </span>
+                <span id="leader-percent" class="text-amber-400">0.0% / 90.0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700 relative">
+                <!-- 90% 기준선 -->
+                <div class="absolute top-0 bottom-0 left-[90%] w-0.5 bg-red-400 z-10" title="승리 기준 90%"></div>
+                <div id="leader-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all duration-500" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- 우측 컨트롤 버튼 -->
+        <div class="flex items-center gap-2">
+            <button id="btn-help" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-600 transition flex items-center gap-1">
+                ❓ 게임 방법
+            </button>
+            <button id="btn-open-restart" class="px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-xs font-bold text-rose-300 border border-rose-500/40 transition">
+                🔄 새 게임
+            </button>
+        </div>
+    </header>
+
+    <!-- 3줄 간단 게임 방법 토글 패널 -->
+    <div id="help-panel" class="hidden bg-indigo-950/90 border-b border-indigo-500/40 px-4 py-2.5 text-xs sm:text-sm text-indigo-100 z-20 shrink-0">
+        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="space-y-1">
+                <p><strong>1️⃣ 병력 배치:</strong> 매 턴 시작 시 내 영토 수에 따라 받은 병력(➕)을 내 땅을 클릭해 배치하세요.</p>
+                <p><strong>2️⃣ 공격·이동:</strong> 내 영토를 클릭한 뒤, 깜빡이는 <strong>인접 국가(점선 바다 길 포함)</strong>를 클릭해 공격하거나 병력을 옮기세요.</p>
+                <p><strong>3️⃣ 승리 조건:</strong> 전 세계 땅의 <strong>90% 이상</strong>을 먼저 차지하는 국가가 승리하며, 10초 뒤 자동으로 새 게임이 시작됩니다!</p>
+            </div>
+            <button id="btn-close-help" class="self-end sm:self-center px-2.5 py-1 rounded bg-indigo-800 hover:bg-indigo-700 text-xs font-bold">닫기</button>
+        </div>
+    </div>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- 지도 영역 -->
+        <div id="map-container" class="flex-1 relative overflow-hidden">
+            <svg id="world-svg" class="w-full h-full"></svg>
+
+            <!-- 지도 좌측 상단: 현재 턴 & 단계 표시 -->
+            <div class="absolute top-3 left-3 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-3.5 py-2.5 shadow-xl pointer-events-auto max-w-[260px]">
+                <div class="flex items-center gap-2 mb-1">
+                    <span id="turn-badge" class="text-[11px] font-black px-2 py-0.5 rounded bg-blue-600 text-white">턴 1</span>
+                    <span id="active-player-dot" class="w-3 h-3 rounded-full border border-white/60"></span>
+                    <span id="active-player-name" class="text-sm font-black text-white truncate">준비 중</span>
+                </div>
+                <div id="phase-indicator" class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                    배치할 병력: <span id="reinforce-count" class="text-sm text-white">0</span>명
+                </div>
+                <p id="phase-tip" class="text-[11px] text-slate-400 mt-1 leading-snug">
+                    내 영토를 클릭해 병력을 배치하세요.
+                </p>
+            </div>
+
+            <!-- 지도 우측 상단: 줌 & 리셋 컨트롤 -->
+            <div class="absolute top-3 right-3 flex flex-col gap-1.5">
+                <button id="zoom-in" class="w-9 h-9 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white font-bold text-lg shadow-lg flex items-center justify-center" title="확대">+</button>
+                <button id="zoom-out" class="w-9 h-9 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white font-bold text-lg shadow-lg flex items-center justify-center" title="축소">−</button>
+                <button id="zoom-reset" class="w-9 h-9 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white text-xs font-bold shadow-lg flex items-center justify-center" title="지도 초기화">초기</button>
+            </div>
+
+            <!-- 지도 좌측 하단: 선택 국가 정보 카드 -->
+            <div id="country-info-card" class="hidden absolute bottom-3 left-3 bg-slate-900/95 backdrop-blur-md border border-slate-600/90 rounded-xl p-3 shadow-2xl min-w-[210px] max-w-[270px] z-10">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <div class="flex items-center gap-2">
+                        <span id="info-color" class="w-3.5 h-3.5 rounded-full border border-white/70 shrink-0"></span>
+                        <h3 id="info-name" class="font-black text-sm text-white truncate">국가명</h3>
+                    </div>
+                    <span id="info-continent" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">대륙</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 text-xs">
+                    <div class="bg-slate-800/80 rounded-lg px-2 py-1.5">
+                        <div class="text-[10px] text-slate-400">지배 세력</div>
+                        <div id="info-owner" class="font-bold text-slate-100 truncate">중립</div>
+                    </div>
+                    <div class="bg-slate-800/80 rounded-lg px-2 py-1.5">
+                        <div class="text-[10px] text-slate-400">주둔 병력</div>
+                        <div id="info-troops" class="font-black text-amber-300">0</div>
+                    </div>
+                    <div class="col-span-2 bg-slate-800/80 rounded-lg px-2 py-1 flex items-center justify-between">
+                        <span class="text-[10px] text-slate-400">세계 영토 비율</span>
+                        <span id="info-area" class="font-bold text-sky-300">0.00%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 플로팅 텍스트 컨테이너 -->
+            <div id="fx-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+        </div>
+
+        <!-- 우측 사이드바: 턴 액션 / 순위표 / 전투 로그 -->
+        <aside class="w-full lg:w-80 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-700/80 flex flex-col max-h-[42vh] lg:max-h-full shrink-0 z-10">
+
+            <!-- 턴 진행 & AI 속도 제어 -->
+            <div class="p-3 border-b border-slate-800 bg-slate-900/90 space-y-2.5">
+                <div class="flex gap-2">
+                    <button id="btn-end-turn" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-black text-sm shadow-lg shadow-emerald-600/20 transition disabled:opacity-40 disabled:cursor-not-allowed">
+                        ⏭️ 내 턴 종료
+                    </button>
+                    <button id="btn-auto-reinforce" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-600 transition disabled:opacity-40" title="남은 병력을 무작위로 자동 배치">
+                        자동배치
+                    </button>
+                </div>
+
+                <!-- AI 속도 조절 -->
+                <div class="flex items-center justify-between bg-slate-800/70 rounded-lg px-2.5 py-1.5 text-xs">
+                    <span class="text-slate-400 font-bold">🤖 AI 속도:</span>
+                    <div class="flex gap-1">
+                        <button data-speed="1" class="ai-speed-btn px-2 py-0.5 rounded font-bold bg-blue-600 text-white">1x</button>
+                        <button data-speed="2" class="ai-speed-btn px-2 py-0.5 rounded font-bold bg-slate-700 text-slate-300 hover:bg-slate-600">2x</button>
+                        <button data-speed="skip" class="ai-speed-btn px-2 py-0.5 rounded font-bold bg-slate-700 text-slate-300 hover:bg-slate-600">즉시 스킵</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 탭 메뉴: 순위표 / 전투 로그 -->
+            <div class="flex border-b border-slate-800 text-xs font-bold">
+                <button id="tab-ranking" class="flex-1 py-2 text-center border-b-2 border-blue-500 text-blue-300 bg-slate-800/40">
+                    🏆 국가 순위 (<span id="alive-count">0</span>/23)
+                </button>
+                <button id="tab-log" class="flex-1 py-2 text-center border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+                    ⚔️ 전투 로그
+                </button>
+            </div>
+
+            <!-- 순위표 리스트 -->
+            <div id="panel-ranking" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+
+            <!-- 전투 로그 리스트 -->
+            <div id="panel-log" class="hidden flex-1 overflow-y-auto p-2.5 space-y-1.5 text-xs"></div>
+
+            <!-- 하단 안내 -->
+            <div class="px-3 py-1.5 bg-slate-950 border-t border-slate-800 text-[10px] text-slate-500 flex justify-between">
+                <span>2026판 · 대만 포함 / 미승인국 제외</span>
+                <span id="battle-counter">전투: 0회</span>
+            </div>
+        </aside>
+    </main>
+
+    <!-- 시작 설정 모달 (23개국 선택 & 로컬 멀티플레이) -->
+    <div id="setup-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="p-4 sm:p-5 bg-gradient-to-r from-blue-950 to-slate-900 border-b border-slate-700">
+                <h2 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
+                    🌍 세계 국가 전쟁 게임 <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">2026년판</span>
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-300 mt-1">
+                    최대 <strong>23개 주요 국가</strong> 중 하나를 선택해 세계 영토의 <strong>90%</strong>를 정복하세요! (대만 독립국 포함, 기타 미승인국 제외)
+                </p>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+                <!-- 플레이어 수 & 모드 설정 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-800/60 p-3.5 rounded-xl border border-slate-700">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1.5">
+                            전체 참전 국가 수 (사람 + AI): <span id="setup-total-label" class="text-amber-300 font-black">23</span>명
+                        </label>
+                        <input id="setup-total-players" type="range" min="2" max="23" value="23" class="w-full accent-blue-500">
+                        <p class="text-[10px] text-slate-400 mt-1">최대 23명까지 설정 가능 (나머지는 중립 영토)</p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1.5">
+                            사람 플레이어 수 (로컬 멀티): <span id="setup-human-label" class="text-emerald-300 font-black">1</span>명
+                        </label>
+                        <input id="setup-human-players" type="range" min="1" max="4" value="1" class="w-full accent-emerald-500">
+                        <p class="text-[10px] text-slate-400 mt-1">친구와 한 화면에서 번갈아 플레이할 수 있어요!</p>
+                    </div>
+                </div>
+
+                <!-- 시작 국가 선택 -->
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <label class="text-xs sm:text-sm font-bold text-white">🚩 1번 플레이어 시작 국가 선택 (150개국 중 1개)</label>
+                        <span id="selected-country-badge" class="text-xs font-bold text-blue-300">🇰🇷 대한민국</span>
+                    </div>
+
+                    <!-- 검색창 & 대륙별 필터 탭 -->
+                    <div class="space-y-2 mb-2.5">
+                        <input id="country-search" type="text" placeholder="🔍 국가명 검색 (예: 한국, 대만, 미국, 우크라이나...)" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-400">
+                        <div id="continent-filter-tabs" class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                            <button data-continent="전체" class="cont-tab px-2.5 py-1 rounded-lg bg-blue-600 text-white transition">전체 (150)</button>
+                            <button data-continent="아시아" class="cont-tab px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition">아시아</button>
+                            <button data-continent="유럽" class="cont-tab px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition">유럽</button>
+                            <button data-continent="아메리카" class="cont-tab px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition">아메리카</button>
+                            <button data-continent="아프리카" class="cont-tab px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition">아프리카</button>
+                            <button data-continent="오세아니아" class="cont-tab px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition">오세아니아</button>
+                        </div>
+                    </div>
+
+                    <div id="country-select-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-56 overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-800 bg-slate-950/60 flex justify-end gap-2">
+                <button id="btn-start-game" class="w-full sm:w-auto px-8 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-500 hover:from-blue-500 hover:to-indigo-400 text-white font-black text-base shadow-lg shadow-blue-600/30 transition">
+                    🚀 게임 시작하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 승리 & 자동 재시작 모달 -->
+    <div id="victory-modal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-amber-400/80 rounded-2xl shadow-2xl max-w-md w-full p-6 text-center space-y-4">
+            <div class="text-5xl animate-bounce">🏆</div>
+            <div>
+                <p class="text-xs font-bold text-amber-300 tracking-widest uppercase">World Conquered!</p>
+                <h2 id="winner-name" class="text-3xl font-black text-white mt-1">대한민국 승리!</h2>
+                <p class="text-sm text-slate-300 mt-1">전 세계 영토의 90% 이상을 정복했습니다!</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 bg-slate-800/80 rounded-xl p-3 text-xs">
+                <div>
+                    <div class="text-slate-400">정복률</div>
+                    <div id="winner-percent" class="text-base font-black text-amber-300">90.0%</div>
+                </div>
+                <div>
+                    <div class="text-slate-400">걸린 턴 수</div>
+                    <div id="winner-turns" class="text-base font-black text-sky-300">0턴</div>
+                </div>
+                <div>
+                    <div class="text-slate-400">총 전투 횟수</div>
+                    <div id="winner-battles" class="text-base font-black text-rose-300">0회</div>
+                </div>
+            </div>
+
+            <div class="text-sm font-bold text-slate-200">
+                <span id="restart-countdown" class="text-amber-400 text-lg font-black">10</span>초 후 자동으로 새 게임이 시작됩니다.
+            </div>
+
+            <button id="btn-restart-now" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-base shadow-lg transition">
+                지금 바로 다시 시작
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 세계 국가 전쟁 게임 (2026)
+         * 핵심 기능:
+         * 1. D3.js + TopoJSON (world-atlas@2/countries-110m.json) 기반 실제 세계 지도 (대만 ID 158 포함, 미승인국 제외)
+         * 2. CDN 로딩 실패 시 내장 SVG 폴백 지도 자동 전환
+         * 3. 최대 23개 주요 국가 플레이어 제한 (사람 + AI 선택 가능)
+         * 4. 실제 면적 비율 기반 영토 점유율 계산 및 90% 정복 시 승리·10초 자동 재시작
+         */
+
+        // 23개 핵심 플레이어 국가 목록 (ISO 3166-1 숫자 코드 문자열)
+        const PLAYABLE_23_COUNTRIES = [
+            { id: "410", name: "대한민국", continent: "아시아", color: "#3b82f6" },
+            { id: "158", name: "대만", continent: "아시아", color: "#06b6d4" },
+            { id: "840", name: "미국", continent: "북아메리카", color: "#ef4444" },
+            { id: "156", name: "중국", continent: "아시아", color: "#dc2626" },
+            { id: "392", name: "일본", continent: "아시아", color: "#ec4899" },
+            { id: "643", name: "러시아", continent: "유럽", color: "#8b5cf6" },
+            { id: "276", name: "독일", continent: "유럽", color: "#eab308" },
+            { id: "250", name: "프랑스", continent: "유럽", color: "#2563eb" },
+            { id: "826", name: "영국", continent: "유럽", color: "#a855f7" },
+            { id: "356", name: "인도", continent: "아시아", color: "#f97316" },
+            { id: "076", name: "브라질", continent: "남아메리카", color: "#22c55e" },
+            { id: "124", name: "캐나다", continent: "북아메리카", color: "#f43f5e" },
+            { id: "036", name: "호주", continent: "오세아니아", color: "#14b8a6" },
+            { id: "380", name: "이탈리아", continent: "유럽", color: "#10b981" },
+            { id: "792", name: "튀르키예", continent: "아시아", color: "#fb7185" },
+            { id: "484", name: "멕시코", continent: "북아메리카", color: "#84cc16" },
+            { id: "360", name: "인도네시아", continent: "아시아", color: "#f59e0b" },
+            { id: "682", name: "사우디아라비아", continent: "아시아", color: "#059669" },
+            { id: "818", name: "이집트", continent: "아프리카", color: "#d97706" },
+            { id: "710", name: "남아공", continent: "아프리카", color: "#65a30d" },
+            { id: "032", name: "아르헨티나", continent: "남아메리카", color: "#38bdf8" },
+            { id: "616", name: "폴란드", continent: "유럽", color: "#e879f9" },
+            { id: "724", name: "스페인", continent: "유럽", color: "#fb923c" }
+        ];
+
+        // 2026년 기준 대만(158) 제외 미승인국 / 제외 대상 이름·코드 (지도에서 제외하거나 병합)
+        const EXCLUDED_UNRECOGNIZED_NAMES = new Set([
+            "Kosovo", "Somaliland", "N. Cyprus", "Northern Cyprus",
+            "Transnistria", "Abkhazia", "South Ossetia", "W. Sahara", "Western Sahara", "Antarctica"
+        ]);
+        const EXCLUDED_UNRECOGNIZED_IDS = new Set(["-99", "010", "732"]);
+
+        // 주요 국가 한글명 및 대륙 사전 (중립국 표시용)
+        const COUNTRY_META = {
+            "410": { name: "대한민국", continent: "아시아" },
+            "408": { name: "북한", continent: "아시아" },
+            "158": { name: "대만", continent: "아시아" },
+            "156": { name: "중국", continent: "아시아" },
+            "392": { name: "일본", continent: "아시아" },
+            "496": { name: "몽골", continent: "아시아" },
+            "704": { name: "베트남", continent: "아시아" },
+            "764": { name: "태국", continent: "아시아" },
+            "608": { name: "필리핀", continent: "아시아" },
+            "458": { name: "말레이시아", continent: "아시아" },
+            "360": { name: "인도네시아", continent: "아시아" },
+            "104": { name: "미얀마", continent: "아시아" },
+            "356": { name: "인도", continent: "아시아" },
+            "586": { name: "파키스탄", continent: "아시아" },
+            "050": { name: "방글라데시", continent: "아시아" },
+            "004": { name: "아프가니스탄", continent: "아시아" },
+            "364": { name: "이란", continent: "아시아" },
+            "368": { name: "이라크", continent: "아시아" },
+            "682": { name: "사우디아라비아", continent: "아시아" },
+            "792": { name: "튀르키예", continent: "아시아" },
+            "760": { name: "시리아", continent: "아시아" },
+            "398": { name: "카자흐스탄", continent: "아시아" },
+            "860": { name: "우즈베키스탄", continent: "아시아" },
+            "840": { name: "미국", continent: "북아메리카" },
+            "124": { name: "캐나다", continent: "북아메리카" },
+            "484": { name: "멕시코", continent: "북아메리카" },
+            "192": { name: "쿠바", continent: "북아메리카" },
+            "170": { name: "콜롬비아", continent: "남아메리카" },
+            "076": { name: "브라질", continent: "남아메리카" },
+            "032": { name: "아르헨티나", continent: "남아메리카" },
+            "152": { name: "칠레", continent: "남아메리카" },
+            "604": { name: "페루", continent: "남아메리카" },
+            "862": { name: "베네수엘라", continent: "남아메리카" },
+            "643": { name: "러시아", continent: "유럽" },
+            "804": { name: "우크라이나", continent: "유럽" },
+            "112": { name: "벨라루스", continent: "유럽" },
+            "616": { name: "폴란드", continent: "유럽" },
+            "276": { name: "독일", continent: "유럽" },
+            "250": { name: "프랑스", continent: "유럽" },
+            "826": { name: "영국", continent: "유럽" },
+            "372": { name: "아일랜드", continent: "유럽" },
+            "724": { name: "스페인", continent: "유럽" },
+            "620": { name: "포르투갈", continent: "유럽" },
+            "380": { name: "이탈리아", continent: "유럽" },
+            "300": { name: "그리스", continent: "유럽" },
+            "578": { name: "노르웨이", continent: "유럽" },
+            "752": { name: "스웨덴", continent: "유럽" },
+            "246": { name: "핀란드", continent: "유럽" },
+            "642": { name: "루마니아", continent: "유럽" },
+            "348": { name: "헝가리", continent: "유럽" },
+            "203": { name: "체코", continent: "유럽" },
+            "040": { name: "오스트리아", continent: "유럽" },
+            "756": { name: "스위스", continent: "유럽" },
+            "528": { name: "네덜란드", continent: "유럽" },
+            "056": { name: "벨기에", continent: "유럽" },
+        // 150개 선택 가능 국가 풀 (ISO 3166-1 numeric ID, 한글명, 국기 이모지, 대륙)
+        // 대만(158) 포함, 코소보·소말릴란드·북키프로스·서사하라 등 미승인국 제외
+        const COLOR_PALETTE = [
+            "#3b82f6", "#ef4444", "#22c55e", "#eab308", "#a855f7",
+            "#06b6d4", "#f97316", "#ec4899", "#14b8a6", "#8b5cf6",
+            "#84cc16", "#f43f5e", "#0ea5e9", "#d946ef", "#10b981",
+            "#f59e0b", "#6366f1", "#fb7185", "#38bdf8", "#4ade80",
+            "#c084fc", "#fbbf24", "#2dd4bf"
+        ];
+
+        const RAW_150_COUNTRIES = [
+            // 아시아 (43)
+            ["410", "대한민국", "🇰🇷", "아시아"], ["158", "대만", "🇹🇼", "아시아"], ["156", "중국", "🇨🇳", "아시아"],
+            ["392", "일본", "🇯🇵", "아시아"], ["408", "북한", "🇰🇵", "아시아"], ["496", "몽골", "🇲🇳", "아시아"],
+            ["356", "인도", "🇮🇳", "아시아"], ["360", "인도네시아", "🇮🇩", "아시아"], ["704", "베트남", "🇻🇳", "아시아"],
+            ["764", "태국", "🇹🇭", "아시아"], ["608", "필리핀", "🇵🇭", "아시아"], ["458", "말레이시아", "🇲🇾", "아시아"],
+            ["104", "미얀마", "🇲🇲", "아시아"], ["116", "캄보디아", "🇰🇭", "아시아"], ["418", "라오스", "🇱🇦", "아시아"],
+            ["096", "브루나이", "🇧🇳", "아시아"], ["626", "동티모르", "🇹🇱", "아시아"], ["586", "파키스탄", "🇵🇰", "아시아"],
+            ["050", "방글라데시", "🇧🇩", "아시아"], ["524", "네팔", "🇳🇵", "아시아"], ["064", "부탄", "🇧🇹", "아시아"],
+            ["144", "스리랑카", "🇱🇰", "아시아"], ["004", "아프가니스탄", "🇦🇫", "아시아"], ["364", "이란", "🇮🇷", "아시아"],
+            ["368", "이라크", "🇮🇶", "아시아"], ["682", "사우디아라비아", "🇸🇦", "아시아"], ["792", "튀르키예", "🇹🇷", "아시아"],
+            ["760", "시리아", "🇸🇾", "아시아"], ["400", "요르단", "🇯🇴", "아시아"], ["422", "레바논", "🇱🇧", "아시아"],
+            ["376", "이스라엘", "🇮🇱", "아시아"], ["784", "아랍에미리트", "🇦🇪", "아시아"], ["634", "카타르", "🇶🇦", "아시아"],
+            ["414", "쿠웨이트", "🇰🇼", "아시아"], ["512", "오만", "🇴🇲", "아시아"], ["887", "예멘", "🇾🇪", "아시아"],
+            ["398", "카자흐스탄", "🇰🇿", "아시아"], ["860", "우즈베키스탄", "UZ", "아시아"], ["795", "투르크메니스탄", "🇹🇲", "아시아"],
+            ["417", "키르기스스탄", "🇰🇬", "아시아"], ["762", "타지키스탄", "🇹🇯", "아시아"], ["031", "아제르바이잔", "🇦🇿", "아시아"],
+            ["051", "아르메니아", "🇦🇲", "아시아"],
+            // 유럽 (39)
+            ["643", "러시아", "🇷🇺", "유럽"], ["276", "독일", "🇩🇪", "유럽"], ["250", "프랑스", "🇫🇷", "유럽"],
+            ["826", "영국", "🇬🇧", "유럽"], ["380", "이탈리아", "🇮🇹", "유럽"], ["724", "스페인", "🇪🇸", "유럽"],
+            ["616", "폴란드", "🇵🇱", "유럽"], ["804", "우크라이나", "🇺🇦", "유럽"], ["112", "벨라루스", "🇧🇾", "유럽"],
+            ["620", "포르투갈", "🇵🇹", "유럽"], ["528", "네덜란드", "🇳🇱", "유럽"], ["056", "벨기에", "🇧🇪", "유럽"],
+            ["442", "룩셈부르크", "🇱🇺", "유럽"], ["756", "스위스", "🇨🇭", "유럽"], ["040", "오스트리아", "🇦🇹", "유럽"],
+            ["203", "체코", "🇨🇿", "유럽"], ["703", "슬로바키아", "🇸🇰", "유럽"], ["348", "헝가리", "🇭🇺", "유럽"],
+            ["642", "루마니아", "🇷🇴", "유럽"], ["100", "불가리아", "🇧🇬", "유럽"], ["300", "그리스", "🇬🇷", "유럽"],
+            ["191", "크로아티아", "🇭🇷", "유럽"], ["705", "슬로베니아", "🇸🇮", "유럽"], ["688", "세르비아", "🇷🇸", "유럽"],
+            ["070", "보스니아 헤르체고비나", "🇧🇦", "유럽"], ["499", "몬테네그로", "🇲🇪", "유럽"], ["008", "알바니아", "🇦🇱", "유럽"],
+            ["807", "북마케도니아", "🇲🇰", "유럽"], ["498", "몰도바", "🇲🇩", "유럽"], ["208", "덴마크", "🇩🇰", "유럽"],
+            ["578", "노르웨이", "🇳🇴", "유럽"], ["752", "스웨덴", "🇸🇪", "유럽"], ["246", "핀란드", "🇫🇮", "유럽"],
+            ["352", "아이슬란드", "🇮🇸", "유럽"], ["372", "아일랜드", "🇮🇪", "유럽"], ["233", "에스토니아", "🇪🇪", "유럽"],
+            ["428", "라트비아", "🇱🇻", "유럽"], ["440", "리투아니아", "🇱🇹", "유럽"], ["268", "조지아", "🇬🇪", "유럽"],
+            // 아메리카 (28)
+            ["840", "미국", "🇺🇸", "아메리카"], ["124", "캐나다", "🇨🇦", "아메리카"], ["484", "멕시코", "🇲🇽", "아메리카"],
+            ["076", "브라질", "🇧🇷", "아메리카"], ["032", "아르헨티나", "🇦🇷", "아메리카"], ["152", "칠레", "🇨🇱", "아메리카"],
+            ["170", "콜롬비아", "🇨🇴", "아메리카"], ["604", "페루", "🇵🇪", "아메리카"], ["862", "베네수엘라", "🇻🇪", "아메리카"],
+            ["218", "에콰도르", "🇪🇨", "아메리카"], ["068", "볼리비아", "🇧🇴", "아메리카"], ["600", "파라과이", "🇵🇾", "아메리카"],
+            ["858", "우루과이", "🇺🇾", "아메리카"], ["328", "가이아나", "🇬🇾", "아메리카"], ["740", "수리남", "🇸🇷", "아메리카"],
+            ["192", "쿠바", "🇨🇺", "아메리카"], ["388", "자메이카", "🇯🇲", "아메리카"], ["332", "아이티", "🇭🇹", "아메리카"],
+            ["214", "도미니카 공화국", "🇩🇴", "아메리카"], ["320", "과테말라", "🇬🇹", "아메리카"], ["340", "온두라스", "🇭🇳", "아메리카"],
+            ["222", "엘살바도르", "🇸🇻", "아메리카"], ["558", "니카라과", "🇳🇮", "아메리카"], ["188", "코스타리카", "🇨🇷", "아메리카"],
+            ["591", "파나마", "🇵🇦", "아메리카"], ["084", "벨리즈", "🇧🇿", "아메리카"], ["044", "바하마", "🇧🇸", "아메리카"],
+            ["780", "트리니다드 토바고", "🇹🇹", "아메리카"],
+            // 아프리카 (35)
+            ["818", "이집트", "🇪🇬", "아프리카"], ["710", "남아공", "🇿🇦", "아프리카"], ["566", "나이지리아", "🇳🇬", "아프리카"],
+            ["012", "알제리", "🇩🇿", "아프리카"], ["504", "모로코", "🇲🇦", "아프리카"], ["434", "리비아", "🇱🇾", "아프리카"],
+            ["788", "튀니지", "🇹🇳", "아프리카"], ["729", "수단", "🇸🇩", "아프리카"], ["728", "남수단", "🇸🇸", "아프리카"],
+            ["231", "에티오피아", "🇪🇹", "아프리카"], ["404", "케냐", "🇰🇪", "아프리카"], ["834", "탄자니아", "🇹🇿", "아프리카"],
+            ["800", "우간다", "🇺🇬", "아프리카"], ["646", "르완다", "🇷🇼", "아프리카"], ["108", "부룬디", "🇧🇮", "아프리카"],
+            ["706", "소말리아", "🇸🇴", "아프리카"], ["262", "지부티", "🇩🇯", "아프리카"], ["232", "에리트레아", "🇪🇷", "아프리카"],
+            ["180", "콩고민주공화국", "🇨🇩", "아프리카"], ["178", "콩고공화국", "🇨🇬", "아프리카"], ["024", "앙골라", "🇦🇴", "아프리카"],
+            ["894", "잠비아", "🇿🇲", "아프리카"], ["716", "짐바브웨", "🇿🇼", "아프리카"], ["508", "모잠비크", "🇲🇿", "아프리카"],
+            ["450", "마다가스카르", "🇲🇬", "아프리카"], ["072", "보츠와나", "🇧🇼", "아프리카"], ["516", "나미비아", "🇳🇦", "아프리카"],
+            ["454", "말라위", "🇲🇼", "아프리카"], ["288", "가나", "🇬🇭", "아프리카"], ["384", "코트디부아르", "🇨🇮", "아프리카"],
+            ["686", "세네갈", "🇸🇳", "아프리카"], ["466", "말리", "🇲🇱", "아프리카"], ["562", "니제르", "🇳🇪", "아프리카"],
+            ["148", "차드", "🇹🇩", "아프리카"], ["120", "카메룬", "CM", "아프리카"],
+            // 오세아니아 (5)
+            ["036", "호주", "🇦🇺", "오세아니아"], ["554", "뉴질랜드", "🇳🇿", "오세아니아"],
+            ["598", "파푸아뉴기니", "🇵🇬", "오세아니아"], ["242", "피지", "🇫🇯", "오세아니아"], ["090", "솔로몬 제도", "🇸🇧", "오세아니아"]
+        ];
+
+        const PLAYABLE_150_COUNTRIES = RAW_150_COUNTRIES.map(([id, name, flag, continent], idx) => ({
+            id,
+            name,
+            flag: flag.length === 2 ? "🏳️" : flag,
+            continent,
+            color: COLOR_PALETTE[idx % COLOR_PALETTE.length]
+        }));
+
+        // 2026년 기준 대만(158) 제외 미승인국 / 제외 대상 이름·코드 (지도에서 제외)
+        const EXCLUDED_UNRECOGNIZED_NAMES = new Set([
+            "Kosovo", "Somaliland", "N. Cyprus", "Northern Cyprus",
+            "Transnistria", "Abkhazia", "South Ossetia", "W. Sahara", "Western Sahara", "Antarctica"
+        ]);
+        const EXCLUDED_UNRECOGNIZED_IDS = new Set(["-99", "010", "732"]);
+
+        // 150개국 한글명·대륙 사전 자동 생성 + 추가 영토
+        const COUNTRY_META = { "304": { name: "그린란드", continent: "아메리카" } };
+        PLAYABLE_150_COUNTRIES.forEach(c => {
+            COUNTRY_META[c.id] = { name: c.name, continent: c.continent };
+        });
+
+        svg.call(zoom);
+
+        // ========================
+        // 1. 세계 지도 로딩 & 폴백
+        // ========================
+        async function loadWorldMap() {
+            try {
+                const res = await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json");
+                if (!res.ok) throw new Error("CDN Fetch failed");
+                const topo = await res.json();
+                buildMapFromTopoJSON(topo);
+            } catch (err) {
+                console.warn("외부 지도 CDN 로딩 실패 -> 내장 폴백 지도 사용:", err);
+                buildFallbackMap();
+            }
+            state.svgReady = true;
+            renderSetupUI();
+        }
+
+        function buildMapFromTopoJSON(topo) {
+            const rawFeatures = topojson.feature(topo, topo.objects.countries).features;
+            const validFeatures = [];
+
+            rawFeatures.forEach((f, idx) => {
+                const rawName = f.properties?.name || "";
+                const id = String(f.id ?? idx).padStart(3, "0");
+
+                // 대만(158)은 반드시 포함! 그 외 미승인국·남극 제외
+                if (id !== "158" && (EXCLUDED_UNRECOGNIZED_NAMES.has(rawName) || EXCLUDED_UNRECOGNIZED_IDS.has(String(f.id)))) {
+                    return;
+                }
+                f.id = id;
+                validFeatures.push(f);
+            });
+
+            // 인접 국가 자동 계산 (topojson.neighbors)
+            const neighborsList = topojson.neighbors(topo.objects.countries.geometries);
+            const idByOriginalIdx = topo.objects.countries.geometries.map((g, i) => String(g.id ?? i).padStart(3, "0"));
+
+            state.countries = {};
+            state.totalArea = 0;
+
+            validFeatures.forEach((f) => {
+                const id = f.id;
+                const meta = COUNTRY_META[id] || { name: f.properties?.name || `국가 ${id}`, continent: "기타" };
+                const area = Math.max(0.0002, d3.geoArea(f)); // 최소 면적 보장
+                const centroid = pathGenerator.centroid(f);
+
+                state.countries[id] = {
+                    id,
+                    name: meta.name,
+                    continent: meta.continent,
+                    owner: null, // null = 중립
+            isProcessingAI: false,
+            setupSelectedCountryId: "410",
+            setupSearchQuery: "",
+            setupContinentFilter: "전체",
+            restartTimer: null,
+            svgReady: false
+        };
+                state.totalArea += area;
+            });
+
+            // 육지 인접 관계 연결
+            neighborsList.forEach((nbrs, i) => {
+                const idA = idByOriginalIdx[i];
+                if (!state.countries[idA]) return;
+                nbrs.forEach((j) => {
+                    const idB = idByOriginalIdx[j];
+                    if (state.countries[idB] && idA !== idB) {
+                        state.countries[idA].neighbors.add(idB);
+                        state.countries[idB].neighbors.add(idA);
+                    }
+                });
+            });
+
+            // 해상 연결선 추가
+            SEA_ROUTES.forEach(([a, b]) => {
+                if (state.countries[a] && state.countries[b]) {
+                    state.countries[a].neighbors.add(b);
+                    state.countries[b].neighbors.add(a);
+                }
+            });
+
+            drawMapSVG();
+        }
+
+        // 외부 CDN 실패 시 23개국 중심의 깔끔한 내장 SVG 폴백 지도
+        function buildFallbackMap() {
+            const fallbackCoords = {
+                "124": [180, 110, 42], "840": [190, 195, 38], "484": [175, 275, 22],
+                "076": [300, 345, 36], "032": [275, 425, 24],
+                "826": [440, 145, 16], "250": [460, 185, 19], "724": [430, 215, 17],
+                "276": [495, 155, 18], "380": [505, 205, 16], "616": [535, 155, 17],
+                "643": [640, 115, 50], "792": [565, 225, 20], "818": [540, 280, 22],
+                "682": [605, 275, 24], "710": [530, 405, 22],
+                "356": [685, 275, 28], "156": [745, 205, 38], "410": [815, 200, 13],
+                "158": [805, 250, 12], "392": [855, 190, 14], "360": [775, 330, 20],
+                "036": [815, 405, 32]
+            };
+
+            state.countries = {};
+            state.totalArea = 0;
+
+            PLAYABLE_150_COUNTRIES.slice(0, 23).forEach((c) => {
+                const [cx, cy, r] = fallbackCoords[c.id] || [480, 250, 18];
+                const feature = {
+                    type: "Feature",
+                    id: c.id,
+                    properties: { name: c.name },
+                    geometry: {
+                        type: "Polygon",
+                        coordinates: [[
+                            [cx - r, cy - r * 0.7], [cx + r, cy - r * 0.7],
+                            [cx + r, cy + r * 0.7], [cx - r, cy + r * 0.7], [cx - r, cy - r * 0.7]
+                        ]]
+                    }
+                };
+                const area = r * r;
+                state.countries[c.id] = {
+                    id: c.id, name: c.name, continent: c.continent,
+                    owner: null, troops: 4, area, centroid: [cx, cy],
+                    neighbors: new Set(), feature
+                };
+                state.totalArea += area;
+            });
+
+            // 해상 및 인접 연결
+            const ids = Object.keys(state.countries);
+            ids.forEach((idA) => {
+                ids.forEach((idB) => {
+                    if (idA === idB) return;
+                    const a = state.countries[idA].centroid;
+                    const b = state.countries[idB].centroid;
+                    const dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+                    if (dist < 130) {
+                        state.countries[idA].neighbors.add(idB);
+                        state.countries[idB].neighbors.add(idA);
+                    }
+                });
+            });
+
+            drawMapSVG(true);
+        }
+
+        function drawMapSVG(isFallback = false) {
+            const countryList = Object.values(state.countries);
+
+            // 뷰박스 반응형 조정
+            svg.attr("viewBox", "0 0 960 520").attr("preserveAspectRatio", "xMidYMid meet");
+
+            // 해상 점선 그리기
+            seaLayer.selectAll("*").remove();
+            SEA_ROUTES.forEach(([a, b]) => {
+                const cA = state.countries[a];
+                const cB = state.countries[b];
+                if (!cA || !cB) return;
+                // 태평양 가로지르는 선은 너무 길어 제외하거나 짧게 유지
+                if (Math.abs(cA.centroid[0] - cB.centroid[0]) > 500) return;
+                seaLayer.append("line")
+                    .attr("class", "sea-route")
+                    .attr("x1", cA.centroid[0]).attr("y1", cA.centroid[1])
+                    .attr("x2", cB.centroid[0]).attr("y2", cB.centroid[1]);
+            });
+
+            // 국가 폴리곤 그리기
+            countriesLayer.selectAll("path")
+                .data(countryList, d => d.id)
+                .join("path")
+                .attr("class", "country-path")
+                .attr("id", d => `country-${d.id}`)
+                .attr("d", d => {
+                    if (isFallback) {
+                        const pts = d.feature.geometry.coordinates[0];
+                        return `M${pts.map(p => p.join(",")).join("L")}Z`;
+                    }
+                    return pathGenerator(d.feature);
+                })
+                .attr("fill", "#334155")
+                .on("click", (event, d) => handleCountryClick(d.id))
+                .on("mouseenter", (event, d) => showCountryInfo(d.id))
+                .on("touchstart", () => {});
+
+            // 병력 숫자 라벨
+            labelsLayer.selectAll("text")
+                .data(countryList, d => d.id)
+                .join("text")
+                .attr("class", "troop-label")
+                .attr("id", d => `label-${d.id}`)
+                .attr("x", d => d.centroid[0])
+                .attr("y", d => d.centroid[1])
+                .text(d => d.troops);
+        }
+
+        // ========================
+        // 2. 시작 설정 UI (150개국 검색/필터 & 23명 제한)
+        // ========================
+        function renderSetupUI() {
+            const grid = document.getElementById("country-select-grid");
+            grid.innerHTML = "";
+
+            const q = state.setupSearchQuery.trim().toLowerCase();
+            const cont = state.setupContinentFilter;
+
+            const filtered = PLAYABLE_150_COUNTRIES.filter(c => {
+                const matchCont = cont === "전체" || c.continent === cont;
+                const matchQuery = !q || c.name.toLowerCase().includes(q);
+                return matchCont && matchQuery;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-slate-400">검색 결과가 없습니다.</div>`;
+                return;
+            }
+
+            filtered.forEach(c => {
+                const isSelected = state.setupSelectedCountryId === c.id;
+                const btn = document.createElement("button");
+                btn.className = `flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-left transition text-xs font-bold ${
+                    isSelected
+                        ? "bg-blue-600/30 border-blue-400 text-white ring-2 ring-blue-500/50"
+                        : "bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-700"
+                }`;
+                btn.innerHTML = `
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-white/60" style="background:${c.color}"></span>
+                    <span class="shrink-0">${c.flag}</span>
+                    <span class="truncate">${c.name}</span>
+                `;
+                btn.onclick = () => {
+                    state.setupSelectedCountryId = c.id;
+                    document.getElementById("selected-country-badge").textContent = `${c.flag} ${c.name}`;
+                    renderSetupUI();
+                };
+                grid.appendChild(btn);
+            });
+        }
+
+        // 검색창 및 대륙 필터 탭 이벤트
+        document.getElementById("country-search").addEventListener("input", (e) => {
+            state.setupSearchQuery = e.target.value;
+            renderSetupUI();
+        });
+
+        document.querySelectorAll(".cont-tab").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll(".cont-tab").forEach(b => {
+                    b.classList.remove("bg-blue-600", "text-white");
+                    b.classList.add("bg-slate-800", "text-slate-300");
+                });
+                btn.classList.add("bg-blue-600", "text-white");
+                btn.classList.remove("bg-slate-800", "text-slate-300");
+                state.setupContinentFilter = btn.dataset.continent;
+                renderSetupUI();
+            });
+        });
+
+        // 슬라이더 연동
+        document.getElementById("setup-total-players").addEventListener("input", (e) => {
+            const val = Math.min(23, Math.max(2, Number(e.target.value)));
+            document.getElementById("setup-total-label").textContent = val;
+            const humanSlider = document.getElementById("setup-human-players");
+            if (Number(humanSlider.value) > val) {
+                humanSlider.value = val;
+                document.getElementById("setup-human-label").textContent = val;
+            }
+            humanSlider.max = Math.min(4, val);
+        });
+
+        document.getElementById("setup-human-players").addEventListener("input", (e) => {
+            const maxAllowed = Math.min(4, Number(document.getElementById("setup-total-players").value));
+            const val = Math.min(maxAllowed, Math.max(1, Number(e.target.value)));
+            e.target.value = val;
+            document.getElementById("setup-human-label").textContent = val;
+        });
+
+        // ========================
+        // 3. 게임 시작 & 초기화
+        // ========================
+        function startGame() {
+            clearInterval(state.restartTimer);
+            document.getElementById("setup-modal").classList.add("hidden");
+            document.getElementById("victory-modal").classList.add("hidden");
+
+            const totalPlayers = Math.min(23, Math.max(2, Number(document.getElementById("setup-total-players").value)));
+            const humanCount = Math.min(totalPlayers, Number(document.getElementById("setup-human-players").value));
+
+            // 모든 영토 중립 초기화
+            // 1번 플레이어 선택 국가 + 150개국 풀에서 무작위 AI 국가 배정 (최대 23명)
+            const chosen = PLAYABLE_150_COUNTRIES.find(c => c.id === state.setupSelectedCountryId) || PLAYABLE_150_COUNTRIES[0];
+            const availablePool = PLAYABLE_150_COUNTRIES.filter(c => c.id !== chosen.id && state.countries[c.id]);
+            // 셔플 후 필요한 인원수만큼 뽑기
+            for (let i = availablePool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [availablePool[i], availablePool[j]] = [availablePool[j], availablePool[i]];
+            }
+            const selectedRoster = [chosen, ...availablePool.slice(0, totalPlayers - 1)];
+
+            state.players = selectedRoster.map((c, idx) => ({
+                id: c.id,
+                name: c.name,
+                color: COLOR_PALETTE[idx % COLOR_PALETTE.length],
+                isHuman: idx < humanCount,
+                alive: true
+            }));
+
+            // 각 플레이어 시작 영토 배정 (병력 8명 시작)
+            state.players.forEach(p => {
+                if (state.countries[p.id]) {
+                    state.countries[p.id].owner = p.id;
+                    state.countries[p.id].troops = 8;
+                }
+            });
+
+            state.currentTurnIdx = 0;
+            state.turnNumber = 1;
+            state.selectedCountryId = null;
+            state.battleCount = 0;
+            state.gameOver = false;
+            state.isProcessingAI = false;
+
+            document.getElementById("panel-log").innerHTML = "";
+            addLog(`🎮 게임 시작! 총 ${totalPlayers}개국 참전 (사람 ${humanCount}명 / AI ${totalPlayers - humanCount}명). 목표: 90% 정복!`, "text-blue-300");
+
+            beginTurn();
+            updateMapVisuals();
+            updateRankingUI();
+        }
+
+        function getCurrentPlayer() {
+            return state.players[state.currentTurnIdx];
+        }
+
+        function getPlayerById(id) {
+            return state.players.find(p => p.id === id);
+        }
+
+        function getPlayerCountries(playerId) {
+            return Object.values(state.countries).filter(c => c.owner === playerId);
+        }
+
+        function calculateReinforcements(playerId) {
+            const owned = getPlayerCountries(playerId);
+            if (owned.length === 0) return 0;
+            // 직관적인 중1 수준 계산: 영토 수 ÷ 2 + 2 (최소 3명)
+            const base = Math.max(3, Math.floor(owned.length / 2) + 2);
+            return base;
+        }
+
+        function beginTurn() {
+            if (state.gameOver) return;
+
+            const player = getCurrentPlayer();
+            if (!player || !player.alive) {
+                nextTurn();
+                return;
+            }
+
+            const owned = getPlayerCountries(player.id);
+            if (owned.length === 0) {
+                player.alive = false;
+                nextTurn();
+                return;
+            }
+
+            state.selectedCountryId = null;
+            state.reinforcementsLeft = calculateReinforcements(player.id);
+            updateTurnUI();
+            updateMapVisuals();
+
+            if (!player.isHuman) {
+                runAITurn(player);
+            }
+        }
+
+        function nextTurn() {
+            if (state.gameOver) return;
+
+            // 생존 체크
+            state.players.forEach(p => {
+                p.alive = getPlayerCountries(p.id).length > 0;
+            });
+
+            if (checkVictory()) return;
+
+            let loopGuard = 0;
+            do {
+                state.currentTurnIdx = (state.currentTurnIdx + 1) % state.players.length;
+                if (state.currentTurnIdx === 0) {
+                    state.turnNumber++;
+                }
+                loopGuard++;
+            } while (!state.players[state.currentTurnIdx].alive && loopGuard <= state.players.length);
+
+            beginTurn();
+        }
+
+        // ========================
+        // 4. 클릭 상호작용 (배치 / 공격 / 이동)
+        // ========================
+        function handleCountryClick(countryId) {
+            if (state.gameOver || state.isProcessingAI) return;
+            const player = getCurrentPlayer();
+            if (!player || !player.isHuman) return;
+
+            const country = state.countries[countryId];
+            if (!country) return;
+
+            showCountryInfo(countryId);
+
+            // 1) 병력 배치 단계
+            if (state.reinforcementsLeft > 0) {
+                if (country.owner === player.id) {
+                    country.troops += 1;
+                    state.reinforcementsLeft -= 1;
+                    spawnFloatText(country.centroid, "+1", "#4ade80");
+                    updateTurnUI();
+                    updateMapVisuals();
+                    updateRankingUI();
+                } else {
+                    spawnFloatText(country.centroid, "내 영토만!", "#fbbf24");
+                }
+                return;
+            }
+
+            // 2) 공격 / 병력 이동 단계
+            if (!state.selectedCountryId) {
+                if (country.owner === player.id && country.troops > 1) {
+                    state.selectedCountryId = countryId;
+                    updateMapVisuals();
+                } else if (country.owner === player.id) {
+                    spawnFloatText(country.centroid, "병력 2명 이상!", "#fbbf24");
+                }
+                return;
+            }
+
+            // 이미 선택된 영토를 다시 클릭하면 해제
+            if (state.selectedCountryId === countryId) {
+                state.selectedCountryId = null;
+                updateMapVisuals();
+                return;
+            }
+
+            const source = state.countries[state.selectedCountryId];
+
+            // 다른 내 영토를 클릭할 때 인접하지 않으면 선택 변경
+            if (!source.neighbors.has(countryId)) {
+                if (country.owner === player.id && country.troops > 1) {
+                    state.selectedCountryId = countryId;
+                    updateMapVisuals();
+                } else {
+                    state.selectedCountryId = null;
+                    updateMapVisuals();
+                }
+                return;
+            }
+
+            // 인접 아군 영토: 병력 절반 이동
+            if (country.owner === player.id) {
+                const moveCount = Math.max(1, Math.floor((source.troops - 1) / 2));
+                if (source.troops > 1) {
+                    source.troops -= moveCount;
+                    country.troops += moveCount;
+                    spawnFloatText(country.centroid, `➡ +${moveCount}`, "#34d399");
+                }
+                state.selectedCountryId = null;
+                updateMapVisuals();
+                return;
+            }
+
+            // 인접 적/중립 영토: 전투!
+            resolveBattle(source, country, player);
+            state.selectedCountryId = source.troops > 1 ? source.id : null;
+            updateMapVisuals();
+            updateRankingUI();
+            checkVictory();
+        }
+
+        // 쉽고 직관적인 전투 시스템 (병력 비교 + 약간의 행운 주사위)
+        function resolveBattle(attackerCountry, defenderCountry, attackerPlayer) {
+            if (attackerCountry.troops <= 1) return;
+
+            state.battleCount++;
+            document.getElementById("battle-counter").textContent = `전투: ${state.battleCount}회`;
+
+            const atkForce = attackerCountry.troops - 1;
+            const defForce = defenderCountry.troops;
+
+            const atkRoll = atkForce * (0.85 + Math.random() * 0.45);
+            const defRoll = defForce * (0.8 + Math.random() * 0.4);
+
+            const defenderPlayer = defenderCountry.owner ? getPlayerById(defenderCountry.owner) : null;
+            const defName = defenderPlayer ? defenderPlayer.name : "중립";
+
+            if (atkRoll >= defRoll) {
+                // 점령 성공!
+                const surviving = Math.max(1, Math.round(atkForce - defForce * 0.55));
+                attackerCountry.troops = 1;
+                defenderCountry.owner = attackerPlayer.id;
+                defenderCountry.troops = surviving;
+
+                spawnFloatText(defenderCountry.centroid, "⚔️ 정복!", "#facc15");
+                addLog(`⚔️ <b>${attackerPlayer.name}</b>이(가) ${defenderCountry.name}(${defName}) 정복!`, "text-emerald-300");
+            } else {
+                // 공격 실패 (수비 성공)
+                const atkLoss = Math.max(1, Math.ceil(atkForce * 0.65));
+                const defLoss = Math.floor(defForce * 0.45);
+                attackerCountry.troops = Math.max(1, attackerCountry.troops - atkLoss);
+                defenderCountry.troops = Math.max(1, defenderCountry.troops - defLoss);
+
+                spawnFloatText(defenderCountry.centroid, "🛡️ 방어!", "#fb7185");
+                addLog(`🛡️ ${defenderCountry.name}(${defName})이(가) <b>${attackerPlayer.name}</b>의 공격 방어!`, "text-rose-300");
+            }
+        }
+
+        // ========================
+        // 5. AI 턴 자동 진행
+        // ========================
+        async function runAITurn(player) {
+            state.isProcessingAI = true;
+            updateTurnUI();
+
+            const delay = state.aiSpeed === "skip" ? 0 : (state.aiSpeed === 2 ? 40 : 120);
+
+            // 1) 병력 배치
+            const owned = getPlayerCountries(player.id);
+            while (state.reinforcementsLeft > 0 && owned.length > 0) {
+                // 국경과 맞닿은 영토 우선 배치
+                const borderOwned = owned.filter(c =>
+                    [...c.neighbors].some(nId => state.countries[nId]?.owner !== player.id)
+                );
+                const target = borderOwned.length > 0
+                    ? borderOwned[Math.floor(Math.random() * borderOwned.length)]
+                    : owned[Math.floor(Math.random() * owned.length)];
+                target.troops += 1;
+                state.reinforcementsLeft -= 1;
+            }
+
+            // 2) 공격 (유리한 인접 국가 최대 2회 공격)
+            const currentOwned = getPlayerCountries(player.id).filter(c => c.troops >= 3);
+            let attacks = 0;
+            for (const src of currentOwned) {
+                if (attacks >= 2 || state.gameOver) break;
+                const targets = [...src.neighbors]
+                    .map(id => state.countries[id])
+                    .filter(n => n && n.owner !== player.id && src.troops > n.troops + 0.5)
+                    .sort((a, b) => a.troops - b.troops);
+
+                if (targets.length > 0) {
+                    resolveBattle(src, targets[0], player);
+                    attacks++;
+                    if (delay > 0) {
+                        updateMapVisuals();
+                        updateRankingUI();
+                        await new Promise(r => setTimeout(r, delay));
+                    }
+                    if (checkVictory()) {
+                        state.isProcessingAI = false;
+                        return;
+                    }
+                }
+            }
+
+            if (delay > 0) {
+                updateMapVisuals();
+                updateRankingUI();
+                await new Promise(r => setTimeout(r, delay));
+            } else {
+                updateMapVisuals();
+                updateRankingUI();
+            }
+
+            state.isProcessingAI = false;
+            nextTurn();
+        }
+
+        // ========================
+        // 6. 승리 판정 (90% 이상 정복)
+        // ========================
+        function getPlayerAreaPercent(playerId) {
+            const ownedArea = getPlayerCountries(playerId).reduce((sum, c) => sum + c.area, 0);
+            return state.totalArea > 0 ? (ownedArea / state.totalArea) * 100 : 0;
+        }
+
+        function checkVictory() {
+            for (const p of state.players) {
+                const pct = getPlayerAreaPercent(p.id);
+                if (pct >= 90.0) {
+                    triggerVictory(p, pct);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function triggerVictory(winner, pct) {
+            state.gameOver = true;
+            state.isProcessingAI = false;
+
+            document.getElementById("winner-name").textContent = `${winner.name} 승리!`;
+            document.getElementById("winner-name").style.color = winner.color;
+            document.getElementById("winner-percent").textContent = `${pct.toFixed(1)}%`;
+            document.getElementById("winner-turns").textContent = `${state.turnNumber}턴`;
+            document.getElementById("winner-battles").textContent = `${state.battleCount}회`;
+            document.getElementById("victory-modal").classList.remove("hidden");
+
+            let count = 10;
+            const el = document.getElementById("restart-countdown");
+            el.textContent = count;
+
+            clearInterval(state.restartTimer);
+            state.restartTimer = setInterval(() => {
+                count--;
+                el.textContent = count;
+                if (count <= 0) {
+                    clearInterval(state.restartTimer);
+                    startGame();
+                }
+            }, 1000);
+        }
+
+        // ========================
+        // 7. 시각 업데이트 & 유틸
+        // ========================
+        function updateMapVisuals() {
+            const player = getCurrentPlayer();
+            const selCountry = state.selectedCountryId ? state.countries[state.selectedCountryId] : null;
+
+            Object.values(state.countries).forEach(c => {
+                const pathEl = document.getElementById(`country-${c.id}`);
+                const labelEl = document.getElementById(`label-${c.id}`);
+                if (!pathEl || !labelEl) return;
+
+                const ownerObj = c.owner ? getPlayerById(c.owner) : null;
+                pathEl.setAttribute("fill", ownerObj ? ownerObj.color : "#334155");
+
+                pathEl.classList.remove("country-selected", "country-target", "country-friendly-target");
+
+                if (state.selectedCountryId === c.id) {
+                    pathEl.classList.add("country-selected");
+                } else if (selCountry && selCountry.neighbors.has(c.id)) {
+                    if (c.owner === player?.id) {
+                        pathEl.classList.add("country-friendly-target");
+                    } else {
+                        pathEl.classList.add("country-target");
+                    }
+                }
+
+                labelEl.textContent = c.troops;
+            });
+        }
+
+        function updateTurnUI() {
+            const player = getCurrentPlayer();
+            if (!player) return;
+
+            document.getElementById("turn-badge").textContent = `턴 ${state.turnNumber}`;
+            document.getElementById("active-player-dot").style.backgroundColor = player.color;
+            document.getElementById("active-player-name").textContent = `${player.name} ${player.isHuman ? "👤" : "🤖"}`;
+            document.getElementById("reinforce-count").textContent = state.reinforcementsLeft;
+
+            const btnEnd = document.getElementById("btn-end-turn");
+            const btnAuto = document.getElementById("btn-auto-reinforce");
+            const tip = document.getElementById("phase-tip");
+
+            if (!player.isHuman) {
+                btnEnd.disabled = true;
+                btnAuto.disabled = true;
+                tip.textContent = "AI 국가가 작전을 수행 중입니다...";
+            } else {
+                btnEnd.disabled = false;
+                btnAuto.disabled = state.reinforcementsLeft <= 0;
+                tip.textContent = state.reinforcementsLeft > 0
+                    ? "내 영토를 클릭해 남은 병력을 배치하세요."
+                    : "내 영토를 선택한 뒤 인접 국가를 공격/이동하세요!";
+            }
+        }
+
+        function updateRankingUI() {
+            const list = document.getElementById("panel-ranking");
+            const ranked = state.players.map(p => ({
+                ...p,
+                pct: getPlayerAreaPercent(p.id),
+                count: getPlayerCountries(p.id).length
+            })).sort((a, b) => b.pct - a.pct);
+
+            const aliveCount = ranked.filter(r => r.count > 0).length;
+            document.getElementById("alive-count").textContent = aliveCount;
+
+            // 상단 1위 게이지 바 업데이트
+            if (ranked.length > 0) {
+                const top = ranked[0];
+                document.getElementById("leader-label").innerHTML = `👑 1위: <span style="color:${top.color}">${top.name}</span>`;
+                document.getElementById("leader-percent").textContent = `${top.pct.toFixed(1)}% / 90.0%`;
+                document.getElementById("leader-bar").style.width = `${Math.min(100, top.pct)}%`;
+            }
+
+            list.innerHTML = "";
+            ranked.forEach((p, idx) => {
+                const row = document.createElement("div");
+                row.className = `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs ${
+                    p.count === 0 ? "opacity-40 bg-slate-900" : "bg-slate-800/80 border border-slate-700/60"
+                }`;
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="font-black text-slate-400 w-4">${idx + 1}</span>
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${p.color}"></span>
+                        <span class="font-bold text-slate-100 truncate">${p.name}</span>
+                        <span class="text-[10px] text-slate-400">${p.isHuman ? "👤" : ""}</span>
+                    </div>
+                    <div class="text-right shrink-0 ml-2">
+                        <span class="font-black text-amber-300">${p.pct.toFixed(1)}%</span>
+                        <span class="text-[10px] text-slate-400 ml-1">(${p.count})</span>
+                    </div>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function showCountryInfo(countryId) {
+            const c = state.countries[countryId];
+            if (!c) return;
+            const ownerObj = c.owner ? getPlayerById(c.owner) : null;
+            const areaPct = state.totalArea > 0 ? (c.area / state.totalArea) * 100 : 0;
+
+            document.getElementById("country-info-card").classList.remove("hidden");
+            document.getElementById("info-name").textContent = c.name;
+            document.getElementById("info-continent").textContent = c.continent;
+            document.getElementById("info-color").style.backgroundColor = ownerObj ? ownerObj.color : "#475569";
+            document.getElementById("info-owner").textContent = ownerObj ? ownerObj.name : "중립 영토";
+            document.getElementById("info-troops").textContent = `${c.troops}명`;
+            document.getElementById("info-area").textContent = `${areaPct.toFixed(2)}%`;
+        }
+
+        function addLog(htmlMsg, colorClass = "text-slate-300") {
+            const log = document.getElementById("panel-log");
+            const item = document.createElement("div");
+            item.className = `px-2 py-1 rounded bg-slate-800/70 border border-slate-700/50 ${colorClass}`;
+            item.innerHTML = `<span class="text-slate-500 mr-1">[${state.turnNumber}턴]</span>${htmlMsg}`;
+            log.prepend(item);
+            if (log.children.length > 60) log.lastChild.remove();
+        }
+
+        function spawnFloatText(centroid, text, color) {
+            const svgEl = document.getElementById("world-svg");
+            const pt = svgEl.createSVGPoint();
+            pt.x = centroid[0];
+            pt.y = centroid[1];
+            const ctm = mapGroup.node().getCTM();
+            if (!ctm) return;
+            const screenPt = pt.matrixTransform(ctm);
+
+            const div = document.createElement("div");
+            div.className = "float-text text-sm";
+            div.style.left = `${screenPt.x}px`;
+            div.style.top = `${screenPt.y}px`;
+            div.style.color = color;
+            div.textContent = text;
+            document.getElementById("fx-layer").appendChild(div);
+            setTimeout(() => div.remove(), 1200);
+        }
+
+        // ========================
+        // 8. 버튼 이벤트 연결
+        // ========================
+        document.getElementById("btn-start-game").addEventListener("click", startGame);
+        document.getElementById("btn-restart-now").addEventListener("click", startGame);
+        document.getElementById("btn-open-restart").addEventListener("click", () => {
+            clearInterval(state.restartTimer);
+            document.getElementById("setup-modal").classList.remove("hidden");
+        });
+
+        document.getElementById("btn-end-turn").addEventListener("click", () => {
+            if (!state.gameOver && !state.isProcessingAI && getCurrentPlayer()?.isHuman) {
+                nextTurn();
+            }
+        });
+
+        document.getElementById("btn-auto-reinforce").addEventListener("click", () => {
+            const p = getCurrentPlayer();
+            if (!p || !p.isHuman || state.reinforcementsLeft <= 0) return;
+            const owned = getPlayerCountries(p.id);
+            while (state.reinforcementsLeft > 0 && owned.length > 0) {
+                const target = owned[Math.floor(Math.random() * owned.length)];
+                target.troops += 1;
+                state.reinforcementsLeft--;
+            }
+            updateTurnUI();
+            updateMapVisuals();
+        });
+
+        // 도움말 토글
+        document.getElementById("btn-help").addEventListener("click", () => {
+            document.getElementById("help-panel").classList.toggle("hidden");
+        });
+        document.getElementById("btn-close-help").addEventListener("click", () => {
+            document.getElementById("help-panel").classList.add("hidden");
+        });
+
+        // AI 속도 버튼
+        document.querySelectorAll(".ai-speed-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll(".ai-speed-btn").forEach(b => {
+                    b.classList.remove("bg-blue-600", "text-white");
+                    b.classList.add("bg-slate-700", "text-slate-300");
+                });
+                btn.classList.add("bg-blue-600", "text-white");
+                btn.classList.remove("bg-slate-700", "text-slate-300");
+                const sp = btn.dataset.speed;
+                state.aiSpeed = sp === "skip" ? "skip" : Number(sp);
+            });
+        });
+
+        // 탭 전환
+        document.getElementById("tab-ranking").addEventListener("click", () => {
+            document.getElementById("panel-ranking").classList.remove("hidden");
+            document.getElementById("panel-log").classList.add("hidden");
+            document.getElementById("tab-ranking").classList.add("border-blue-500", "text-blue-300", "bg-slate-800/40");
+            document.getElementById("tab-log").classList.remove("border-blue-500", "text-blue-300", "bg-slate-800/40");
+        });
+        document.getElementById("tab-log").addEventListener("click", () => {
+            document.getElementById("panel-log").classList.remove("hidden");
+            document.getElementById("panel-ranking").classList.add("hidden");
+            document.getElementById("tab-log").classList.add("border-blue-500", "text-blue-300", "bg-slate-800/40");
+            document.getElementById("tab-ranking").classList.remove("border-blue-500", "text-blue-300", "bg-slate-800/40");
+        });
+
+        // 줌 컨트롤
+        document.getElementById("zoom-in").addEventListener("click", () => svg.transition().duration(250).call(zoom.scaleBy, 1.4));
+        document.getElementById("zoom-out").addEventListener("click", () => svg.transition().duration(250).call(zoom.scaleBy, 0.7));
+        document.getElementById("zoom-reset").addEventListener("click", () => svg.transition().duration(300).call(zoom.transform, d3.zoomIdentity));
+
+        // 앱 시작
+        loadWorldMap();
+    </script>
+</body>
+</html>

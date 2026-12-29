@@ -85,13 +85,8 @@
             <!-- Title -->
             <div class="text-center mt-1 animate-float">
                 <div class="text-4xl sm:text-5xl drop-shadow-sm mb-1">🌈☁️</div>
-                <div class="inline-flex items-center gap-1.5 px-3 py-0.5 mb-1 rounded-full bg-rose-500 text-white text-xs tracking-wider shadow-sm">
-                    <span>🔥 CHALLENGE 모드</span>
-                    <span class="opacity-80">·</span>
-                    <span>조금 더 어려운 버전</span>
-                </div>
                 <h1 class="text-3xl sm:text-4xl text-sky-600 tracking-wide drop-shadow-sm">무지개 구름 점프맵</h1>
-                <p class="text-sm text-sky-400 mt-0.5">가시와 먹구름, 역풍을 뚫고 하늘 끝 무지개 왕관을 향해!</p>
+                <p class="text-sm text-sky-400 mt-0.5">친구들과 함께 하늘 끝 무지개 왕관을 향해!</p>
             </div>
 
             <!-- Character Preview & Customization -->
@@ -151,17 +146,12 @@
                     </button>
                 </div>
                 <!-- Stage & Stars & Timer -->
-                <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-white/85 border-2 border-white shadow-sm text-sm text-slate-700 w-fit flex-wrap">
+                <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-white/85 border-2 border-white shadow-sm text-sm text-slate-700 w-fit">
                     <span id="hudStage" class="text-emerald-600">1구역: 초록 언덕</span>
                     <span class="text-slate-300">|</span>
                     <span class="text-amber-500">⭐ <span id="hudStars">0</span>/<span id="hudTotalStars">0</span></span>
                     <span class="text-slate-300">|</span>
-                    <span class="text-rose-500">💀 <span id="hudDeaths">0</span></span>
-                    <span class="text-slate-300">|</span>
                     <span id="hudTimer" class="text-sky-600 tabular-nums">00:00</span>
-                </div>
-                <div id="windBadge" class="hidden items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-500/90 text-white text-xs shadow-sm w-fit animate-pulse">
-                    💨 역풍 주의! 왼쪽으로 밀려나요!
                 </div>
             </div>
 
@@ -212,17 +202,12 @@
             <div class="w-full bg-amber-50 rounded-2xl p-3 border-2 border-amber-200 flex justify-around">
                 <div>
                     <div class="text-xs text-amber-500">클리어 시간</div>
-                    <div id="victoryTime" class="text-xl sm:text-2xl text-slate-700">00:00</div>
+                    <div id="victoryTime" class="text-2xl text-slate-700">00:00</div>
                 </div>
                 <div class="w-px bg-amber-200"></div>
                 <div>
                     <div class="text-xs text-amber-500">모은 별</div>
-                    <div id="victoryStars" class="text-xl sm:text-2xl text-amber-500">0/0</div>
-                </div>
-                <div class="w-px bg-amber-200"></div>
-                <div>
-                    <div class="text-xs text-rose-500">실패 횟수</div>
-                    <div id="victoryDeaths" class="text-xl sm:text-2xl text-rose-500">0회</div>
+                    <div id="victoryStars" class="text-2xl text-amber-500">0/0</div>
                 </div>
             </div>
             <div class="flex gap-2 w-full mt-2">
@@ -291,9 +276,6 @@
                 notes.forEach((n, i) => {
                     setTimeout(() => this.playTone(n, n * 1.02, 0.28, 'triangle', 0.18), i * 110);
                 });
-            }
-            hurt() {
-                this.playTone(220, 90, 0.22, 'sawtooth', 0.14);
             }
             emoji() { this.playTone(600, 900, 0.09, 'sine', 0.1); }
         }
@@ -665,19 +647,15 @@
         const stars = [];
         const checkpoints = [];
         const springs = [];
-        const spikes = [];
-        const stormClouds = [];
-        const windZones = [];
-        const windParticles = [];
         const particles = [];
         const fireworks = [];
         const bgClouds = [];
 
         // Create decorative background clouds
-        for (let i = 0; i < 24; i++) {
+        for (let i = 0; i < 18; i++) {
             bgClouds.push({
-                x: Math.random() * 6800,
-                y: Math.random() * 650 - 280,
+                x: Math.random() * 5200,
+                y: Math.random() * 550 - 200,
                 scale: 0.6 + Math.random() * 1.1,
                 speed: 0.1 + Math.random() * 0.2
             });
@@ -701,121 +679,80 @@
             checkpoints.push({ x, y, zoneIndex, reached: zoneIndex === 0 });
         }
         function addSpring(x, y) {
-            springs.push({ x, y, w: 46, h: 20, bounceTimer: 0 });
-        }
-        function addSpike(x, y, count = 2) {
-            const w = count * 20;
-            spikes.push({ x, y: y - 16, w, h: 16, count });
-        }
-        function addStormCloud(x, y, axis = 'x', range = 70, speed = 2.2, phase = 0) {
-            stormClouds.push({ x, y, baseX: x, baseY: y, w: 48, h: 32, axis, range, speed, phase });
-        }
-        function addWindZone(x1, x2, y1, y2, force = -2.35) {
-            windZones.push({ x1, x2, y1, y2, force });
+            springs.push({ x, y, w: 48, h: 20, bounceTimer: 0 });
         }
 
-        // Build Level! (CHALLENGE MODE: narrower platforms, wider gaps, spikes, storm clouds, wind zones & extended 4 zones)
-        // --- ZONE 1: 초록 언덕 & 가시 구름 ---
-        addPlatform(-120, 420, 340, 120, 'grass');
+        // Build Level! (Generous sizes & fun progression)
+        // --- ZONE 1: 초록 언덕 & 기본 구름 (Warmup) ---
+        addPlatform(-120, 420, 380, 120, 'grass');
         addCheckpoint(80, 420, 0);
-        addStar(180, 355);
+        addStar(200, 360);
 
-        addPlatform(330, 375, 130, 40, 'cloud');
-        addSpike(380, 375, 1);
-        addStar(395, 305);
+        addPlatform(340, 380, 180, 42, 'cloud');
+        addStar(430, 320);
 
-        addPlatform(580, 315, 150, 40, 'grass');
-        addSpike(635, 315, 2);
-        addStar(655, 240);
+        addPlatform(600, 330, 200, 42, 'grass');
+        addStar(700, 270);
 
-        addPlatform(850, 345, 120, 40, 'cloud');
-        addStormCloud(910, 260, 'y', 55, 2.3, 0);
-        addStar(910, 285);
+        addPlatform(880, 360, 170, 42, 'cloud');
+        addStar(965, 300);
 
-        addPlatform(1090, 285, 130, 40, 'cloud');
-        addStar(1155, 225);
+        addPlatform(1130, 300, 220, 50, 'grass');
+        addCheckpoint(1210, 300, 1);
+        addStar(1290, 240);
 
-        addPlatform(1340, 245, 190, 46, 'grass');
-        addCheckpoint(1420, 245, 1);
-        addStar(1475, 185);
+        // --- ZONE 2: 스프링 점프대 & 움직이는 구름 ---
+        addPlatform(1430, 340, 160, 42, 'cloud');
+        addSpring(1510, 320);
+        addStar(1540, 190);
 
-        // --- ZONE 2: 스프링 점프대 & 빠른 구름 & 먹구름 ---
-        addPlatform(1650, 285, 115, 40, 'cloud');
-        addSpring(1685, 265);
-        addStar(1708, 130);
+        addPlatform(1670, 200, 180, 42, 'cloud');
+        addStar(1760, 140);
 
-        addPlatform(1880, 140, 120, 40, 'cloud');
-        addSpike(1930, 140, 1);
-        addStar(1940, 75);
+        // Moving horizontal cloud
+        addPlatform(1930, 220, 160, 38, 'moving', { moveAxis: 'x', range: 110, speed: 1.6, phase: 0 });
+        addStar(2040, 160);
 
-        // Fast horizontal moving cloud
-        addPlatform(2120, 175, 120, 36, 'moving', { moveAxis: 'x', range: 120, speed: 2.3, phase: 0 });
-        addStormCloud(2240, 95, 'y', 55, 2.6, 1.0);
-        addStar(2240, 110);
+        // Moving vertical cloud
+        addPlatform(2260, 220, 150, 38, 'moving', { moveAxis: 'y', range: 70, speed: 1.9, phase: 1.5 });
+        addStar(2335, 110);
 
-        // Large vertical moving cloud
-        addPlatform(2470, 165, 115, 36, 'moving', { moveAxis: 'y', range: 105, speed: 2.5, phase: 1.5 });
-        addStar(2528, 35);
+        addPlatform(2480, 220, 180, 42, 'cloud');
+        addSpring(2580, 200);
 
-        addPlatform(2700, 195, 120, 40, 'cloud');
-        addSpring(2738, 175);
+        addPlatform(2740, 100, 220, 50, 'grass');
+        addCheckpoint(2820, 100, 2);
+        addStar(2900, 40);
 
-        addPlatform(2930, 55, 130, 40, 'moving', { moveAxis: 'x', range: 95, speed: 2.4, phase: 0.7 });
-        addStar(3000, -10);
+        // --- ZONE 3: 비눗방울 발판 & 가속 부스터 ---
+        addPlatform(3040, 110, 140, 34, 'bubble');
+        addStar(3110, 50);
 
-        addPlatform(3190, 35, 180, 48, 'grass');
-        addSpike(3210, 35, 1);
-        addStar(3280, -30);
+        addPlatform(3260, 90, 140, 34, 'bubble');
+        addStar(3330, 30);
 
-        // --- ZONE 3: 비눗방울 하늘 & 역풍 바람 구역 ---
-        // Wind zone pushes player left!
-        addWindZone(3430, 4680, -240, 240, -2.45);
+        addPlatform(3480, 120, 240, 40, 'boost');
+        addStar(3600, 60);
 
-        addPlatform(3470, 45, 110, 32, 'bubble');
-        addStar(3525, -20);
+        addPlatform(3830, 90, 140, 34, 'bubble');
+        addStar(3900, 30);
 
-        addPlatform(3680, 15, 105, 32, 'bubble');
-        addStormCloud(3790, -55, 'x', 70, 2.5, 0.4);
-        addStar(3732, -50);
+        addPlatform(4050, 60, 150, 34, 'bubble');
+        addPlatform(4280, 40, 220, 50, 'cloud');
+        addCheckpoint(4350, 40, 3);
+        addStar(4430, -20);
 
-        addPlatform(3890, 55, 200, 38, 'boost');
-        addSpike(3975, 55, 1);
-        addStar(3990, -10);
-
-        addPlatform(4210, 15, 105, 32, 'bubble');
-        addStar(4262, -50);
-
-        addPlatform(4420, -25, 105, 32, 'bubble');
-        addStar(4472, -90);
-
-        addPlatform(4620, -50, 190, 46, 'cloud');
-        addCheckpoint(4690, -50, 3);
-        addStar(4750, -110);
-
-        // --- ZONE 4: 무지개 계단 & 정상의 시련 ---
-        const rainbowColors = ['#f87171', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#818cf8', '#c084fc', '#f472b6', '#2dd4bf'];
+        // --- ZONE 4: 무지개 계단 & 정상 골인 ---
+        const rainbowColors = ['#f87171', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#818cf8', '#c084fc'];
         rainbowColors.forEach((col, i) => {
-            const isMoving = i === 3 || i === 6;
-            const px = 4910 + i * 135;
-            const py = -100 - i * 52;
-            addPlatform(
-                px, py, 100, 30,
-                isMoving ? 'moving' : 'rainbow',
-                isMoving ? { moveAxis: 'y', range: 48, speed: 2.3, phase: i, color: col } : { color: col }
-            );
-            if (i === 2 || i === 5 || i === 7) {
-                addStormCloud(px + 50, py - 68, 'x', 58, 2.4, i);
-            }
-            if (i === 1 || i === 4) {
-                addSpike(px + 40, py, 1);
-            }
-            if (i % 2 === 0) addStar(px + 50, py - 62);
+            addPlatform(4570 + i * 115, 0 - i * 48, 130, 32, 'rainbow', { color: col });
+            if (i % 2 === 0) addStar(4635 + i * 115, -60 - i * 48);
         });
 
         // Final Goal Island
-        const GOAL_X = 6210;
-        const GOAL_Y = -580;
-        addPlatform(6140, GOAL_Y, 320, 60, 'goal');
+        const GOAL_X = 5430;
+        const GOAL_Y = -360;
+        addPlatform(5360, GOAL_Y, 320, 60, 'goal');
 
         document.getElementById('hudTotalStars').textContent = stars.length;
 
@@ -834,7 +771,6 @@
             squash: 1, stretch: 1,
             spawnX: 60, spawnY: 340,
             stars: 0,
-            deaths: 0,
             emoji: '',
             emojiTime: 0,
             finishedTime: null,
@@ -931,19 +867,21 @@
                 const spd = 2 + Math.random() * 5;
                 fireworks.push({
                     x, y,
-        function respawnPlayer(countAsDeath = false) {
-            if (countAsDeath) {
-                player.deaths++;
-                document.getElementById('hudDeaths').textContent = player.deaths;
-                sfx.hurt();
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    color: col,
+                    life: 1
+                });
             }
+        }
+
+        function respawnPlayer() {
             player.x = player.spawnX;
             player.y = player.spawnY - 10;
             player.vx = 0;
             player.vy = 0;
             player.jumpsLeft = 2;
-            player.boostTimer = 0;
-            spawnParticles(player.x + player.w / 2, player.y + player.h / 2, countAsDeath ? '#fb7185' : '#bae6fd', 14, 4.5);
+            spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#bae6fd', 12, 4);
         }
 
         function resetGame() {
@@ -951,7 +889,6 @@
             player.spawnX = 60;
             player.spawnY = 340;
             player.stars = 0;
-            player.deaths = 0;
             player.finishedTime = null;
             currentStageIndex = 0;
             startTime = Date.now();
@@ -959,9 +896,8 @@
             checkpoints.forEach((c, i) => c.reached = i === 0);
             platforms.forEach(p => { p.state = 'solid'; p.timer = 0; });
             document.getElementById('hudStars').textContent = '0';
-            document.getElementById('hudDeaths').textContent = '0';
             document.getElementById('hudStage').textContent = ZONE_NAMES[0];
-            respawnPlayer(false);
+            respawnPlayer();
             syncMyState(true);
         }
 
@@ -1008,56 +944,11 @@
                 } else if (p.type === 'bubble') {
                     if (p.state === 'shaking') {
                         p.timer += dt;
-                        if (p.timer > 0.7) {
+                        if (p.timer > 0.75) {
                             p.state = 'gone';
                             p.timer = 0;
                             spawnParticles(p.x + p.w / 2, p.y + p.h / 2, '#e0f2fe', 14, 3);
                         }
-                    } else if (p.state === 'gone') {
-                        p.timer += dt;
-                        if (p.timer > 1.8) {
-                            p.state = 'solid';
-                            p.timer = 0;
-                        }
-                    }
-                }
-            });
-
-            // Update storm cloud monsters
-            for (const sc of stormClouds) {
-                if (sc.axis === 'x') {
-                    sc.x = sc.baseX + Math.sin(globalTime * sc.speed + sc.phase) * sc.range;
-                } else {
-                    sc.y = sc.baseY + Math.sin(globalTime * sc.speed + sc.phase) * sc.range;
-                }
-            }
-
-            // Wind zone check
-            let inWind = false;
-            let activeWindForce = 0;
-            for (const wz of windZones) {
-                if (player.x > wz.x1 && player.x < wz.x2 && player.y > wz.y1 && player.y < wz.y2) {
-                    inWind = true;
-                    activeWindForce = wz.force;
-                    if (Math.random() < 0.35) {
-                        windParticles.push({
-                            x: player.x + canvas.width * 0.5 + Math.random() * 120,
-                            y: wz.y1 + Math.random() * (wz.y2 - wz.y1),
-                            len: 28 + Math.random() * 34,
-                            spd: 11 + Math.random() * 7,
-                            life: 1
-                        });
-                    }
-                }
-            }
-            const windBadge = document.getElementById('windBadge');
-            if (inWind) {
-                windBadge.classList.remove('hidden');
-                windBadge.classList.add('flex');
-            } else {
-                windBadge.classList.add('hidden');
-                windBadge.classList.remove('flex');
-            }
                     } else if (p.state === 'gone') {
                         p.timer += dt;
                         if (p.timer > 2.2) {
@@ -1124,7 +1015,7 @@
             player.stretch += (1 - player.stretch) * Math.min(1, dt * 14);
 
             // Apply X
-            player.x += (player.vx + activeWindForce) * dt * 60;
+            player.x += player.vx * dt * 60;
 
             // Apply Y & Platform Collision
             const prevBottom = player.y + player.h;
@@ -1140,25 +1031,25 @@
                     player.y = p.y - player.h;
                     player.vy = 0;
                     player.grounded = true;
-            // Spikes collision
-            for (const spk of spikes) {
-                const hit = player.x + player.w * 0.8 > spk.x && player.x + player.w * 0.2 < spk.x + spk.w &&
-                            player.y + player.h * 0.92 > spk.y && player.y < spk.y + spk.h;
-                if (hit) {
-                    respawnPlayer(true);
-                    break;
-                }
-            }
-
-            // Storm clouds collision
-            for (const sc of stormClouds) {
-                const hit = player.x + player.w * 0.8 > sc.x - sc.w * 0.42 &&
-                            player.x + player.w * 0.2 < sc.x + sc.w * 0.42 &&
-                            player.y + player.h * 0.9 > sc.y - sc.h * 0.4 &&
-                            player.y + player.h * 0.1 < sc.y + sc.h * 0.4;
-                if (hit) {
-                    respawnPlayer(true);
-                    break;
+                    if (!wasGrounded) {
+                        player.squash = 1.22; player.stretch = 0.82;
+                    }
+                    // Carry player on moving platform
+                    if (p.type === 'moving') {
+                        player.x += (p.dx || 0);
+                        player.y += (p.dy || 0);
+                    }
+                    // Trigger bubble shake
+                    if (p.type === 'bubble' && p.state === 'solid') {
+                        p.state = 'shaking';
+                        p.timer = 0;
+                    }
+                    // Trigger boost
+                    if (p.type === 'boost') {
+                        if (player.boostTimer <= 0.1) sfx.boost();
+                        player.boostTimer = 0.8;
+                        player.vx = 11.5;
+                    }
                 }
             }
 
@@ -1217,14 +1108,8 @@
                 }
                 document.getElementById('victoryTime').textContent = formatTime(player.finishedTime);
                 document.getElementById('victoryStars').textContent = `${player.stars}/${stars.length}`;
-                document.getElementById('victoryDeaths').textContent = `${player.deaths}회`;
                 setTimeout(() => document.getElementById('victoryModal').classList.remove('hidden'), 600);
                 syncMyState(true);
-            }
-
-            // Fall out of bounds -> Respawn at checkpoint
-            if (player.y > 760) {
-                respawnPlayer(true);
             }
 
             // Fall out of bounds -> Respawn at checkpoint
@@ -1262,12 +1147,31 @@
                 fw.life -= dt * 0.9;
                 if (fw.life <= 0) fireworks.splice(i, 1);
             }
-            // Update wind particles
-            for (let i = windParticles.length - 1; i >= 0; i--) {
-                const wp = windParticles[i];
-                wp.x -= wp.spd * dt * 60;
-                wp.life -= dt * 1.1;
-                if (wp.life <= 0) windParticles.splice(i, 1);
+
+            // Sync to Firebase
+            syncMyState(false);
+
+            // Update Leaderboard occasionally
+            if (Math.random() < 0.12) updateLeaderboard();
+        }
+
+        function updateLeaderboard() {
+            const listEl = document.getElementById('leaderboardList');
+            const entries = [{
+                name: playerConfig.nickname + ' (나)',
+                color: PALETTE[playerConfig.colorIndex].body,
+                progress: Math.min(100, Math.max(0, Math.round((player.x / GOAL_X) * 100))),
+                finishedTime: player.finishedTime,
+                isMe: true
+            }];
+            for (const rp of remotePlayers.values()) {
+                entries.push({
+                    name: rp.nickname || '친구',
+                    color: (PALETTE[rp.colorIndex] || PALETTE[0]).body,
+                    progress: rp.progress || 0,
+                    finishedTime: rp.finishedTime,
+                    isMe: false
+                });
             }
             entries.sort((a, b) => {
                 if (a.finishedTime && b.finishedTime) return a.finishedTime - b.finishedTime;
@@ -1420,60 +1324,6 @@
                     ctx.lineWidth = 3;
                     ctx.beginPath(); ctx.roundRect(px, py, p.w, p.h, 14); ctx.fill(); ctx.stroke();
                 }
-                ctx.restore();
-            }
-
-            // Draw Spikes
-            for (const spk of spikes) {
-                ctx.save();
-                ctx.fillStyle = '#e11d48';
-                ctx.strokeStyle = '#881337';
-                ctx.lineWidth = 2;
-                for (let i = 0; i < spk.count; i++) {
-                    const sx = spk.x + i * 20;
-                    ctx.beginPath();
-                    ctx.moveTo(sx, spk.y + spk.h);
-                    ctx.lineTo(sx + 10, spk.y);
-                    ctx.lineTo(sx + 20, spk.y + spk.h);
-                    ctx.closePath();
-                    ctx.fill();
-                    ctx.stroke();
-                }
-                ctx.restore();
-            }
-
-            // Draw Storm Cloud Monsters
-            for (const sc of stormClouds) {
-                ctx.save();
-                ctx.translate(sc.x, sc.y);
-                ctx.fillStyle = '#475569';
-                ctx.strokeStyle = '#1e293b';
-                ctx.lineWidth = 2.5;
-                ctx.beginPath();
-                ctx.arc(-14, 2, 13, 0, Math.PI * 2);
-                ctx.arc(0, -6, 16, 0, Math.PI * 2);
-                ctx.arc(14, 2, 13, 0, Math.PI * 2);
-                ctx.fill(); ctx.stroke();
-                // Angry glowing eyes
-                ctx.fillStyle = '#fef08a';
-                ctx.beginPath();
-                ctx.arc(-6, -2, 3, 0, Math.PI * 2);
-                ctx.arc(6, -2, 3, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
-
-            // Draw Wind Zone particles
-            for (const wp of windParticles) {
-                ctx.save();
-                ctx.globalAlpha = Math.max(0, wp.life * 0.65);
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 2.5;
-                ctx.lineCap = 'round';
-                ctx.beginPath();
-                ctx.moveTo(wp.x, wp.y);
-                ctx.lineTo(wp.x + wp.len, wp.y);
-                ctx.stroke();
                 ctx.restore();
             }
 
