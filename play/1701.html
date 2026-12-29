@@ -3,237 +3,179 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>후사킨과 달콤한 대장간 - 비주얼 노벨</title>
-  <!-- Tailwind CSS -->
+  <title>후사킨과 달콤한 대장간: 마이도니움의 폭주</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Noto Sans KR & Gowun Batang -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
   <style>
-    * {
-      box-sizing: border-box;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body {
       font-family: 'Noto Sans KR', sans-serif;
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      background-color: #0b1120;
+      margin: 0; padding: 0; overflow: hidden;
+      background-color: #050811;
     }
+    .font-serif-kr { font-family: 'Gowun Batang', serif; }
 
-    .font-serif-kr {
-      font-family: 'Gowun Batang', serif;
-    }
+    /* 배경 테마 */
+    .bg-scene { transition: background 0.9s ease-in-out; }
+    .theme-title { background: linear-gradient(155deg, #090d1a 0%, #1e293b 42%, #7f1d1d 100%); }
+    .theme-pier { background: linear-gradient(180deg, #0284c7 0%, #0d9488 55%, #134e4a 100%); }
+    .theme-forge { background: linear-gradient(180deg, #1c1917 0%, #7c2d12 50%, #dc2626 100%); }
+    .theme-stage { background: linear-gradient(180deg, #2e1065 0%, #701a75 50%, #db2777 100%); }
+    .theme-storm { background: linear-gradient(180deg, #0f172a 0%, #3b0764 48%, #7f1d1d 100%); }
+    .theme-market { background: linear-gradient(180deg, #fde68a 0%, #fed7aa 55%, #fbcfe8 100%); }
+    .theme-rain { background: linear-gradient(180deg, #1e293b 0%, #334155 58%, #475569 100%); }
+    .theme-sunset { background: linear-gradient(180deg, #3b0764 0%, #be123c 45%, #ea580c 78%, #facc15 100%); }
+    .theme-night { background: linear-gradient(180deg, #020617 0%, #1e1b4b 55%, #0f766e 100%); }
+    .theme-evil { background: linear-gradient(180deg, #1a0000 0%, #450a0a 45%, #991b1b 78%, #dc2626 100%); }
 
-    /* 배경 테마 전환 */
-    .bg-scene {
-      transition: background 1s ease-in-out;
-    }
-    .theme-title {
-      background: linear-gradient(160deg, #0f172a 0%, #1e3a5f 48%, #0f766e 100%);
-    }
-    .theme-pier {
-      background: linear-gradient(180deg, #0284c7 0%, #0d9488 52%, #115e59 100%);
-    }
-    .theme-forge {
-      background: linear-gradient(180deg, #1c1917 0%, #7c2d12 52%, #dc2626 100%);
-    }
-    .theme-snack {
-      background: linear-gradient(180deg, #fde68a 0%, #fed7aa 55%, #fbcfe8 100%);
-    }
-    .theme-sunset {
-      background: linear-gradient(180deg, #3b0764 0%, #9d174d 45%, #ea580c 78%, #facc15 100%);
-    }
-    .theme-night {
-      background: linear-gradient(180deg, #020617 0%, #1e1b4b 55%, #0f766e 100%);
-    }
-    .theme-ending-true {
-      background: linear-gradient(135deg, #be123c 0%, #f43f5e 45%, #fda4af 100%);
-    }
-    .theme-ending-friend {
-      background: linear-gradient(135deg, #1d4ed8 0%, #0ea5e9 55%, #67e8f9 100%);
-    }
-    .theme-ending-bad {
-      background: linear-gradient(135deg, #1f2937 0%, #374151 60%, #4b5563 100%);
-    }
+    /* 엔딩 테마 */
+    .theme-end-true { background: linear-gradient(135deg, #9f1239 0%, #e11d48 48%, #fda4af 100%); }
+    .theme-end-good { background: linear-gradient(135deg, #db2777 0%, #f472b6 55%, #fde68a 100%); }
+    .theme-end-friend { background: linear-gradient(135deg, #1d4ed8 0%, #0ea5e9 55%, #67e8f9 100%); }
+    .theme-end-sad { background: linear-gradient(135deg, #1f2937 0%, #374151 60%, #4b5563 100%); }
+    .theme-end-evil { background: linear-gradient(135deg, #090000 0%, #450a0a 50%, #7f1d1d 100%); }
 
-    /* 붉은 머리띠 휘날림 애니메이션 */
-    @keyframes ribbonWave1 {
-      0%, 100% { transform: rotate(0deg) skewY(0deg); }
-      50% { transform: rotate(-6deg) skewY(4deg); }
-    }
-    @keyframes ribbonWave2 {
-      0%, 100% { transform: rotate(0deg) skewY(0deg); }
-      50% { transform: rotate(5deg) skewY(-5deg); }
-    }
-    .ribbon-tail-1 {
-      transform-origin: 128px 66px;
-      animation: ribbonWave1 2.2s ease-in-out infinite;
-    }
-    .ribbon-tail-2 {
-      transform-origin: 128px 72px;
-      animation: ribbonWave2 1.8s ease-in-out infinite;
-    }
+    /* 머리띠 & 망토 애니메이션 */
+    @keyframes ribbonWave1 { 0%,100%{transform:rotate(0deg)} 50%{transform:rotate(-7deg)} }
+    @keyframes ribbonWave2 { 0%,100%{transform:rotate(0deg)} 50%{transform:rotate(6deg)} }
+    .ribbon-tail-1 { transform-origin: 128px 66px; animation: ribbonWave1 2.1s ease-in-out infinite; }
+    .ribbon-tail-2 { transform-origin: 128px 72px; animation: ribbonWave2 1.7s ease-in-out infinite; }
 
-    /* 망토 펄럭임 */
-    @keyframes capeFlutter {
-      0%, 100% { transform: scaleX(1) skewX(0deg); }
-      50% { transform: scaleX(1.03) skewX(-2deg); }
-    }
-    .cape-flutter {
-      transform-origin: 100px 110px;
-      animation: capeFlutter 2.8s ease-in-out infinite;
-    }
+    @keyframes capeFlutter { 0%,100%{transform:scaleX(1)} 50%{transform:scaleX(1.035)} }
+    .cape-flutter { transform-origin: 100px 115px; animation: capeFlutter 2.6s ease-in-out infinite; }
 
-    /* 캐릭터 상태 애니메이션 */
-    @keyframes idleBreathe {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-5px); }
-    }
-    .char-idle {
-      animation: idleBreathe 3s ease-in-out infinite;
-    }
+    /* 캐릭터 움직임 */
+    @keyframes idleBreathe { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+    .char-idle { animation: idleBreathe 3s ease-in-out infinite; }
 
-    @keyframes talkBounce {
-      0%, 100% { transform: translateY(0px); }
-      40% { transform: translateY(-10px); }
-      75% { transform: translateY(-3px); }
-    }
-    .char-talk {
-      animation: talkBounce 0.35s ease-out;
-    }
+    @keyframes talkBounce { 0%,100%{transform:translateY(0)} 40%{transform:translateY(-11px)} 75%{transform:translateY(-3px)} }
+    .char-talk { animation: talkBounce 0.34s ease-out; }
 
-    @keyframes hyperBounce {
-      0%, 100% { transform: translateY(0) scale(1); }
-      25% { transform: translateY(-18px) scale(1.04); }
-      50% { transform: translateY(0) scale(0.98); }
-      75% { transform: translateY(-12px) scale(1.03); }
-    }
-    .char-hyper {
-      animation: hyperBounce 0.55s ease-in-out infinite;
-    }
+    @keyframes hyperBounce { 0%,100%{transform:translateY(0) scale(1)} 25%{transform:translateY(-18px) scale(1.05)} 50%{transform:translateY(0) scale(0.97)} 75%{transform:translateY(-12px) scale(1.03)} }
+    .char-hyper { animation: hyperBounce 0.52s ease-in-out infinite; }
 
-    @keyframes shyTilt {
-      0%, 100% { transform: rotate(0deg); }
-      30% { transform: rotate(-3deg); }
-      70% { transform: rotate(3deg); }
-    }
-    .char-shy {
-      transform-origin: center bottom;
-      animation: shyTilt 1.9s ease-in-out infinite;
-    }
+    @keyframes shyTilt { 0%,100%{transform:rotate(0deg)} 30%{transform:rotate(-3.5deg)} 70%{transform:rotate(3.5deg)} }
+    .char-shy { transform-origin: center bottom; animation: shyTilt 1.9s ease-in-out infinite; }
 
-    @keyframes panicShake {
-      0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-7px); }
-      40% { transform: translateX(7px); }
-      60% { transform: translateX(-5px); }
-      80% { transform: translateX(5px); }
-    }
-    .char-shake {
-      animation: panicShake 0.4s ease-in-out 2;
-    }
+    @keyframes panicShake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-6px)} 80%{transform:translateX(6px)} }
+    .char-shake { animation: panicShake 0.38s ease-in-out 2; }
 
-    /* 호감도 팝업 */
-    @keyframes popupFloat {
-      0% { opacity: 0; transform: translate(-50%, 12px) scale(0.7); }
-      20% { opacity: 1; transform: translate(-50%, -18px) scale(1.15); }
-      80% { opacity: 1; transform: translate(-50%, -48px) scale(1); }
-      100% { opacity: 0; transform: translate(-50%, -74px) scale(0.9); }
+    @keyframes evilHover { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-14px) scale(1.03)} }
+    .char-evil { animation: evilHover 2.2s ease-in-out infinite; filter: drop-shadow(0 0 28px rgba(220,38,38,0.85)); }
+
+    @keyframes glitchAnim {
+      0%,100%{ transform: translate(0,0); filter: drop-shadow(0 0 6px #ef4444); }
+      20%{ transform: translate(-4px,2px); filter: drop-shadow(3px 0 0 #a855f7); }
+      40%{ transform: translate(4px,-2px); filter: drop-shadow(-3px 0 0 #ef4444); }
+      60%{ transform: translate(-2px,-3px); filter: drop-shadow(2px 0 0 #f43f5e); }
     }
-    .affinity-popup {
-      animation: popupFloat 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    .char-glitch { animation: glitchAnim 0.25s steps(2) infinite; }
+
+    /* 화면 흔들림 & 붉은 플래시 */
+    @keyframes screenShakeHeavy {
+      0%,100%{transform:translate(0,0)}
+      10%{transform:translate(-14px,8px)}
+      20%{transform:translate(14px,-10px)}
+      30%{transform:translate(-12px,-6px)}
+      40%{transform:translate(12px,10px)}
+      50%{transform:translate(-8px,4px)}
+      60%{transform:translate(8px,-8px)}
+      70%{transform:translate(-6px,6px)}
+      80%{transform:translate(6px,-4px)}
     }
+    .screen-shake-heavy { animation: screenShakeHeavy 0.75s ease-in-out; }
+
+    @keyframes crimsonFlash {
+      0%{opacity:0}
+      15%{opacity:0.95}
+      45%{opacity:0.5}
+      100%{opacity:0}
+    }
+    .flash-active { animation: crimsonFlash 1.2s ease-out forwards; }
+
+    @keyframes dangerPulse {
+      0%,100%{ box-shadow: 0 0 0 0 rgba(239,68,68,0.7); }
+      50%{ box-shadow: 0 0 18px 4px rgba(239,68,68,0.95); }
+    }
+    .danger-pulse { animation: dangerPulse 0.9s infinite; }
 
     /* 파티클 */
+    @keyframes popupFloat {
+      0%{opacity:0;transform:translate(-50%,12px) scale(0.7)}
+      20%{opacity:1;transform:translate(-50%,-18px) scale(1.15)}
+      80%{opacity:1;transform:translate(-50%,-48px) scale(1)}
+      100%{opacity:0;transform:translate(-50%,-76px) scale(0.9)}
+    }
+    .affinity-popup { animation: popupFloat 1.5s cubic-bezier(0.22,1,0.36,1) forwards; }
+
     @keyframes particleUp {
-      0% { opacity: 0; transform: translateY(0) scale(0.5) rotate(0deg); }
-      20% { opacity: 1; }
-      100% { opacity: 0; transform: translateY(-150px) scale(1.3) rotate(25deg); }
+      0%{opacity:0;transform:translateY(0) scale(0.5) rotate(0deg)}
+      20%{opacity:1}
+      100%{opacity:0;transform:translateY(-150px) scale(1.3) rotate(25deg)}
     }
-    .particle-item {
-      position: absolute;
-      pointer-events: none;
-      animation: particleUp 1.6s ease-out forwards;
-    }
+    .particle-item { position:absolute; pointer-events:none; animation:particleUp 1.6s ease-out forwards; }
 
-    /* 대장간 불티 */
     @keyframes emberRise {
-      0% { opacity: 0; transform: translateY(0) translateX(0) scale(0.8); }
-      25% { opacity: 1; }
-      100% { opacity: 0; transform: translateY(-75vh) translateX(30px) scale(0.2); }
+      0%{opacity:0;transform:translateY(0) translateX(0) scale(0.9)}
+      25%{opacity:1}
+      100%{opacity:0;transform:translateY(-82vh) translateX(35px) scale(0.2)}
     }
-    .ember-dot {
-      position: absolute;
-      bottom: 0;
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: #fbbf24;
-      box-shadow: 0 0 8px #f97316;
-      animation: emberRise 2.4s linear infinite;
-    }
+    .ember-dot { position:absolute; bottom:0; width:6px; height:6px; border-radius:50%; background:#fbbf24; box-shadow:0 0 10px #ef4444; animation:emberRise 2.2s linear infinite; }
 
-    /* 별 반짝임 */
-    @keyframes twinkle {
-      0%, 100% { opacity: 0.25; transform: scale(0.8); }
-      50% { opacity: 1; transform: scale(1.3); }
+    @keyframes rainFall {
+      0%{transform:translateY(-15vh) translateX(0);opacity:0}
+      15%{opacity:0.65}
+      85%{opacity:0.65}
+      100%{transform:translateY(110vh) translateX(-35px);opacity:0}
     }
-    .star-dot {
-      position: absolute;
-      background: #fff;
-      border-radius: 50%;
-      animation: twinkle 2.4s ease-in-out infinite;
-    }
+    .rain-drop { position:absolute; width:2px; height:28px; background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,0.75)); animation:rainFall 0.8s linear infinite; }
 
-    /* 다음 커서 */
-    @keyframes cursorBounce {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(4px); }
-    }
-    .next-cursor {
-      animation: cursorBounce 0.9s ease-in-out infinite;
-    }
+    @keyframes twinkle { 0%,100%{opacity:0.25;transform:scale(0.8)} 50%{opacity:1;transform:scale(1.35)} }
+    .star-dot { position:absolute; background:#fff; border-radius:50%; animation:twinkle 2.2s ease-in-out infinite; }
 
-    /* 유리 패널 */
+    @keyframes lightningFlash {
+      0%,92%,100%{opacity:0}
+      93%{opacity:0.8}
+      95%{opacity:0.1}
+      97%{opacity:0.9}
+    }
+    .lightning-bolt { animation: lightningFlash 3.2s infinite; }
+
+    @keyframes cursorBounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(4px)} }
+    .next-cursor { animation: cursorBounce 0.85s ease-in-out infinite; }
+
     .glass-box {
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255,255,255,0.93);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border: 2px solid rgba(255, 255, 255, 0.95);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      border: 2px solid rgba(255,255,255,0.95);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    }
+    .glass-box-evil {
+      background: rgba(20,5,5,0.92);
+      backdrop-filter: blur(14px);
+      border: 2px solid rgba(220,38,38,0.85);
+      box-shadow: 0 0 40px rgba(220,38,38,0.45);
+      color: #fecaca;
     }
 
-    /* 선택지 버튼 */
-    .choice-btn {
-      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .choice-btn:hover {
-      transform: translateY(-2px) scale(1.015);
-      box-shadow: 0 12px 26px rgba(244, 63, 94, 0.32);
-    }
-    .choice-btn:active {
-      transform: translateY(0) scale(0.99);
-    }
+    .choice-btn { transition: all 0.18s cubic-bezier(0.22,1,0.36,1); }
+    .choice-btn:hover { transform: translateY(-2px) scale(1.015); box-shadow: 0 12px 26px rgba(244,63,94,0.35); }
+    .choice-btn:active { transform: translateY(0) scale(0.99); }
 
-    /* 스크롤바 */
-    .custom-scroll::-webkit-scrollbar {
-      width: 6px;
-    }
-    .custom-scroll::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.55);
-      border-radius: 9999px;
-    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.55); border-radius: 9999px; }
   </style>
 </head>
 <body class="w-screen h-screen flex items-center justify-center bg-slate-950">
 
-  <!-- 메인 게임 프레임 -->
+  <!-- 메인 프레임 -->
   <div id="game-root" class="relative w-full h-full max-w-[1024px] max-h-[820px] sm:rounded-3xl overflow-hidden shadow-2xl bg-scene theme-title flex flex-col">
+
+    <!-- 붉은 폭발 플래시 오버레이 -->
+    <div id="flash-overlay" class="pointer-events-none absolute inset-0 bg-red-600 opacity-0 z-50"></div>
 
     <!-- 배경 장식 레이어 -->
     <div id="bg-decor" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
@@ -244,88 +186,98 @@
     <!-- 호감도 증감 팝업 -->
     <div id="popup-layer" class="absolute top-[22%] left-1/2 -translate-x-1/2 pointer-events-none z-40"></div>
 
-    <!-- ==================== 1. 타이틀 화면 ==================== -->
-    <div id="title-screen" class="relative z-30 flex flex-col items-center justify-center w-full h-full p-6 text-center text-white">
-      <div class="mb-3 px-4 py-1.5 rounded-full bg-rose-600/85 border border-rose-300/60 text-white text-xs sm:text-sm font-black tracking-widest shadow-lg">
-        🍓 HUSAKIN VISUAL NOVEL ⚔️
+    <!-- 마이도니움 폭주 긴급 경고 배너 -->
+    <div id="explosion-banner" class="hidden absolute inset-x-0 top-1/3 z-50 bg-red-950/95 border-y-4 border-red-500 py-5 px-4 text-center shadow-2xl">
+      <div class="text-yellow-300 text-xs sm:text-sm font-black tracking-[0.25em] mb-1 animate-pulse">⚠ EMERGENCY WARNING ⚠</div>
+      <div class="text-white text-xl sm:text-3xl font-black drop-shadow-lg">
+        경고! 후사킨 체내 마이도니움 임계치 돌파!!
       </div>
+    </div>
 
-      <h1 class="font-serif-kr text-4xl sm:text-6xl font-bold tracking-tight drop-shadow-lg mb-2">
+    <!-- ==================== 1. 타이틀 화면 ==================== -->
+    <div id="title-screen" class="relative z-30 flex flex-col items-center justify-center w-full h-full p-5 text-center text-white">
+      <div class="mb-2 px-4 py-1 rounded-full bg-red-700/85 border border-red-300/60 text-xs sm:text-sm font-black tracking-widest shadow-lg">
+        🍓 HUSAKIN VISUAL NOVEL : EXPANDED EDITION ⚔️
+      </div>
+      <h1 class="font-serif-kr text-3xl sm:text-5xl font-bold tracking-tight drop-shadow-xl mb-1">
         후사킨과 달콤한 대장간
       </h1>
-      <p class="text-teal-100 text-xs sm:text-base font-medium max-w-md mb-4 leading-relaxed drop-shadow">
-        풍선 같은 몸에서 금단의 인체 연성으로 태어난<br />
-        자칭 아이돌 &amp; 궁극의 대장장이 수련생 <span class="text-rose-300 font-black">후사킨</span>과의 두근두근 스토리!
+      <div class="text-rose-300 font-black text-sm sm:text-lg tracking-widest mb-3">
+        — 마이도니움의 폭주 —
+      </div>
+      <p class="text-slate-200 text-xs sm:text-sm font-medium max-w-md mb-4 leading-relaxed">
+        총 8개의 장편 챕터와 5가지 멀티 엔딩!<br />
+        딸기 찹쌀떡으로 마음을 얻을 것인가, 아니면 마이도니움을 폭주시킬 것인가?
       </p>
 
-      <!-- 타이틀 후사킨 SVG -->
-      <div class="w-56 h-60 sm:w-64 sm:h-72 mb-4 flex items-center justify-center">
+      <!-- 타이틀 캐릭터 -->
+      <div class="w-52 h-56 sm:w-60 sm:h-64 mb-4 flex items-center justify-center">
         <div id="title-char" class="w-full h-full char-idle"></div>
       </div>
 
-      <div class="flex flex-col sm:flex-row gap-3 items-center">
-        <button id="btn-start" class="px-10 py-4 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white font-black text-lg shadow-xl shadow-rose-900/40 transition transform hover:-translate-y-1 active:translate-y-0 cursor-pointer border-2 border-rose-200/70">
+      <div class="flex flex-wrap justify-center gap-3">
+        <button id="btn-start" class="px-9 py-3.5 rounded-2xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white font-black text-lg shadow-xl shadow-red-900/50 border-2 border-rose-200/70 transition transform hover:-translate-y-1 cursor-pointer">
           게임 시작
         </button>
-        <button id="btn-title-sound" class="px-5 py-4 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur text-white font-bold text-sm border border-white/30 transition cursor-pointer">
+        <button id="btn-collection" class="px-6 py-3.5 rounded-2xl bg-amber-500/90 hover:bg-amber-400 text-slate-950 font-black text-base shadow-lg border-2 border-amber-200 transition transform hover:-translate-y-1 cursor-pointer">
+          🏆 엔딩 도감 (<span id="title-end-count">0</span>/5)
+        </button>
+        <button id="btn-title-sound" class="px-5 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur text-white font-bold text-sm border border-white/30 transition cursor-pointer">
           🔊 효과음: 켜짐
         </button>
       </div>
     </div>
 
-    <!-- ==================== 2. 게임 플레이 화면 ==================== -->
+    <!-- ==================== 2. 플레이 화면 ==================== -->
     <div id="play-screen" class="hidden relative w-full h-full flex flex-col justify-between z-10">
 
       <!-- 상단 HUD -->
-      <header class="relative z-30 flex items-center justify-between px-3 sm:px-6 pt-3 sm:pt-4 pb-2 gap-2">
-        <!-- 챕터 & 장소 -->
-        <div class="flex items-center gap-2 bg-slate-900/75 backdrop-blur-md text-white px-3 sm:px-4 py-2 rounded-2xl shadow-lg border border-white/20">
-          <span id="hud-chapter" class="text-xs sm:text-sm font-black text-rose-400">CH.1</span>
+      <header class="relative z-30 flex items-center justify-between px-3 sm:px-5 pt-3 pb-2 gap-2">
+        <div class="flex items-center gap-2 bg-slate-950/80 backdrop-blur-md text-white px-3 py-2 rounded-2xl shadow-lg border border-white/20">
+          <span id="hud-chapter" class="text-xs sm:text-sm font-black text-rose-400">제1장</span>
           <span class="w-px h-3.5 bg-white/30"></span>
-          <span id="hud-location" class="text-xs sm:text-sm font-bold truncate max-w-[100px] sm:max-w-none">부두</span>
+          <span id="hud-location" class="text-xs sm:text-sm font-bold truncate max-w-[96px] sm:max-w-none">부두</span>
         </div>
 
-        <!-- 후사킨 호감도 게이지 -->
-        <div class="flex-1 max-w-[230px] sm:max-w-[280px] bg-slate-900/75 backdrop-blur-md px-3 py-2 rounded-2xl shadow-lg border border-white/20 flex items-center gap-2">
-          <span id="hud-heart" class="text-base sm:text-lg leading-none">💗</span>
-          <span class="text-[11px] sm:text-xs font-bold text-rose-200 hidden sm:inline">후사킨</span>
-          <div class="flex-1 h-2.5 bg-white/20 rounded-full overflow-hidden">
-            <div id="hud-bar" class="h-full bg-gradient-to-r from-rose-400 via-pink-500 to-amber-300 rounded-full transition-all duration-500" style="width: 30%;"></div>
+        <!-- 호감도 & 마이도니움 경고 게이지 -->
+        <div id="hud-gauge-wrap" class="flex-1 max-w-[270px] sm:max-w-[320px] bg-slate-950/80 backdrop-blur-md px-3 py-2 rounded-2xl shadow-lg border border-white/20 flex flex-col gap-0.5 transition">
+          <div class="flex items-center gap-2">
+            <span id="hud-heart" class="text-base leading-none">💗</span>
+            <div class="flex-1 h-2.5 bg-white/20 rounded-full overflow-hidden">
+              <div id="hud-bar" class="h-full bg-gradient-to-r from-rose-400 via-pink-500 to-amber-300 rounded-full transition-all duration-500" style="width: 35%;"></div>
+            </div>
+            <span id="hud-score" class="text-xs sm:text-sm font-black text-white w-8 text-right">35</span>
           </div>
-          <span id="hud-score" class="text-xs sm:text-sm font-black text-white w-8 text-right">30</span>
+          <div id="hud-warning" class="hidden text-[10px] font-black text-red-400 text-center tracking-wide animate-pulse">
+            ⚠ 마이도니움 불안정 (호감도 위험!)
+          </div>
         </div>
 
-        <!-- 우측 버튼 -->
         <div class="flex items-center gap-1.5">
-          <button id="btn-backlog" title="이전 대화 보기" class="p-2.5 rounded-xl bg-slate-900/75 hover:bg-slate-800 text-white shadow border border-white/20 text-sm cursor-pointer transition">📜</button>
-          <button id="btn-sound" title="효과음 켜기/끄기" class="p-2.5 rounded-xl bg-slate-900/75 hover:bg-slate-800 text-white shadow border border-white/20 text-sm cursor-pointer transition">🔊</button>
-          <button id="btn-restart" title="처음부터 다시" class="p-2.5 rounded-xl bg-slate-900/75 hover:bg-slate-800 text-white shadow border border-white/20 text-sm cursor-pointer transition">🔄</button>
+          <button id="btn-backlog" title="이전 대화" class="p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 text-white shadow border border-white/20 text-sm cursor-pointer">📜</button>
+          <button id="btn-sound" title="효과음 토글" class="p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 text-white shadow border border-white/20 text-sm cursor-pointer">🔊</button>
+          <button id="btn-restart" title="처음부터 다시" class="p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 text-white shadow border border-white/20 text-sm cursor-pointer">🔄</button>
         </div>
       </header>
 
-      <!-- 캐릭터 스테이지 -->
-      <main class="relative flex-1 flex items-end justify-center overflow-hidden pb-1 sm:pb-3">
-        <div id="character-wrap" class="relative w-72 h-72 sm:w-96 sm:h-96 flex items-end justify-center char-idle transition-all duration-300">
-          <!-- 동적 SVG 후사킨 -->
-        </div>
-
-        <!-- 선택지 오버레이 -->
-        <div id="choices-container" class="hidden absolute inset-x-0 top-1/2 -translate-y-1/2 px-4 sm:px-12 flex flex-col items-center gap-3 z-30"></div>
+      <!-- 캐릭터 무대 -->
+      <main class="relative flex-1 flex items-end justify-center overflow-hidden pb-1 sm:pb-2">
+        <div id="character-wrap" class="relative w-72 h-72 sm:w-96 sm:h-96 flex items-end justify-center char-idle transition-all duration-300"></div>
+        <div id="choices-container" class="hidden absolute inset-x-0 top-1/2 -translate-y-1/2 px-4 sm:px-10 flex flex-col items-center gap-2.5 z-30"></div>
       </main>
 
       <!-- 하단 대화창 -->
       <section class="relative z-30 px-3 sm:px-6 pb-3 sm:pb-6">
-        <div id="dialogue-box" class="glass-box rounded-3xl p-4 sm:p-6 min-h-[142px] sm:min-h-[164px] flex flex-col justify-between cursor-pointer relative">
-          <!-- 이름표 -->
+        <div id="dialogue-box" class="glass-box rounded-3xl p-4 sm:p-6 min-h-[144px] sm:min-h-[166px] flex flex-col justify-between cursor-pointer relative transition-colors duration-500">
           <div id="speaker-badge" class="absolute -top-4 left-5 px-4 py-1.5 rounded-full bg-indigo-950 text-white text-xs sm:text-sm font-black shadow-lg border-2 border-rose-400 flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+            <span id="speaker-dot" class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
             <span id="speaker-name">후사킨</span>
           </div>
 
-          <p id="dialogue-text" class="mt-2 text-slate-900 text-base sm:text-lg font-medium leading-relaxed break-keep min-h-[58px]"></p>
+          <p id="dialogue-text" class="mt-2 text-base sm:text-lg font-medium leading-relaxed break-keep min-h-[58px]"></p>
 
           <div class="flex items-center justify-between mt-2">
-            <span id="dialogue-hint" class="text-[11px] sm:text-xs text-slate-500 font-semibold">클릭 또는 스페이스바/엔터로 진행</span>
+            <span id="dialogue-hint" class="text-[11px] sm:text-xs opacity-65 font-semibold">클릭 또는 스페이스바/엔터로 진행</span>
             <div id="next-cursor" class="hidden next-cursor text-rose-500 font-black text-lg leading-none">▼</div>
           </div>
         </div>
@@ -333,30 +285,42 @@
     </div>
 
     <!-- ==================== 3. 엔딩 화면 ==================== -->
-    <div id="ending-screen" class="hidden relative z-40 w-full h-full flex flex-col items-center justify-center p-6 text-center">
-      <div id="ending-badge" class="mb-2 px-4 py-1 rounded-full bg-white/90 text-rose-600 text-xs sm:text-sm font-black tracking-widest shadow">
+    <div id="ending-screen" class="hidden relative z-40 w-full h-full flex flex-col items-center justify-center p-5 text-center text-white">
+      <div id="ending-badge" class="mb-2 px-4 py-1 rounded-full bg-white/95 text-rose-600 text-xs sm:text-sm font-black tracking-widest shadow">
         TRUE ENDING
       </div>
-      <h2 id="ending-title" class="font-serif-kr text-3xl sm:text-5xl font-bold mb-2 drop-shadow-md">
-        영원한 아이돌과 궁극의 명검
-      </h2>
-      <p id="ending-score" class="text-sm sm:text-base font-black mb-4 px-4 py-1 rounded-full bg-black/25 backdrop-blur">
-        최종 호감도: 100 / 100
-      </p>
+      <h2 id="ending-title" class="font-serif-kr text-3xl sm:text-5xl font-bold mb-2 drop-shadow-lg"></h2>
+      <p id="ending-score" class="text-sm sm:text-base font-black mb-3 px-4 py-1 rounded-full bg-black/35 backdrop-blur"></p>
 
-      <div id="ending-char" class="w-56 h-56 sm:w-64 sm:h-64 mb-4 flex items-center justify-center"></div>
+      <div id="ending-char" class="w-56 h-56 sm:w-64 sm:h-64 mb-3 flex items-center justify-center"></div>
 
-      <div class="glass-box rounded-3xl p-5 sm:p-6 max-w-lg mb-5 text-slate-900 text-sm sm:text-base leading-relaxed font-medium">
+      <div id="ending-card" class="glass-box rounded-3xl p-5 max-w-lg mb-5 text-slate-900 text-sm sm:text-base leading-relaxed font-medium">
         <p id="ending-desc"></p>
       </div>
 
-      <button id="btn-replay" class="px-9 py-3.5 rounded-2xl bg-slate-950 hover:bg-slate-800 text-white font-black text-base shadow-xl border border-white/20 transition transform hover:-translate-y-0.5 cursor-pointer">
-        처음부터 다시 하기
-      </button>
+      <div class="flex flex-wrap justify-center gap-3">
+        <button id="btn-replay" class="px-8 py-3 rounded-2xl bg-slate-950 hover:bg-slate-800 text-white font-black text-base shadow-xl border border-white/25 cursor-pointer">
+          처음부터 다시 하기
+        </button>
+        <button id="btn-ending-collection" class="px-6 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-base shadow-xl cursor-pointer">
+          🏆 엔딩 도감 보기
+        </button>
+      </div>
     </div>
 
-    <!-- ==================== 4. 백로그 모달 ==================== -->
-    <div id="backlog-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <!-- ==================== 4. 엔딩 도감 모달 ==================== -->
+    <div id="collection-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-700 text-white rounded-3xl w-full max-w-lg max-h-[82vh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+          <h3 class="font-black text-lg text-amber-300">🏆 엔딩 도감 (자동 저장)</h3>
+          <button id="btn-close-collection" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center font-bold cursor-pointer">✕</button>
+        </div>
+        <div id="collection-list" class="flex-1 overflow-y-auto p-5 space-y-3 custom-scroll"></div>
+      </div>
+    </div>
+
+    <!-- ==================== 5. 백로그 모달 ==================== -->
+    <div id="backlog-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white rounded-3xl w-full max-w-lg max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
         <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <h3 class="font-black text-slate-900 text-lg">📜 이전 대화 기록</h3>
@@ -366,8 +330,8 @@
       </div>
     </div>
 
-    <!-- ==================== 5. 다시하기 확인 모달 ==================== -->
-    <div id="restart-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <!-- ==================== 6. 다시하기 확인 모달 ==================== -->
+    <div id="restart-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white rounded-3xl w-full max-w-xs p-6 text-center shadow-2xl">
         <div class="text-3xl mb-2">🔄</div>
         <h3 class="font-black text-slate-900 text-lg mb-1">처음부터 다시 할까요?</h3>
@@ -383,13 +347,10 @@
 
   <script>
     /**
-     * ==================== Web Audio API 효과음 엔진 ====================
+     * ==================== Web Audio API 사운드 엔진 ====================
      */
     class SoundFX {
-      constructor() {
-        this.enabled = true;
-        this.ctx = null;
-      }
+      constructor() { this.enabled = true; this.ctx = null; }
       init() {
         if (!this.ctx) {
           const AC = window.AudioContext || window.webkitAudioContext;
@@ -397,10 +358,7 @@
         }
         if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
       }
-      toggle() {
-        this.enabled = !this.enabled;
-        return this.enabled;
-      }
+      toggle() { this.enabled = !this.enabled; return this.enabled; }
       tone(freq, dur = 0.08, type = 'sine', vol = 0.07, delay = 0) {
         if (!this.enabled) return;
         this.init();
@@ -412,386 +370,329 @@
         osc.frequency.setValueAtTime(freq, t);
         gain.gain.setValueAtTime(vol, t);
         gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(t);
-        osc.stop(t + dur + 0.02);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.02);
       }
-      typeTick() {
-        this.tone(420 + Math.random() * 160, 0.03, 'triangle', 0.014);
+      typeTick() { this.tone(420 + Math.random() * 140, 0.03, 'triangle', 0.013); }
+      click() { this.tone(540, 0.07, 'sine', 0.06); this.tone(760, 0.05, 'sine', 0.04, 0.03); }
+      positive() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.24, 'sine', 0.07, i * 0.06)); }
+      mochi() { [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.08, i * 0.05)); }
+      negative() { this.tone(240, 0.22, 'sawtooth', 0.045, 0); this.tone(185, 0.28, 'sawtooth', 0.045, 0.12); }
+      alarm() { [880, 520, 880, 520].forEach((f, i) => this.tone(f, 0.16, 'square', 0.045, i * 0.14)); }
+      explosion() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        // 저주파 붐
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, t);
+        osc.frequency.exponentialRampToValueAtTime(28, t + 1.1);
+        g.gain.setValueAtTime(0.25, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + 1.25);
+        // 노이즈 폭발
+        const bufSize = this.ctx.sampleRate * 0.9;
+        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buf;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.2, t);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+        noise.connect(ng); ng.connect(this.ctx.destination);
+        noise.start(t);
       }
-      click() {
-        this.tone(540, 0.07, 'sine', 0.07);
-        this.tone(760, 0.06, 'sine', 0.05, 0.03);
-      }
-      positive() {
-        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.25, 'sine', 0.08, i * 0.06));
-      }
-      mochi() {
-        // 딸기 찹쌀떡 획득 특별 팡파르!
-        [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.09, i * 0.055));
-      }
-      negative() {
-        this.tone(310, 0.2, 'sawtooth', 0.04, 0);
-        this.tone(240, 0.25, 'sawtooth', 0.04, 0.11);
+      evilDrone() {
+        this.tone(73.42, 1.4, 'sawtooth', 0.06, 0);
+        this.tone(77.78, 1.4, 'sawtooth', 0.05, 0.1);
+        this.tone(55.0, 1.6, 'triangle', 0.08, 0.25);
       }
       ending(kind) {
-        if (kind === 'true') {
-          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, 0.45, 'sine', 0.09, i * 0.12));
-        } else if (kind === 'friend') {
-          [440, 554.37, 659.25, 880].forEach((f, i) => this.tone(f, 0.4, 'sine', 0.08, i * 0.12));
-        } else {
-          [293.66, 261.63, 220, 174.61].forEach((f, i) => this.tone(f, 0.4, 'triangle', 0.08, i * 0.14));
-        }
+        if (kind === 'true') [523, 659, 783, 1046, 1318].forEach((f, i) => this.tone(f, 0.45, 'sine', 0.08, i * 0.11));
+        else if (kind === 'good') [493, 622, 740, 987].forEach((f, i) => this.tone(f, 0.4, 'triangle', 0.08, i * 0.11));
+        else if (kind === 'friend') [440, 554, 659, 880].forEach((f, i) => this.tone(f, 0.38, 'sine', 0.07, i * 0.11));
+        else if (kind === 'evil') this.evilDrone();
+        else [293, 261, 220, 174].forEach((f, i) => this.tone(f, 0.4, 'triangle', 0.07, i * 0.13));
       }
     }
     const sfx = new SoundFX();
 
     /**
-     * ==================== 후사킨 정교 SVG 렌더러 ====================
-     * emotion: normal, hyper, shy, surprised, angry, sad, live
-     * prop: sword, sword_up, mochi, none
+     * ==================== 일반 후사킨 SVG ====================
      */
-    function renderHusakinSVG(emotion = 'normal', prop = 'sword') {
-      // 눈 & 입
-      let eyes = '';
-      let mouth = '';
-      let fx = '';
-
+    function renderHusakinSVG(emotion = 'normal', prop = 'sword', isDanger = false) {
+      let eyes = '', mouth = '', fx = '';
       switch (emotion) {
         case 'hyper':
-          eyes = `
-            <text x="80" y="88" text-anchor="middle" font-size="16" font-weight="900" fill="#0f172a">★</text>
-            <text x="116" y="88" text-anchor="middle" font-size="16" font-weight="900" fill="#0f172a">★</text>
-          `;
+          eyes = `<text x="80" y="88" text-anchor="middle" font-size="16" font-weight="900" fill="#0f172a">★</text><text x="116" y="88" text-anchor="middle" font-size="16" font-weight="900" fill="#0f172a">★</text>`;
           mouth = `<path d="M90 83 L106 95 M106 83 L90 95" stroke="#0f172a" stroke-width="3.6" stroke-linecap="round"/>`;
-          fx = `
-            <ellipse cx="70" cy="94" rx="8" ry="4.5" fill="#fb7185" opacity="0.75"/>
-            <ellipse cx="126" cy="94" rx="8" ry="4.5" fill="#fb7185" opacity="0.75"/>
-            <text x="142" y="42" font-size="22">♥</text>
-            <text x="36" y="54" font-size="22">♪</text>
-          `;
+          fx = `<ellipse cx="70" cy="94" rx="8" ry="4.5" fill="#fb7185" opacity="0.75"/><ellipse cx="126" cy="94" rx="8" ry="4.5" fill="#fb7185" opacity="0.75"/><text x="142" y="42" font-size="22">♥</text><text x="34" y="52" font-size="22">♪</text>`;
           break;
-        case 'live':
-          eyes = `
-            <path d="M74 84 L85 88 L74 92" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M122 84 L111 88 L122 92" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-          `;
+        case 'idol':
+          eyes = `<path d="M74 84 L85 88 L74 92" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/><path d="M122 84 L111 88 L122 92" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>`;
           mouth = `<path d="M91 84 L105 96 M105 84 L91 96" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>`;
-          fx = `
-            <ellipse cx="70" cy="95" rx="7" ry="4" fill="#fb7185" opacity="0.65"/>
-            <ellipse cx="126" cy="95" rx="7" ry="4" fill="#fb7185" opacity="0.65"/>
-            <text x="140" y="48" font-size="22">✨</text>
-            <text x="34" y="48" font-size="22">♪</text>
-          `;
+          fx = `<ellipse cx="70" cy="95" rx="7" ry="4" fill="#fb7185" opacity="0.65"/><ellipse cx="126" cy="95" rx="7" ry="4" fill="#fb7185" opacity="0.65"/><text x="142" y="46" font-size="22">✨</text><text x="32" y="46" font-size="22">♪</text>`;
           break;
-        case 'shy':
-          eyes = `
-            <circle cx="80" cy="86" r="4" fill="#0f172a"/>
-            <circle cx="116" cy="86" r="4" fill="#0f172a"/>
-            <circle cx="81.5" cy="84.5" r="1.4" fill="#fff"/>
-            <circle cx="117.5" cy="84.5" r="1.4" fill="#fff"/>
-          `;
+        case 'blush':
+          eyes = `<circle cx="80" cy="86" r="4" fill="#0f172a"/><circle cx="116" cy="86" r="4" fill="#0f172a"/><circle cx="81.5" cy="84.5" r="1.4" fill="#fff"/><circle cx="117.5" cy="84.5" r="1.4" fill="#fff"/>`;
           mouth = `<path d="M93 86 L103 94 M103 86 L93 94" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round"/>`;
-          fx = `
-            <ellipse cx="70" cy="95" rx="9" ry="5" fill="#fb7185" opacity="0.8"/>
-            <ellipse cx="126" cy="95" rx="9" ry="5" fill="#fb7185" opacity="0.8"/>
-            <text x="140" y="48" font-size="20">♥</text>
-          `;
+          fx = `<ellipse cx="70" cy="95" rx="9" ry="5" fill="#fb7185" opacity="0.82"/><ellipse cx="126" cy="95" rx="9" ry="5" fill="#fb7185" opacity="0.82"/><text x="140" y="46" font-size="20">♥</text>`;
           break;
-        case 'surprised':
-          eyes = `
-            <circle cx="80" cy="86" r="5.5" fill="#fff" stroke="#0f172a" stroke-width="2.8"/>
-            <circle cx="80" cy="86" r="2.2" fill="#0f172a"/>
-            <circle cx="116" cy="86" r="5.5" fill="#fff" stroke="#0f172a" stroke-width="2.8"/>
-            <circle cx="116" cy="86" r="2.2" fill="#0f172a"/>
-          `;
+        case 'panic':
+          eyes = `<circle cx="80" cy="86" r="5.5" fill="#fff" stroke="#0f172a" stroke-width="2.8"/><circle cx="80" cy="86" r="2.2" fill="#0f172a"/><circle cx="116" cy="86" r="5.5" fill="#fff" stroke="#0f172a" stroke-width="2.8"/><circle cx="116" cy="86" r="2.2" fill="#0f172a"/>`;
           mouth = `<path d="M92 85 L104 97 M104 85 L92 97" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>`;
           fx = `<path d="M142 54 Q150 66 142 74 Q134 66 142 54 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="1.5"/>`;
           break;
         case 'angry':
-          eyes = `
-            <path d="M72 79 L87 85" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
-            <path d="M124 79 L109 85" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
-            <circle cx="80" cy="88" r="3.4" fill="#0f172a"/>
-            <circle cx="116" cy="88" r="3.4" fill="#0f172a"/>
-          `;
+          eyes = `<path d="M72 79 L87 85" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/><path d="M124 79 L109 85" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/><circle cx="80" cy="88" r="3.4" fill="#dc2626"/><circle cx="116" cy="88" r="3.4" fill="#dc2626"/>`;
           mouth = `<path d="M91 86 L105 96 M105 86 L91 96" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>`;
           fx = `<text x="136" y="46" font-size="24">💢</text>`;
           break;
         case 'sad':
-          eyes = `
-            <path d="M74 87 Q80 91 86 87" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
-            <path d="M110 87 Q116 91 122 87" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="77" cy="94" r="2.2" fill="#38bdf8"/>
-            <circle cx="119" cy="94" r="2.2" fill="#38bdf8"/>
-          `;
+          eyes = `<path d="M74 87 Q80 91 86 87" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/><path d="M110 87 Q116 91 122 87" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/><circle cx="77" cy="94" r="2.2" fill="#38bdf8"/><circle cx="119" cy="94" r="2.2" fill="#38bdf8"/>`;
           mouth = `<path d="M93 88 L103 95 M103 88 L93 95" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round"/>`;
           break;
-        default: // 사진 속 기본 표정 (• X •)
-          eyes = `
-            <circle cx="80" cy="86" r="4" fill="#0f172a"/>
-            <circle cx="116" cy="86" r="4" fill="#0f172a"/>
-          `;
+        case 'glitch':
+          eyes = `<circle cx="80" cy="86" r="4.5" fill="#dc2626"/><circle cx="116" cy="86" r="4.5" fill="#dc2626"/>`;
+          mouth = `<path d="M90 83 L106 96 M106 83 L90 96" stroke="#dc2626" stroke-width="3.8" stroke-linecap="round"/>`;
+          fx = `<path d="M62 74 L74 82 L68 92 M132 76 L120 84 L126 96" stroke="#ef4444" stroke-width="2.5" fill="none"/><text x="134" y="46" font-size="22">⚠</text>`;
+          break;
+        default:
+          eyes = `<circle cx="80" cy="86" r="4" fill="#0f172a"/><circle cx="116" cy="86" r="4" fill="#0f172a"/>`;
           mouth = `<path d="M92 84 L104 95 M104 84 L92 95" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>`;
           break;
       }
 
-      // 무기/소품 렌더링
+      const crackOverlay = (isDanger || emotion === 'glitch')
+        ? `<path d="M72 44 L80 62 L75 74 M124 98 L114 106" stroke="#dc2626" stroke-width="2.5" fill="none" opacity="0.85"/>`
+        : '';
+
       let propSVG = '';
       if (prop === 'sword') {
         propSVG = `
-          <!-- 비스듬히 든 대장장이 수련용 검 (붉은 손잡이/코등이) -->
           <g transform="rotate(-18 55 182)">
-            <!-- 칼날 -->
             <path d="M16 74 L28 68 L62 178 L48 184 Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="4" stroke-linejoin="round"/>
             <path d="M23 72 L55 178" stroke="#f8fafc" stroke-width="2.2" opacity="0.8"/>
-            <!-- 붉은 코등이 (츠바) -->
             <ellipse cx="55" cy="182" rx="14" ry="6.5" transform="rotate(-18 55 182)" fill="#991b1b" stroke="#0f172a" stroke-width="3.5"/>
-            <!-- 손잡이 -->
             <rect x="49" y="185" width="12" height="34" rx="4" transform="rotate(-18 55 182)" fill="#1e293b" stroke="#0f172a" stroke-width="3"/>
           </g>
-          <!-- 검을 쥔 양팔 (하얀 팔) -->
-          <path d="M74 146 Q56 172 44 196 L64 206 Q74 184 90 162 Z" fill="#ffffff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
-          <path d="M126 146 Q116 176 76 196 L66 180 Q96 164 112 142 Z" fill="#ffffff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M74 146 Q56 172 44 196 L64 206 Q74 184 90 162 Z" fill="#fff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M126 146 Q116 176 76 196 L66 180 Q96 164 112 142 Z" fill="#fff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
         `;
       } else if (prop === 'sword_up') {
         propSVG = `
-          <!-- 높이 들어올린 반짝이는 명검 -->
           <g transform="rotate(14 142 135)">
             <path d="M136 22 L148 18 L152 128 L136 128 Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="4" stroke-linejoin="round"/>
-            <path d="M142 26 L144 122" stroke="#ffffff" stroke-width="3"/>
             <ellipse cx="144" cy="130" rx="16" ry="6" fill="#be123c" stroke="#0f172a" stroke-width="3.5"/>
             <rect x="138" y="134" width="12" height="32" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="3"/>
           </g>
-          <path d="M124 144 Q146 132 146 118 L160 124 Q158 148 134 166 Z" fill="#ffffff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
-          <path d="M72 148 Q56 176 62 204 L78 202 Q76 176 88 156 Z" fill="#ffffff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M124 144 Q146 132 146 118 L160 124 Q158 148 134 166 Z" fill="#fff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M72 148 Q56 176 62 204 L78 202 Q76 176 88 156 Z" fill="#fff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
         `;
-      } else if (prop === 'mochi') {
+      } else if (prop === 'daifuku') {
         propSVG = `
-          <!-- 딸기 찹쌀떡을 두 손으로 소중히 든 포즈 -->
-          <path d="M72 146 Q58 178 86 196 L94 180 Q76 168 86 150 Z" fill="#ffffff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
-          <path d="M128 146 Q142 178 114 196 L106 180 Q124 168 114 150 Z" fill="#ffffff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
-          <!-- 접시 -->
+          <path d="M72 146 Q58 178 86 196 L94 180 Q76 168 86 150 Z" fill="#fff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M128 146 Q142 178 114 196 L106 180 Q124 168 114 150 Z" fill="#fff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
           <ellipse cx="100" cy="196" rx="34" ry="8" fill="#fef3c7" stroke="#0f172a" stroke-width="3"/>
-          <!-- 하얀 찹쌀떡 -->
-          <ellipse cx="100" cy="184" rx="22" ry="14" fill="#ffffff" stroke="#0f172a" stroke-width="3.5"/>
-          <!-- 팥 앙금 단면 -->
+          <ellipse cx="100" cy="184" rx="22" ry="14" fill="#fff" stroke="#0f172a" stroke-width="3.5"/>
           <ellipse cx="100" cy="182" rx="14" ry="7" fill="#581c1c"/>
-          <!-- 붉은 딸기 -->
-          <path d="M90 178 Q100 156 110 178 Q100 185 90 178 Z" fill="#ef4444" stroke="#0f172a" stroke-width="2.5"/>
-          <path d="M95 164 L100 160 L105 164" stroke="#16a34a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-          <circle cx="96" cy="172" r="1" fill="#fde047"/>
-          <circle cx="103" cy="171" r="1" fill="#fde047"/>
-          <circle cx="100" cy="176" r="1" fill="#fde047"/>
+          <path d="M90 178 Q100 154 110 178 Q100 185 90 178 Z" fill="#ef4444" stroke="#0f172a" stroke-width="2.5"/>
+          <path d="M95 164 L100 159 L105 164" stroke="#16a34a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
         `;
       } else {
         propSVG = `
-          <path d="M72 146 Q56 178 64 208 L80 206 Q76 178 88 156 Z" fill="#ffffff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
-          <path d="M128 146 Q144 178 136 208 L120 206 Q124 178 112 156 Z" fill="#ffffff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M72 146 Q56 178 64 208 L80 206 Q76 178 88 156 Z" fill="#fff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M128 146 Q144 178 136 208 L120 206 Q124 178 112 156 Z" fill="#fff" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
         `;
       }
 
       return `
         <svg viewBox="0 0 220 260" class="w-full h-full drop-shadow-2xl overflow-visible">
-          <!-- 바닥 그림자 -->
-          <ellipse cx="102" cy="248" rx="52" ry="9" fill="rgba(15,23,42,0.28)"/>
-
-          <!-- 머리 뒤로 휘날리는 붉은 머리띠 두 갈래 -->
+          <ellipse cx="102" cy="248" rx="52" ry="9" fill="rgba(15,23,42,0.3)"/>
           <path class="ribbon-tail-1" d="M128 66 Q168 62 204 86 Q172 86 128 76 Z" fill="#991b1b" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
           <path class="ribbon-tail-2" d="M128 72 Q170 86 196 120 Q164 106 126 82 Z" fill="#7f1d1d" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
-
-          <!-- 펄럭이는 짙은 남색 망토 (뒷자락) -->
           <path class="cape-flutter" d="M68 122 L30 198 L72 192 L100 202 L134 190 L176 200 L138 122 Z" fill="#1e293b" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
-
-          <!-- 검은색 민소매 상의 & 몸통 -->
           <path d="M74 128 L126 128 L130 218 L70 218 Z" fill="#0f172a" stroke="#0f172a" stroke-width="4"/>
-          <!-- 붉은색 허리띠 -->
           <rect x="69" y="206" width="62" height="16" rx="5" fill="#991b1b" stroke="#0f172a" stroke-width="4"/>
-
-          <!-- 짙은 남색 앞 망토 & 턱 아래 높은 깃 -->
           <path d="M68 126 Q100 144 132 126 L154 176 Q128 168 100 180 Q72 168 46 176 Z" fill="#1e3a5f" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
           <path d="M66 106 Q100 120 134 106 L128 134 Q100 144 72 134 Z" fill="#1e3a5f" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
-
-          <!-- 둥근 하얀색 머리 -->
-          <circle cx="98" cy="74" r="42" fill="#ffffff" stroke="#0f172a" stroke-width="5"/>
-
-          <!-- 이마를 가로지르는 진한 빨간색(크림슨) 머리띠 -->
+          <circle cx="98" cy="74" r="42" fill="#fff" stroke="#0f172a" stroke-width="5"/>
           <path d="M58 58 Q98 44 138 58 L138 72 Q98 58 58 72 Z" fill="#991b1b" stroke="#0f172a" stroke-width="4" stroke-linejoin="round"/>
-          <path d="M60 66 Q98 54 136 66" stroke="#dc2626" stroke-width="2.5" fill="none" opacity="0.6"/>
-
-          <!-- 얼굴 표정 -->
-          ${eyes}
-          ${mouth}
-          ${fx}
-
-          <!-- 무기/소품 & 팔 -->
-          ${propSVG}
+          ${eyes}${mouth}${fx}${crackOverlay}${propSVG}
         </svg>
       `;
     }
 
     /**
-     * ==================== 5개 챕터 스토리 데이터 ====================
+     * ==================== 이블 후사킨 (마이도니움 폭주) SVG ====================
+     */
+    function renderEvilHusakinSVG() {
+      return `
+        <svg viewBox="0 0 320 280" class="w-full h-full overflow-visible">
+          <!-- 붉은 오라 -->
+          <ellipse cx="160" cy="145" rx="95" ry="110" fill="rgba(220,38,38,0.22)" />
+          <!-- 거대한 검은-붉은 대검 (비스듬히 수평 전개) -->
+          <g transform="rotate(-12 100 96)">
+            <path d="M12 88 L178 66 L184 78 L34 102 Z" fill="#111827" stroke="#dc2626" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M22 90 L170 71" stroke="#f87171" stroke-width="2" opacity="0.85"/>
+            <rect x="172" y="64" width="14" height="22" rx="3" fill="#7f1d1d" stroke="#000" stroke-width="2.5"/>
+          </g>
+          <!-- 왼쪽 꼬인 붉은 팔 -->
+          <path d="M126 112 Q86 118 68 92 L82 82 Q100 100 128 96 Z" fill="#dc2626" stroke="#1a0000" stroke-width="4" stroke-linejoin="round"/>
+          <!-- 오른쪽 꼬인 붉은 팔 -->
+          <path d="M194 112 Q238 134 268 188 L248 198 Q222 152 188 128 Z" fill="#b91c1c" stroke="#1a0000" stroke-width="4" stroke-linejoin="round"/>
+          <!-- 뾰족한 검은 어깨 갑옷 -->
+          <path d="M128 96 L88 84 L106 114 L132 118 Z" fill="#271212" stroke="#000" stroke-width="3.5"/>
+          <path d="M192 96 L236 86 L216 116 L188 118 Z" fill="#271212" stroke="#000" stroke-width="3.5"/>
+          <!-- 갈비뼈/근육형 붉고 검은 갑옷 몸통 -->
+          <path d="M132 108 L188 108 L180 212 L140 212 Z" fill="#7f1d1d" stroke="#000" stroke-width="4"/>
+          <path d="M136 122 Q160 138 184 122 M138 142 Q160 158 182 142 M140 162 Q160 176 180 162" stroke="#dc2626" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+          <!-- 하반신 -->
+          <path d="M140 206 L112 262 L138 262 L160 222 L182 262 L208 262 L180 206 Z" fill="#991b1b" stroke="#000" stroke-width="4" stroke-linejoin="round"/>
+          <!-- 뿔 달린 악마형 머리 & 세로 슬릿 바이저 -->
+          <path d="M146 66 L128 16 L154 54 Z" fill="#450a0a" stroke="#000" stroke-width="3"/>
+          <path d="M174 66 L194 14 L166 54 Z" fill="#450a0a" stroke="#000" stroke-width="3"/>
+          <path d="M142 54 L160 32 L178 54 L176 98 L160 112 L144 98 Z" fill="#dc2626" stroke="#000" stroke-width="4" stroke-linejoin="round"/>
+          <!-- 세로 줄무늬 공포의 입/바이저 -->
+          <ellipse cx="160" cy="76" rx="13" ry="18" fill="#1c0f0f" stroke="#fca5a5" stroke-width="1.8"/>
+          <path d="M152 62 L152 90 M156 59 L156 93 M160 58 L160 94 M164 59 L164 93 M168 62 L168 90" stroke="#e5e7eb" stroke-width="2" opacity="0.85"/>
+          <!-- 붉은 번개 장식 -->
+          <path d="M110 38 L124 58 L114 62 L128 84" stroke="#f87171" stroke-width="2.5" fill="none" class="lightning-bolt"/>
+          <path d="M214 42 L200 62 L210 66 L196 88" stroke="#f87171" stroke-width="2.5" fill="none" class="lightning-bolt"/>
+        </svg>
+      `;
+    }
+
+    /**
+     * ==================== 엔딩 정의 (5종) ====================
+     */
+    const ENDINGS_META = [
+      { id: 'true', badge: 'TRUE ENDING', title: '영원한 아이돌, 궁극의 파트너', cond: '호감도 95 이상', theme: 'theme-end-true', emo: 'hyper', prop: 'daifuku',
+        desc: '별빛 야시장의 앙콜 무대가 끝나고, 후사킨은 최고작인 명검과 특대 딸기 찹쌀떡을 내밀었다. "마이도니움도, 대장장이의 꿈도... 네가 옆에 있어서 완벽해졌어! 영원히 함께하자!"' },
+      { id: 'good', badge: 'GOOD ENDING', title: '딸기 찹쌀떡보다 달콤한 맹세', cond: '호감도 70~94', theme: 'theme-end-good', emo: 'blush', prop: 'daifuku',
+        desc: '달콤한 딸기 찹쌀떡을 반으로 나눠 먹으며 환하게 웃는 두 사람. 후사킨의 붉은 머리띠가 봄바람에 흩날리며, 두 사람의 새로운 이야기가 시작된다.' },
+      { id: 'friend', badge: 'FRIEND ENDING', title: '뜨거운 모루 앞의 든든한 라이벌', cond: '호감도 40~69', theme: 'theme-end-friend', emo: 'idol', prop: 'sword_up',
+        desc: '연인은 아니지만 누구보다 믿음직한 1호 팬이자 수련 파트너! "내일도 대장간에서 보자고! 다음 라이브 곡도 기대해 줘!"' },
+      { id: 'sad', badge: 'SAD ENDING', title: '어긋난 박자, 식어버린 화덕', cond: '호감도 1~39', theme: 'theme-end-sad', emo: 'sad', prop: 'none',
+        desc: '서로의 마음이 닿지 않아 대장간의 불씨도, 아이돌의 꿈도 차갑게 식어 버렸다... 후사킨은 말없이 부두 끝으로 걸어갔다.' },
+      { id: 'evil', badge: 'DARK ENDING (흑화)', title: '이블 후사킨의 강림', cond: '호감도 0 (마이도니움 폭주)', theme: 'theme-end-evil', emo: 'evil', prop: 'evil',
+        desc: '체내 마이도니움이 임계치를 돌파하여 폭발했다! 붉은 갑주와 거대한 대검을 든 이블 후사킨이 붉게 타오르는 하늘 아래 강림하며, 모든 것을 집어삼키는 폭주가 시작되었다...' }
+    ];
+
+    function getUnlockedEndings() {
+      try { return JSON.parse(localStorage.getItem('husakin_endings_v2') || '[]'); } catch { return []; }
+    }
+    function unlockEnding(id) {
+      const list = getUnlockedEndings();
+      if (!list.includes(id)) {
+        list.push(id);
+        try { localStorage.setItem('husakin_endings_v2', JSON.stringify(list)); } catch {}
+      }
+      document.getElementById('title-end-count').textContent = list.length;
+    }
+
+    /**
+     * ==================== 8개 장편 챕터 스토리 ====================
      */
     const STORY = [
-      // 챕터 1: 부두의 첫 만남
-      {
-        chapter: 'CH.1', location: '부두', theme: 'theme-pier',
-        speaker: '내레이션', emotion: 'normal', prop: 'sword',
-        text: '돌벽과 에메랄드빛 바다가 어우러진 나무 부두. 작은 배들이 물결에 흔들리는 가운데, 붉은 머리띠를 휘날리는 범상치 않은 인물이 나타났다!'
-      },
-      {
-        chapter: 'CH.1', location: '부두', theme: 'theme-pier',
-        speaker: '후사킨', emotion: 'live', prop: 'sword_up',
-        text: '우오오! 등장부터 반짝반짝☆ 궁극의 대장장이 아이돌 후사킨이야! 원래는 풍선 같은 몸이었지만 금단의 인체 연성으로 이 탄탄한 육체를 얻어냈지!',
+      // 제1장
+      { ch: '제1장', loc: '부두', theme: 'theme-pier', sp: '내레이션', emo: 'normal', prop: 'sword',
+        text: '에메랄드빛 바다가 출렁이는 나무 부두. 작은 배들이 물결에 흔들리는 가운데, 붉은 머리띠를 휘날리는 범상치 않은 인물이 나타났다!' },
+      { ch: '제1장', loc: '부두', theme: 'theme-pier', sp: '후사킨', emo: 'idol', prop: 'sword_up',
+        text: '짜잔~! 반짝반짝 궁극의 대장장이 아이돌, 후사킨 등장! 원래는 풍선 같은 몸이었지만 금단의 인체 연성으로 이 멋진 육체를 얻어냈지!',
         choices: [
-          {
-            text: '아이돌 데뷔를 응원한다!',
-            delta: 20, fx: 'positive',
-            replyEmotion: 'hyper', replyProp: 'sword_up',
-            replyText: '꺄아아아! 벌써 1호 팬 탄생인가?! 좋아, 오늘부터 너에게 내 첫 번째 검과 노래를 바칠게! ☆'
-          },
-          {
-            text: '인체 연성 비용이나 부작용은 괜찮아?',
-            delta: 10, fx: 'positive',
-            replyEmotion: 'surprised', replyProp: 'sword',
-            replyText: '오오, 제법 냉철한 질문이네! 뭐, 가끔 텐션이 폭주해서 늪처럼 멈추질 않지만... 걱정해 줘서 고마워!'
-          },
-          {
-            text: '풍선 시절로 돌아가면 재밌겠다고 장난친다',
-            delta: -10, fx: 'negative',
-            replyEmotion: 'angry', replyProp: 'sword',
-            replyText: '뭐어어어?! 어렵게 연성한 이 근육과 턱선을 두고 풍선이라니! 다시 말하면 붉은 머리띠로 묶어 버릴 테다!'
-          }
+          { text: '환호하며 1호 팬을 자처한다!', delta: 15, fx: 'pos', emo: 'hyper', prop: 'sword_up', reply: '꺄아아! 첫 만남부터 1호 팬 획득이라니! 오늘 텐션 최고조야! ☆' },
+          { text: '멋진 검이라고 칭찬한다', delta: 5, fx: 'neu', emo: 'normal', prop: 'sword', reply: '오, 안목이 좀 있는데? 아직 수련 중이지만 언젠가 명검을 만들 거야!' },
+          { text: '"풍선처럼 볼품없어 보인다"고 비웃는다', delta: -20, fx: 'neg', emo: 'angry', prop: 'sword', reply: '뭐어어어?! 어렵게 연성한 내 몸을 두고... 크윽, 가슴속 마이도니움이 들끓기 시작했어...' }
         ]
       },
 
-      // 챕터 2: 뜨거운 대장간 수련
-      {
-        chapter: 'CH.2', location: '대장간', theme: 'theme-forge',
-        speaker: '내레이션', emotion: 'normal', prop: 'sword',
-        text: '붉은 화로에서 뜨거운 불티가 튀는 대장간 실내. 스승님께 잔뜩 혼나고 온 후사킨이 이를 악물고 검을 두드리며 열정을 불태우고 있다.'
-      },
-      {
-        chapter: 'CH.2', location: '대장간', theme: 'theme-forge',
-        speaker: '후사킨', emotion: 'angry', prop: 'sword_up',
-        text: '크윽... 스승님께 "텐션만 높고 쇠를 너무 세게 친다"고 혼나 버렸어! 하지만 난 궁극의 대장장이가 될 거라고! 깡! 깡! 깡!',
+      // 제2장
+      { ch: '제2장', loc: '뜨거운 대장간', theme: 'theme-forge', sp: '내레이션', emo: 'normal', prop: 'sword',
+        text: '뜨거운 불티가 치솟는 대장간. 후사킨은 금단의 인체 연성을 대가로 얻은 몸 안에 미지의 물질 "마이도니움"을 품은 채 망치를 휘두르고 있다.' },
+      { ch: '제2장', loc: '뜨거운 대장간', theme: 'theme-forge', sp: '후사킨', emo: 'angry', prop: 'sword_up',
+        text: '크윽! 스승님께 또 "열정만 과하고 쇠를 망친다"고 혼났어... 그래도 멈출 순 없어! 이 불꽃보다 더 뜨겁게 달궈 주겠어!',
         choices: [
-          {
-            text: '땀을 닦아주고 수련을 진심으로 칭찬한다',
-            delta: 20, fx: 'positive',
-            replyEmotion: 'shy', replyProp: 'sword',
-            replyText: '어, 어라...? 갑자기 그렇게 다정하게 나오면... 연성한 심장이 녹아 버릴 것 같잖아! 고, 고마워!'
-          },
-          {
-            text: '나도 같이 망치질해 보겠다고 한다',
-            delta: 15, fx: 'positive',
-            replyEmotion: 'live', replyProp: 'sword_up',
-            replyText: '오오! 좋다, 이 뜨거운 열정을 함께 나누자고! 우리의 합주라면 명검이 완성될 거야! ♪'
-          },
-          {
-            text: '너무 시끄럽다고 귀를 막는다',
-            delta: -10, fx: 'negative',
-            replyEmotion: 'sad', replyProp: 'sword',
-            replyText: '우우... 대장장이의 영혼이 담긴 소리인데 시끄럽다니... 좀 상처받았어.'
-          }
+          { text: '땀을 닦아주며 진심으로 응원한다', delta: 15, fx: 'pos', emo: 'blush', prop: 'sword', reply: '어, 어라...? 갑자기 그렇게 다정하게 나오면 연성한 심장이 녹아 버릴 것 같잖아!' },
+          { text: '옆에서 풀무를 대신 밟아준다', delta: 5, fx: 'neu', emo: 'normal', prop: 'sword', reply: '고마워! 덕분에 화력이 훨씬 일정해졌어!' },
+          { text: '"재능 없으니 대장장이 그만둬"라고 독설한다', delta: -25, fx: 'neg', emo: 'glitch', prop: 'sword', reply: '그만... 두라고...? 아니, 내 모든 걸 걸었는데... 왜 자꾸 시야가 붉어지는 거지...?' }
         ]
       },
 
-      // 챕터 3: 기적의 간식 타임 (딸기 찹쌀떡!)
-      {
-        chapter: 'CH.3', location: '디저트 노점', theme: 'theme-snack',
-        speaker: '내레이션', emotion: 'sad', prop: 'none',
-        text: '따스한 오후, 디저트 노점 앞. 혹독한 수련을 마친 후사킨은 배가 고파져 풍선처럼 바람이 빠진 듯 텐션이 뚝 떨어져 있다.'
-      },
-      {
-        chapter: 'CH.3', location: '디저트 노점', theme: 'theme-snack',
-        speaker: '후사킨', emotion: 'sad', prop: 'none',
-        text: '으으... 에너지가 0%야... 인체 연성으로 얻은 몸도 배가 고프면 움직이질 않는구나... 뭔가 달콤한 게 필요해...',
+      // 제3장
+      { ch: '제3장', loc: '간이 무대', theme: 'theme-stage', sp: '내레이션', emo: 'idol', prop: 'sword_up',
+        text: '밤이 오기 전, 부두 한켠에 상자를 쌓아 만든 간이 무대. 자칭 아이돌 후사킨이 검을 마이크처럼 쥐고 리허설을 시작했다!' },
+      { ch: '제3장', loc: '간이 무대', theme: 'theme-stage', sp: '후사킨', emo: 'hyper', prop: 'sword_up',
+        text: '하나, 둘, 셋! "달궈라 마이 하트, 두드려라 소울~♪" 어때, 내 데뷔곡?! 완벽한 안무와 폭발적인 가창력 아니야?!',
         choices: [
-          {
-            text: "갓 만든 '딸기 찹쌀떡'을 건넨다",
-            delta: 30, fx: 'mochi',
-            replyEmotion: 'hyper', replyProp: 'mochi',
-            replyText: '하아아아악!!!! 따, 딸기 찹쌀떡이라고?!?! 세상에 이런 기적이!! 텐션 10000% 폭주한다아아!! 넌 내 인생 최고의 구원자야!! ♥♪'
-          },
-          {
-            text: '그냥 시원한 물만 준다',
-            delta: 0, fx: 'neutral',
-            replyEmotion: 'normal', replyProp: 'none',
-            replyText: '꿀꺽... 응, 시원하긴 하네. 하지만 이 허전한 마음은... 역시 달콤한 찹쌀떡이 아니면 채워지지 않아!'
-          },
-          {
-            text: '팥만 있는 단팥빵을 준다',
-            delta: -15, fx: 'negative',
-            replyEmotion: 'angry', replyProp: 'none',
-            replyText: '아니!! 딸기가 빠지다니 이건 앙꼬 없는 찐빵... 아니, 딸기 없는 찹쌀떡보다 더 슬픈 배신이야!!'
-          }
+          { text: '열광적으로 박수치며 앵콜을 외친다!', delta: 15, fx: 'pos', emo: 'hyper', prop: 'sword_up', reply: '오오오! 앵콜 접수! 넌 진짜 최고의 프로듀서이자 팬이야!! ♪' },
+          { text: '박자만 조금 맞춰보라고 조언한다', delta: 5, fx: 'neu', emo: 'panic', prop: 'sword', reply: '아, 들켰나? 텐션이 폭주해서 박자가 빨라졌네! 하하!' },
+          { text: '귀를 막으며 최악이라고 야유한다', delta: -25, fx: 'neg', emo: 'glitch', prop: 'sword', reply: '치지지직... 최, 악...? 아무도 내 노래를... 들어주지 않는 건가...?' }
         ]
       },
 
-      // 챕터 4: 노을 지는 부두 산책
-      {
-        chapter: 'CH.4', location: '노을 부두', theme: 'theme-sunset',
-        speaker: '내레이션', emotion: 'normal', prop: 'sword',
-        text: '주황빛과 보라빛으로 물든 노을 바다와 반짝이는 물결. 나란히 부두를 걷던 후사킨이 잠시 멈춰 서서 조용히 입을 열었다.'
-      },
-      {
-        chapter: 'CH.4', location: '노을 부두', theme: 'theme-sunset',
-        speaker: '후사킨', emotion: 'shy', prop: 'sword',
-        text: '풍선 같았던 예전엔 바람에 휩쓸리기만 했어. 지금은 소중한 육체도 있고, 대장장이의 꿈도 있어. 가끔 무서울 때도 있지만... 너랑 있으면 뭐든 할 수 있을 것 같아.',
+      // 제4장
+      { ch: '제4장', loc: '폭풍우 부두', theme: 'theme-storm', sp: '내레이션', emo: 'glitch', prop: 'sword',
+        text: '갑자기 하늘이 보랏빛과 붉은빛으로 물들며 거센 바람이 불어닥친다. 후사킨의 몸속에서 불길한 공명이 울려 퍼진다!' },
+      { ch: '제4장', loc: '폭풍우 부두', theme: 'theme-storm', sp: '후사킨', emo: 'panic', prop: 'sword',
+        text: '큭... 아아... 내 몸속의 마이도니움이... 이상하게 울리고 있어! 감정이 흔들릴 때마다 제어가 안 돼...!',
         choices: [
-          {
-            text: '"지금의 후사킨이 정말 멋지고 소중해"',
-            delta: 25, fx: 'positive',
-            replyEmotion: 'shy', replyProp: 'sword',
-            replyText: '크흡... 그런 직구는 반칙이야... 이 붉은 머리띠보다 얼굴이 더 빨개졌잖아! 정말 고마워.'
-          },
-          {
-            text: '"궁극의 대장장이도 아이돌도 다 해낼 거야"',
-            delta: 20, fx: 'positive',
-            replyEmotion: 'live', replyProp: 'sword_up',
-            replyText: '당연하지! 네가 그렇게 말해 주니까 진짜 다 해낼 수 있을 것 같아! 오늘 밤, 특별 라이브 기대해 줘!'
-          },
-          {
-            text: '"그래도 풍선이 더 귀여웠던 것 같아"',
-            delta: -10, fx: 'negative',
-            replyEmotion: 'angry', replyProp: 'sword',
-            replyText: '지금 진지한 분위기였는데 또 풍선 얘기야?! 진짜 짓궂다니까!'
-          }
+          { text: '두 손을 꼭 잡고 진정시켜 준다', delta: 20, fx: 'pos', emo: 'blush', prop: 'sword', reply: '후우... 네 손이 따뜻해서... 폭주하려던 마이도니움이 조용해졌어. 정말 고마워.' },
+          { text: '심호흡을 같이 하며 버티자고 한다', delta: 5, fx: 'neu', emo: 'normal', prop: 'sword', reply: '쓰읍... 하아... 그래, 아직은 버틸 수 있어.' },
+          { text: '"위험하니까 더 자극해서 폭발시켜 볼까?"', delta: -30, fx: 'neg', emo: 'glitch', prop: 'sword', reply: '크아아악!! 멈춰... 내 안의 붉은 짐승이... 깨어나려 해...!!' }
         ]
       },
 
-      // 챕터 5: 별빛 아래 라이브 & 고백
-      {
-        chapter: 'CH.5', location: '별빛 부두', theme: 'theme-night',
-        speaker: '내레이션', emotion: 'live', prop: 'sword_up',
-        text: '별이 쏟아지는 밤하늘과 등불이 빛나는 부두. 후사킨이 스페셜 게릴라 아이돌 라이브를 마치고 숨을 고르며 네 앞으로 다가왔다.'
-      },
-      {
-        chapter: 'CH.5', location: '별빛 부두', theme: 'theme-night',
-        speaker: '후사킨', emotion: 'shy', prop: 'sword',
-        text: '후우... 오늘 라이브, 최고였지? 사실 마지막 앵콜 곡은 오직 너만을 위한 노래였어. 이제... 네 대답을 들려줄래?',
+      // 제5장
+      { ch: '제5장', loc: '시장 디저트 노점', theme: 'theme-market', sp: '내레이션', emo: 'sad', prop: 'none',
+        text: '폭풍이 잠시 가라앉은 시장 골목. 에너지를 잔뜩 소모한 후사킨이 풍선처럼 바람이 빠진 채 주저앉아 있다.' },
+      { ch: '제5장', loc: '시장 디저트 노점', theme: 'theme-market', sp: '후사킨', emo: 'sad', prop: 'none',
+        text: '으으... 마이도니움도 얌전해졌지만... 이제 배가 너무 고파... 뭔가 달콤한 게 없으면 쓰러질 것 같아...',
         choices: [
-          {
-            text: '"네가 만든 검과 딸기 찹쌀떡을 평생 함께하고 싶어!"',
-            delta: 25, fx: 'mochi',
-            replyEmotion: 'hyper', replyProp: 'mochi',
-            replyText: '우오오오!! 그게 진짜야?! 최고다!! 오늘을 평생 잊지 못할 거야! ♥'
-          },
-          {
-            text: '"영원한 1호 팬이자 친구로 남을게"',
-            delta: 10, fx: 'positive',
-            replyEmotion: 'live', replyProp: 'sword_up',
-            replyText: '1호 팬이자 둘도 없는 친구라니, 그거 완전 멋지잖아! 앞으로도 잘 부탁해!'
-          },
-          {
-            text: '"이제 집 갈 시간이야"',
-            delta: 0, fx: 'neutral',
-            replyEmotion: 'sad', replyProp: 'none',
-            replyText: '어...? 벌써 시간이 그렇게 됐나? 아쉽지만... 조심히 들어가.'
-          }
+          { text: "갓 만든 특대 '딸기 찹쌀떡'을 건넨다!", delta: 20, fx: 'mochi', emo: 'hyper', prop: 'daifuku', reply: '하아아악!! 따, 딸기 찹쌀떡?!?! 텐션 100000% 회복!! 넌 내 인생 최고의 구원자야!! ♥♪' },
+          { text: '따뜻한 보리차 한 잔을 준다', delta: 5, fx: 'neu', emo: 'normal', prop: 'none', reply: '고마워... 하지만 역시 딸기 찹쌀떡이 그리운걸!' },
+          { text: '딸기를 빼버린 빈 껍질만 던져준다', delta: -25, fx: 'neg', emo: 'angry', prop: 'none', reply: '이, 이건... 용서할 수 없는 배신이야! 내 안의 분노가 임계치에 다다른다!!' }
+        ]
+      },
+
+      // 제6장
+      { ch: '제6장', loc: '비 오는 골목', theme: 'theme-rain', sp: '내레이션', emo: 'normal', prop: 'sword',
+        text: '후두둑 빗방울이 떨어지기 시작한다. 우리는 좁은 처마 밑에 나란히 서서 비가 그치길 기다린다.' },
+      { ch: '제6장', loc: '비 오는 골목', theme: 'theme-rain', sp: '후사킨', emo: 'blush', prop: 'sword',
+        text: '있잖아... 풍선 같던 시절엔 아무 꿈도 없었어. 지금은 궁극의 대장장이가 되어 너를 지켜줄 검을 만들고 싶어.',
+        choices: [
+          { text: '"네가 만든 검이라면 평생 소중히 간직할게"', delta: 15, fx: 'pos', emo: 'blush', prop: 'sword', reply: '진, 진짜야? 그럼 내 영혼과 열정을 전부 부어서 최고의 검을 만들어 줄게!' },
+          { text: '"열심히 하면 꼭 이룰 수 있을 거야"', delta: 5, fx: 'neu', emo: 'normal', prop: 'sword', reply: '응! 네 응원 덕분에 힘이 나는걸.' },
+          { text: '"지루하니까 나 혼자 우산 쓰고 갈래"', delta: -25, fx: 'neg', emo: 'glitch', prop: 'sword', reply: '아... 그래. 결국 넌... 날 혼자 두려는 거구나...' }
+        ]
+      },
+
+      // 제7장
+      { ch: '제7장', loc: '노을 지는 부두', theme: 'theme-sunset', sp: '내레이션', emo: 'normal', prop: 'sword',
+        text: '붉게 타오르는 노을 아래, 부두 위에서 마지막 검술 대련. 후사킨의 눈빛이 그 어느 때보다 진지하다.' },
+      { ch: '제7장', loc: '노을 지는 부두', theme: 'theme-sunset', sp: '후사킨', emo: 'idol', prop: 'sword_up',
+        text: '좋아! 마이도니움의 힘에 휘둘리지 않고, 내 의지로 이 검을 다뤄 보이겠어! 봐줘, 나의 비기!',
+        choices: [
+          { text: '환상적인 검술이라고 크게 감탄한다!', delta: 15, fx: 'pos', emo: 'hyper', prop: 'sword_up', reply: '해냈다! 완벽하게 제어했어! 전부 네 덕분이야!!' },
+          { text: '안정적으로 잘 버텼다고 격려한다', delta: 5, fx: 'neu', emo: 'normal', prop: 'sword', reply: '후우... 그래도 꽤 성장했지?' },
+          { text: '"그냥 폭주해서 괴물이 되는 게 더 낫겠어"', delta: -30, fx: 'neg', emo: 'glitch', prop: 'sword', reply: '괴물...? 그래... 네가 원하는 게 그거라면... 더 이상 참지 않을게!!' }
+        ]
+      },
+
+      // 제8장
+      { ch: '제8장', loc: '별빛 야시장', theme: 'theme-night', sp: '내레이션', emo: 'idol', prop: 'sword_up',
+        text: '수많은 등불과 별빛이 쏟아지는 야시장. 모든 수련을 마친 후사킨이 마지막 앵콜 무대 직전, 조용히 네 앞에 섰다.' },
+      { ch: '제8장', loc: '별빛 야시장', theme: 'theme-night', sp: '후사킨', emo: 'blush', prop: 'sword',
+        text: '지금까지 내 폭주하는 텐션도, 불안한 마이도니움도 받아줘서 정말 고마워. 마지막으로... 너의 마음을 들려줄래?',
+        choices: [
+          { text: '"앞으로도 영원히 너만의 1호 팬이자 파트너가 될게!"', delta: 20, fx: 'mochi', emo: 'hyper', prop: 'daifuku', reply: '우오오오!! 세상에서 가장 행복한 아이돌 겸 대장장이야!! ♥' },
+          { text: '"언제든 같이 딸기 찹쌀떡 먹는 친구로 있자"', delta: 5, fx: 'neu', emo: 'idol', prop: 'sword_up', reply: '고마워! 너와 함께라면 어떤 날도 즐거울 거야!' },
+          { text: '"이제 너와 만나는 건 여기까지야"', delta: -30, fx: 'neg', emo: 'glitch', prop: 'sword', reply: '거짓말... 안 돼... 마이도니움이... 완전히... 폭발한다...!!' }
         ]
       }
     ];
@@ -801,18 +702,21 @@
      */
     const state = {
       idx: 0,
-      affinity: 30,
+      affinity: 35,
       backlog: [],
       isTyping: false,
       timer: null,
       fullText: '',
       pendingReply: null,
-      showingChoices: false
+      showingChoices: false,
+      evilSequenceStep: -1
     };
 
     const $ = (id) => document.getElementById(id);
     const els = {
       root: $('game-root'),
+      flash: $('flash-overlay'),
+      banner: $('explosion-banner'),
       bgDecor: $('bg-decor'),
       particles: $('particle-layer'),
       popups: $('popup-layer'),
@@ -820,24 +724,31 @@
       titleChar: $('title-char'),
       playScreen: $('play-screen'),
       endingScreen: $('ending-screen'),
-      hudChapter: $('hud-chapter'),
-      hudLocation: $('hud-location'),
+      hudCh: $('hud-chapter'),
+      hudLoc: $('hud-location'),
+      hudWrap: $('hud-gauge-wrap'),
       hudHeart: $('hud-heart'),
       hudBar: $('hud-bar'),
       hudScore: $('hud-score'),
+      hudWarn: $('hud-warning'),
       charWrap: $('character-wrap'),
       choices: $('choices-container'),
-      dialogueBox: $('dialogue-box'),
-      speakerName: $('speaker-name'),
-      dialogueText: $('dialogue-text'),
+      dBox: $('dialogue-box'),
+      spBadge: $('speaker-badge'),
+      spDot: $('speaker-dot'),
+      spName: $('speaker-name'),
+      dText: $('dialogue-text'),
       hint: $('dialogue-hint'),
       cursor: $('next-cursor'),
+      collectionModal: $('collection-modal'),
+      collectionList: $('collection-list'),
       backlogModal: $('backlog-modal'),
       backlogList: $('backlog-list'),
       restartModal: $('restart-modal')
     };
 
-    els.titleChar.innerHTML = renderHusakinSVG('live', 'sword');
+    els.titleChar.innerHTML = renderHusakinSVG('idol', 'sword');
+    $('title-end-count').textContent = getUnlockedEndings().length;
 
     /**
      * ==================== 배경 장식 ====================
@@ -845,113 +756,112 @@
     function updateBgDecor(theme) {
       els.bgDecor.innerHTML = '';
       if (theme === 'theme-pier' || theme === 'theme-sunset') {
-        els.bgDecor.innerHTML = `
-          <div class="absolute bottom-0 inset-x-0 h-24 bg-amber-900/45 border-t-4 border-amber-700/70"></div>
-          <div class="absolute bottom-24 left-[8%] w-24 h-6 bg-amber-950/60 rounded-b-xl"></div>
-          <div class="absolute bottom-28 right-[12%] w-28 h-6 bg-amber-950/60 rounded-b-xl"></div>
-        `;
-      } else if (theme === 'theme-forge') {
-        for (let i = 0; i < 24; i++) {
+        els.bgDecor.innerHTML = `<div class="absolute bottom-0 inset-x-0 h-24 bg-amber-950/45 border-t-4 border-amber-700/70"></div>`;
+      } else if (theme === 'theme-forge' || theme === 'theme-evil') {
+        const cnt = theme === 'theme-evil' ? 36 : 22;
+        for (let i = 0; i < cnt; i++) {
           const d = document.createElement('div');
           d.className = 'ember-dot';
           d.style.left = `${Math.random() * 100}%`;
-          d.style.animationDuration = `${1.6 + Math.random() * 1.8}s`;
+          d.style.animationDuration = `${1.4 + Math.random() * 1.8}s`;
           d.style.animationDelay = `${Math.random() * 2}s`;
+          if (theme === 'theme-evil') d.style.background = '#ef4444';
           els.bgDecor.appendChild(d);
         }
-      } else if (theme === 'theme-night') {
+      } else if (theme === 'theme-rain') {
+        for (let i = 0; i < 40; i++) {
+          const r = document.createElement('div');
+          r.className = 'rain-drop';
+          r.style.left = `${Math.random() * 105}%`;
+          r.style.animationDuration = `${0.55 + Math.random() * 0.45}s`;
+          r.style.animationDelay = `${Math.random() * 1}s`;
+          els.bgDecor.appendChild(r);
+        }
+      } else if (theme === 'theme-night' || theme === 'theme-stage') {
         for (let i = 0; i < 42; i++) {
           const s = document.createElement('div');
           s.className = 'star-dot';
-          const sz = 2 + Math.random() * 3;
-          s.style.width = `${sz}px`;
-          s.style.height = `${sz}px`;
-          s.style.left = `${Math.random() * 100}%`;
-          s.style.top = `${Math.random() * 62}%`;
+          const sz = 2 + Math.random() * 3.5;
+          s.style.width = `${sz}px`; s.style.height = `${sz}px`;
+          s.style.left = `${Math.random() * 100}%`; s.style.top = `${Math.random() * 65}%`;
           s.style.animationDelay = `${Math.random() * 2.5}s`;
           els.bgDecor.appendChild(s);
         }
       }
     }
 
-    /**
-     * ==================== 파티클 & 팝업 ====================
-     */
     function spawnParticles(mode) {
-      let emojis = ['♥', '✨', '♪'];
-      let count = 9;
-      if (mode === 'mochi') {
-        emojis = ['🍓', '♥', '✨', '♪', '🍡'];
-        count = 16;
-      } else if (mode === 'negative') {
-        emojis = ['💧', '💢'];
-        count = 5;
-      }
+      let emojis = ['♥', '✨', '♪'], count = 10;
+      if (mode === 'mochi') { emojis = ['🍓', '🍡', '♥', '✨', '♪']; count = 16; }
+      else if (mode === 'neg') { emojis = ['⚠', '💢', '⚡']; count = 6; }
       for (let i = 0; i < count; i++) {
         const el = document.createElement('div');
         el.className = 'particle-item text-2xl sm:text-3xl';
         el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
-        el.style.left = `${30 + Math.random() * 40}%`;
-        el.style.top = `${32 + Math.random() * 22}%`;
+        el.style.left = `${28 + Math.random() * 44}%`;
+        el.style.top = `${30 + Math.random() * 24}%`;
         el.style.animationDelay = `${i * 0.06}s`;
         els.particles.appendChild(el);
-        setTimeout(() => el.remove(), 1800);
+        setTimeout(() => el.remove(), 1700);
       }
     }
 
     function showPopup(delta, isMochi = false) {
       const el = document.createElement('div');
       const sign = delta > 0 ? `+${delta}` : `${delta}`;
-      el.className = `affinity-popup px-5 py-2 rounded-full font-black text-lg sm:text-xl shadow-xl border-2 ${
-        isMochi
-          ? 'bg-gradient-to-r from-rose-500 to-amber-400 text-white border-white'
-          : delta > 0
-          ? 'bg-rose-500 text-white border-rose-200'
-          : delta === 0
-          ? 'bg-slate-600 text-white border-slate-300'
-          : 'bg-slate-800 text-sky-200 border-slate-500'
+      el.className = `affinity-popup px-5 py-2 rounded-full font-black text-lg shadow-xl border-2 ${
+        isMochi ? 'bg-gradient-to-r from-rose-500 to-amber-400 text-white border-white'
+        : delta > 0 ? 'bg-rose-500 text-white border-rose-200'
+        : 'bg-red-900 text-red-100 border-red-400'
       }`;
-      el.textContent = isMochi ? `🍓 딸기 찹쌀떡! ${sign} ♥` : `${sign} ${delta > 0 ? '♥' : delta < 0 ? '💧' : ''}`;
+      el.textContent = isMochi ? `🍓 딸기 찹쌀떡! ${sign} ♥` : `${sign} ${delta > 0 ? '♥' : '⚠'}`;
       els.popups.appendChild(el);
-      setTimeout(() => el.remove(), 1600);
+      setTimeout(() => el.remove(), 1550);
     }
 
-    /**
-     * ==================== 캐릭터 & HUD ====================
-     */
     function setChar(emotion, prop, bounce = false) {
-      els.charWrap.innerHTML = renderHusakinSVG(emotion, prop);
-      els.charWrap.classList.remove('char-idle', 'char-talk', 'char-hyper', 'char-shy', 'char-shake');
+      const isDanger = state.affinity <= 25 && state.affinity > 0;
+      els.charWrap.innerHTML = renderHusakinSVG(emotion, prop, isDanger);
+      els.charWrap.classList.remove('char-idle', 'char-talk', 'char-hyper', 'char-shy', 'char-shake', 'char-glitch', 'char-evil');
       void els.charWrap.offsetWidth;
-      if (emotion === 'hyper') els.charWrap.classList.add('char-hyper');
-      else if (emotion === 'shy') els.charWrap.classList.add('char-shy');
-      else if (emotion === 'angry' || emotion === 'surprised') els.charWrap.classList.add('char-shake');
+      if (emotion === 'glitch' || isDanger) els.charWrap.classList.add('char-glitch');
+      else if (emotion === 'hyper') els.charWrap.classList.add('char-hyper');
+      else if (emotion === 'blush') els.charWrap.classList.add('char-shy');
+      else if (emotion === 'angry' || emotion === 'panic') els.charWrap.classList.add('char-shake');
       else if (bounce) els.charWrap.classList.add('char-talk');
       else els.charWrap.classList.add('char-idle');
     }
 
-    function updateHUD(chapter, location) {
-      if (chapter) els.hudChapter.textContent = chapter;
-      if (location) els.hudLocation.textContent = location;
+    function updateHUD(ch, loc) {
+      if (ch) els.hudCh.textContent = ch;
+      if (loc) els.hudLoc.textContent = loc;
       const val = Math.max(0, Math.min(100, state.affinity));
       els.hudBar.style.width = `${val}%`;
       els.hudScore.textContent = val;
-      els.hudHeart.textContent = val >= 80 ? '💖' : val >= 40 ? '💗' : '💔';
+
+      if (val <= 25) {
+        els.hudBar.className = 'h-full bg-gradient-to-r from-red-700 to-red-400 rounded-full transition-all duration-500';
+        els.hudWrap.classList.add('danger-pulse', 'border-red-500');
+        els.hudWarn.classList.remove('hidden');
+        els.hudHeart.textContent = '⚠';
+      } else {
+        els.hudBar.className = 'h-full bg-gradient-to-r from-rose-400 via-pink-500 to-amber-300 rounded-full transition-all duration-500';
+        els.hudWrap.classList.remove('danger-pulse', 'border-red-500');
+        els.hudWarn.classList.add('hidden');
+        els.hudHeart.textContent = val >= 80 ? '💖' : '💗';
+      }
     }
 
-    /**
-     * ==================== 타자기 & 대화 진행 ====================
-     */
     function typeText(text, onDone) {
       clearInterval(state.timer);
       state.isTyping = true;
       state.fullText = text;
-      els.dialogueText.textContent = '';
+      els.dText.textContent = '';
       els.cursor.classList.add('hidden');
       let i = 0;
       state.timer = setInterval(() => {
         if (i < text.length) {
-          els.dialogueText.textContent += text[i];
+          els.dText.textContent += text[i];
           if (i % 2 === 0) sfx.typeTick();
           i++;
         } else {
@@ -959,7 +869,51 @@
           state.isTyping = false;
           if (onDone) onDone();
         }
-      }, 26);
+      }, 25);
+    }
+
+    /**
+     * ==================== 호감도 0: 마이도니움 폭주 이벤트 ====================
+     */
+    const EVIL_LINES = [
+      '크아아아아아!! ...아하하하하하!! 그래, 드디어 풀려났어...!!',
+      '풍선의 약함도, 딸기 찹쌀떡의 달콤함도... 이제 전부 잿더미로 태워 버리겠다!!',
+      '날 이블 후사킨으로 만든 건... 바로 너다. 붉은 전장으로 함께 가자꾸나!!'
+    ];
+
+    function triggerMaidoniumExplosion() {
+      state.showingChoices = false;
+      els.choices.classList.add('hidden');
+      sfx.alarm();
+      els.banner.classList.remove('hidden');
+
+      setTimeout(() => {
+        sfx.explosion();
+        els.flash.classList.remove('flash-active');
+        void els.flash.offsetWidth;
+        els.flash.classList.add('flash-active');
+        els.root.classList.add('screen-shake-heavy');
+        setTimeout(() => els.root.classList.remove('screen-shake-heavy'), 800);
+
+        els.banner.classList.add('hidden');
+        els.root.className = 'relative w-full h-full max-w-[1024px] max-h-[820px] sm:rounded-3xl overflow-hidden shadow-2xl bg-scene flex flex-col theme-evil';
+        updateBgDecor('theme-evil');
+
+        // 이블 후사킨 변신
+        els.charWrap.innerHTML = renderEvilHusakinSVG();
+        els.charWrap.className = 'relative w-80 h-72 sm:w-[440px] sm:h-[380px] flex items-end justify-center char-evil';
+
+        els.dBox.className = 'glass-box-evil rounded-3xl p-4 sm:p-6 min-h-[144px] sm:min-h-[166px] flex flex-col justify-between cursor-pointer relative';
+        els.spBadge.className = 'absolute -top-4 left-5 px-4 py-1.5 rounded-full bg-red-950 text-red-200 text-xs sm:text-sm font-black shadow-lg border-2 border-red-500 flex items-center gap-1.5';
+        els.spDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 animate-ping';
+        els.spName.textContent = '이블 후사킨';
+        els.hudCh.textContent = '폭주';
+        els.hudLoc.textContent = '붉은 전장';
+
+        sfx.evilDrone();
+        state.evilSequenceStep = 0;
+        typeText(EVIL_LINES[0], () => els.cursor.classList.remove('hidden'));
+      }, 1500);
     }
 
     function showChoices(list) {
@@ -972,10 +926,7 @@
         const b = document.createElement('button');
         b.className = 'choice-btn w-full max-w-lg px-5 py-3.5 rounded-2xl bg-white/95 hover:bg-rose-50 text-slate-900 font-bold text-sm sm:text-base shadow-xl border-2 border-rose-300 cursor-pointer';
         b.textContent = c.text;
-        b.addEventListener('click', (e) => {
-          e.stopPropagation();
-          pickChoice(c);
-        });
+        b.addEventListener('click', (e) => { e.stopPropagation(); pickChoice(c); });
         els.choices.appendChild(b);
       });
     }
@@ -988,44 +939,35 @@
       state.affinity = Math.max(0, Math.min(100, state.affinity + c.delta));
       updateHUD();
       showPopup(c.delta, c.fx === 'mochi');
-      if (c.fx === 'mochi') {
-        sfx.mochi();
-        spawnParticles('mochi');
-      } else if (c.delta > 0) {
-        sfx.positive();
-        spawnParticles('positive');
-      } else if (c.delta < 0) {
-        sfx.negative();
-        spawnParticles('negative');
-      } else {
-        sfx.click();
+      state.backlog.push({ speaker: '나 (선택)', text: c.text });
+
+      // 호감도 0 즉시 마이도니움 폭주!
+      if (state.affinity === 0) {
+        triggerMaidoniumExplosion();
+        return;
       }
 
-      state.backlog.push({ speaker: '나 (선택)', text: c.text });
-      state.pendingReply = {
-        speaker: '후사킨',
-        emotion: c.replyEmotion,
-        prop: c.replyProp,
-        text: c.replyText
-      };
-      els.speakerName.textContent = '후사킨';
-      setChar(c.replyEmotion, c.replyProp, true);
-      state.backlog.push({ speaker: '후사킨', text: c.replyText });
-      typeText(c.replyText, () => els.cursor.classList.remove('hidden'));
+      if (c.fx === 'mochi') { sfx.mochi(); spawnParticles('mochi'); }
+      else if (c.delta > 0) { sfx.positive(); spawnParticles('pos'); }
+      else if (c.delta < 0) { sfx.negative(); spawnParticles('neg'); if (state.affinity <= 25) sfx.alarm(); }
+      else sfx.click();
+
+      state.pendingReply = { speaker: '후사킨', emo: c.emo, prop: c.prop, text: c.reply };
+      els.spName.textContent = '후사킨';
+      setChar(c.emo, c.prop, true);
+      state.backlog.push({ speaker: '후사킨', text: c.reply });
+      typeText(c.reply, () => els.cursor.classList.remove('hidden'));
     }
 
     function renderStep() {
       const node = STORY[state.idx];
-      if (!node) {
-        showEnding();
-        return;
-      }
+      if (!node) { showEnding(); return; }
       els.root.className = `relative w-full h-full max-w-[1024px] max-h-[820px] sm:rounded-3xl overflow-hidden shadow-2xl bg-scene flex flex-col ${node.theme}`;
       updateBgDecor(node.theme);
-      updateHUD(node.chapter, node.location);
-      els.speakerName.textContent = node.speaker;
-      setChar(node.emotion, node.prop, true);
-      state.backlog.push({ speaker: node.speaker, text: node.text });
+      updateHUD(node.ch, node.loc);
+      els.spName.textContent = node.sp;
+      setChar(node.emo, node.prop, true);
+      state.backlog.push({ speaker: node.sp, text: node.text });
       typeText(node.text, () => {
         if (node.choices) showChoices(node.choices);
         else els.cursor.classList.remove('hidden');
@@ -1035,15 +977,30 @@
     function advance() {
       if (state.showingChoices) return;
       sfx.click();
+
       if (state.isTyping) {
         clearInterval(state.timer);
         state.isTyping = false;
-        els.dialogueText.textContent = state.fullText;
+        els.dText.textContent = state.fullText;
         const cur = STORY[state.idx];
-        if (!state.pendingReply && cur && cur.choices) showChoices(cur.choices);
+        if (state.evilSequenceStep < 0 && !state.pendingReply && cur && cur.choices) showChoices(cur.choices);
         else els.cursor.classList.remove('hidden');
         return;
       }
+
+      // 이블 후사킨 대사 진행
+      if (state.evilSequenceStep >= 0) {
+        state.evilSequenceStep++;
+        if (state.evilSequenceStep < EVIL_LINES.length) {
+          sfx.evilDrone();
+          typeText(EVIL_LINES[state.evilSequenceStep], () => els.cursor.classList.remove('hidden'));
+        } else {
+          state.evilSequenceStep = -1;
+          showEnding('evil');
+        }
+        return;
+      }
+
       if (state.pendingReply) {
         state.pendingReply = null;
         state.idx++;
@@ -1051,76 +1008,71 @@
         return;
       }
       const cur = STORY[state.idx];
-      if (cur && cur.choices) {
-        showChoices(cur.choices);
-        return;
-      }
+      if (cur && cur.choices) { showChoices(cur.choices); return; }
       state.idx++;
       renderStep();
     }
 
-    /**
-     * ==================== 멀티 엔딩 ====================
-     */
-    function showEnding() {
+    function showEnding(forcedId = null) {
       els.playScreen.classList.add('hidden');
       els.endingScreen.classList.remove('hidden');
 
-      let kind = 'bad';
-      let badge = 'BAD ENDING';
-      let title = '다시 풍선으로?!';
-      let desc = '텐션이 완전히 식어 풀이 죽은 후사킨... "으으... 역시 나에겐 딸기 찹쌀떡이 필요해..."라며 쓸쓸히 찹쌀떡을 찾아 떠나고 말았다!';
-      let theme = 'theme-ending-bad';
-      let textCls = 'text-white';
-      let emo = 'sad', prop = 'none';
-
-      if (state.affinity >= 80) {
-        kind = 'true';
-        badge = 'TRUE ENDING';
-        title = '영원한 아이돌과 궁극의 명검';
-        desc = '후사킨이 얼굴을 붉히며 자신의 최고 작품인 반짝이는 명검과 특대 사이즈 딸기 찹쌀떡을 내민다! "앞으로도 영원히 내 곁에 있어 줘... 너만의 궁극의 대장장이 아이돌이 될게!"';
-        theme = 'theme-ending-true';
-        textCls = 'text-white';
-        emo = 'hyper';
-        prop = 'mochi';
-      } else if (state.affinity >= 40) {
-        kind = 'friend';
-        badge = 'FRIEND ENDING';
-        title = '최고의 파트너 & 1호 팬';
-        desc = '환하게 웃으며 다음 대장간 게릴라 라이브를 약속하는 후사킨! "네가 있어서 정말 든든해! 다음엔 딸기 찹쌀떡 사 들고 또 보자고!"';
-        theme = 'theme-ending-friend';
-        textCls = 'text-white';
-        emo = 'live';
-        prop = 'sword_up';
+      let id = forcedId;
+      if (!id) {
+        if (state.affinity === 0) id = 'evil';
+        else if (state.affinity >= 95) id = 'true';
+        else if (state.affinity >= 70) id = 'good';
+        else if (state.affinity >= 40) id = 'friend';
+        else id = 'sad';
       }
+      const meta = ENDINGS_META.find(e => e.id === id);
+      unlockEnding(id);
 
-      els.root.className = `relative w-full h-full max-w-[1024px] max-h-[820px] sm:rounded-3xl overflow-hidden shadow-2xl bg-scene flex flex-col ${theme}`;
-      updateBgDecor('');
-      els.endingScreen.className = `relative z-40 w-full h-full flex flex-col items-center justify-center p-6 text-center ${textCls}`;
-      $('ending-badge').textContent = badge;
-      $('ending-title').textContent = title;
+      els.root.className = `relative w-full h-full max-w-[1024px] max-h-[820px] sm:rounded-3xl overflow-hidden shadow-2xl bg-scene flex flex-col ${meta.theme}`;
+      updateBgDecor(id === 'evil' ? 'theme-evil' : '');
+      $('ending-badge').textContent = meta.badge;
+      $('ending-title').textContent = meta.title;
       $('ending-score').textContent = `최종 호감도: ${state.affinity} / 100`;
-      $('ending-desc').textContent = desc;
-      $('ending-char').innerHTML = renderHusakinSVG(emo, prop);
-      if (kind === 'true') spawnParticles('mochi');
-      sfx.ending(kind);
+      $('ending-desc').textContent = meta.desc;
+      $('ending-char').innerHTML = id === 'evil' ? renderEvilHusakinSVG() : renderHusakinSVG(meta.emo, meta.prop);
+      $('ending-card').className = id === 'evil'
+        ? 'glass-box-evil rounded-3xl p-5 max-w-lg mb-5 text-sm sm:text-base leading-relaxed font-medium'
+        : 'glass-box rounded-3xl p-5 max-w-lg mb-5 text-slate-900 text-sm sm:text-base leading-relaxed font-medium';
+      if (id === 'true' || id === 'good') spawnParticles('mochi');
+      sfx.ending(id);
     }
 
-    /**
-     * ==================== 시작/백로그/사운드 ====================
-     */
     function startGame() {
       sfx.click();
-      state.idx = 0;
-      state.affinity = 30;
-      state.backlog = [];
-      state.pendingReply = null;
-      state.showingChoices = false;
+      state.idx = 0; state.affinity = 35; state.backlog = [];
+      state.pendingReply = null; state.showingChoices = false; state.evilSequenceStep = -1;
+      els.dBox.className = 'glass-box rounded-3xl p-4 sm:p-6 min-h-[144px] sm:min-h-[166px] flex flex-col justify-between cursor-pointer relative transition-colors duration-500';
+      els.spBadge.className = 'absolute -top-4 left-5 px-4 py-1.5 rounded-full bg-indigo-950 text-white text-xs sm:text-sm font-black shadow-lg border-2 border-rose-400 flex items-center gap-1.5';
+      els.spDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
       els.titleScreen.classList.add('hidden');
       els.endingScreen.classList.add('hidden');
       els.playScreen.classList.remove('hidden');
       els.choices.classList.add('hidden');
       renderStep();
+    }
+
+    function openCollection() {
+      sfx.click();
+      const unlocked = getUnlockedEndings();
+      els.collectionList.innerHTML = ENDINGS_META.map(e => {
+        const has = unlocked.includes(e.id);
+        return `
+          <div class="p-4 rounded-2xl border ${has ? 'bg-slate-800 border-amber-400/60' : 'bg-slate-950 border-slate-800 opacity-60'}">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-black ${has ? 'text-amber-300' : 'text-slate-500'}">${e.badge}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${has ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">${has ? '달성 완료' : '미해금'}</span>
+            </div>
+            <div class="font-bold text-base mb-1">${has ? e.title : '???'}</div>
+            <div class="text-xs text-slate-400">달성 조건: ${e.cond}</div>
+          </div>
+        `;
+      }).join('');
+      els.collectionModal.classList.remove('hidden');
     }
 
     function updateSoundUI() {
@@ -1129,27 +1081,22 @@
       $('btn-title-sound').textContent = `${icon} 효과음: ${sfx.enabled ? '켜짐' : '꺼짐'}`;
     }
 
+    // 이벤트 연결
     $('btn-start').addEventListener('click', startGame);
     $('btn-replay').addEventListener('click', startGame);
-    els.dialogueBox.addEventListener('click', advance);
-
+    els.dBox.addEventListener('click', advance);
+    $('btn-collection').addEventListener('click', openCollection);
+    $('btn-ending-collection').addEventListener('click', openCollection);
+    $('btn-close-collection').addEventListener('click', () => els.collectionModal.classList.add('hidden'));
     $('btn-sound').addEventListener('click', (e) => { e.stopPropagation(); sfx.toggle(); updateSoundUI(); sfx.click(); });
     $('btn-title-sound').addEventListener('click', () => { sfx.toggle(); updateSoundUI(); sfx.click(); });
-
     $('btn-backlog').addEventListener('click', (e) => {
-      e.stopPropagation();
-      sfx.click();
-      els.backlogList.innerHTML = state.backlog.map(b => `
-        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-          <div class="text-xs font-black text-rose-600 mb-1">${b.speaker}</div>
-          <div class="text-sm text-slate-800">${b.text}</div>
-        </div>
-      `).join('');
+      e.stopPropagation(); sfx.click();
+      els.backlogList.innerHTML = state.backlog.map(b => `<div class="p-3 rounded-2xl bg-slate-50 border border-slate-100"><div class="text-xs font-black text-rose-600 mb-1">${b.speaker}</div><div class="text-sm text-slate-800">${b.text}</div></div>`).join('');
       els.backlogModal.classList.remove('hidden');
       els.backlogList.scrollTop = els.backlogList.scrollHeight;
     });
     $('btn-close-backlog').addEventListener('click', () => els.backlogModal.classList.add('hidden'));
-
     $('btn-restart').addEventListener('click', (e) => { e.stopPropagation(); sfx.click(); els.restartModal.classList.remove('hidden'); });
     $('btn-cancel-restart').addEventListener('click', () => els.restartModal.classList.add('hidden'));
     $('btn-confirm-restart').addEventListener('click', () => { els.restartModal.classList.add('hidden'); startGame(); });
@@ -1158,6 +1105,7 @@
       if ((e.code === 'Space' || e.code === 'Enter') &&
           !els.playScreen.classList.contains('hidden') &&
           els.backlogModal.classList.contains('hidden') &&
+          els.collectionModal.classList.contains('hidden') &&
           els.restartModal.classList.contains('hidden')) {
         e.preventDefault();
         advance();

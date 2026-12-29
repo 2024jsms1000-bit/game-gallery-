@@ -1,18 +1,18 @@
 {
-  "updatedAt": "2026-12-29T04:30:34.266Z",
+  "updatedAt": "2026-12-29T04:34:18.722Z",
   "games": [
     {
       "id": "1701",
       "studentNo": "1701",
       "name": "김도연",
-      "title": "후사킨과 달콤한 대장간 - 비주얼 노벨",
+      "title": "후사킨과 달콤한 대장간: 마이도니움의 폭주",
       "file": "1701.html",
-      "driveId": "1bGF3USLuGBobx5GyZCnSepjGSoBmXBca",
+      "driveId": "1_fsNNQB3LBnuXaJCySyPZvLpYPySmr-4",
       "sourceName": "1701 김도연.html",
-      "hash": "12a87f171df4178b",
-      "size": 52752,
+      "hash": "c4a6cc41182d9bbb",
+      "size": 67745,
       "addedAt": "2026-12-29T04:24:15.376Z",
-      "updatedAt": "2026-12-29T04:24:15.376Z"
+      "updatedAt": "2026-12-29T04:34:18.722Z"
     },
     {
       "id": "1702",
@@ -135,14 +135,27 @@
       "id": "1715",
       "studentNo": "1715",
       "name": "이지완",
-      "title": "세계 국가 전쟁 게임 (2026) - World Conquest",
+      "title": "World Conquest 2026 - 23개국 전쟁 게임",
       "file": "1715.html",
-      "driveId": "18QQL5qxgQBrl0cOWhS52_f3D1c-tA03r",
-      "sourceName": "1715 이지완.html",
-      "hash": "ac996925cf397e15",
-      "size": 75802,
+      "driveId": "1OMVQ0DdKscySada5QV8t3ngAyo5xe37J",
+      "sourceName": "1715이지완.html",
+      "hash": "497730f1c8acca45",
+      "size": 60645,
       "addedAt": "2026-12-29T04:21:09.669Z",
-      "updatedAt": "2026-12-29T04:21:09.669Z"
+      "updatedAt": "2026-12-29T04:34:18.722Z"
+    },
+    {
+      "id": "1716",
+      "studentNo": "1716",
+      "name": "임채은",
+      "title": "하늘 끝까지! 긴 점프맵",
+      "file": "1716.html",
+      "driveId": "1FD2aow1I7Hls4RDFwkFXzqurNwIkW5ku",
+      "sourceName": "1716 임채은.html",
+      "hash": "ce54a5d7954ae290",
+      "size": 62202,
+      "addedAt": "2026-12-29T04:34:18.722Z",
+      "updatedAt": "2026-12-29T04:34:18.722Z"
     },
     {
       "id": "1717",
@@ -210,11 +223,5 @@
       "updatedAt": "2026-12-29T04:17:43.975Z"
     }
   ],
-  "rejected": [
-    {
-      "who": "1716임ㅊ은.html",
-      "reason": "파일명에서 학번·이름을 찾지 못함",
-      "fix": "파일 이름을 내 학번으로 저장해서 다시 올려 주세요. 예) 3115.html"
-    }
-  ]
+  "rejected": []
 }
