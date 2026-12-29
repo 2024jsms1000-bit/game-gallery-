@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>무지개 구름 점프맵</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Jua (Cute Korean Font) -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Jua', sans-serif;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: linear-gradient(180deg, #60a5fa 0%, #bae6fd 50%, #fef08a 100%);
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Cute button animations */
+        .cute-btn {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.18);
+        }
+        .cute-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.18);
+        }
+        .touch-btn {
+            background: rgba(255, 255, 255, 0.72);
+            border: 3px solid rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(4px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+            transition: transform 0.08s ease, background 0.08s ease;
+        }
+        .touch-btn:active, .touch-btn.pressed {
+            transform: scale(0.92);
+            background: rgba(254, 240, 138, 0.9);
+        }
+        /* Scrollbar for leaderboard */
+        .mini-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .mini-scroll::-webkit-scrollbar-thumb {
+            background: rgba(0,0,0,0.15);
+            border-radius: 4px;
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <!-- Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-white/95 text-sky-700 font-bold shadow-xl border-2 border-sky-200 pointer-events-none opacity-0 transition-opacity duration-300 text-base whitespace-nowrap">
+        알림 메시지
+    </div>
+
+    <!-- START SCREEN (LOBBY) -->
+    <div id="lobbyScreen" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-gradient-to-b from-sky-300/80 via-sky-100/85 to-pink-100/85 backdrop-blur-sm">
+        <div class="w-full max-w-md bg-white/95 rounded-3xl shadow-2xl border-4 border-white p-6 flex flex-col gap-4 relative overflow-hidden">
+            <!-- Decorative rainbow bar -->
+            <div class="absolute top-0 left-0 right-0 h-2.5 bg-gradient-to-r from-red-400 via-yellow-300 via-green-400 via-sky-400 to-purple-400"></div>
+
+            <!-- Title -->
+            <div class="text-center mt-1 animate-float">
+                <div class="text-4xl sm:text-5xl drop-shadow-sm mb-1">🌈☁️</div>
+                <div class="inline-flex items-center gap-1.5 px-3 py-0.5 mb-1 rounded-full bg-rose-500 text-white text-xs tracking-wider shadow-sm">
+                    <span>🔥 CHALLENGE 모드</span>
+                    <span class="opacity-80">·</span>
+                    <span>조금 더 어려운 버전</span>
+                </div>
+                <h1 class="text-3xl sm:text-4xl text-sky-600 tracking-wide drop-shadow-sm">무지개 구름 점프맵</h1>
+                <p class="text-sm text-sky-400 mt-0.5">가시와 먹구름, 역풍을 뚫고 하늘 끝 무지개 왕관을 향해!</p>
+            </div>
+
+            <!-- Character Preview & Customization -->
+            <div class="bg-sky-50/80 rounded-2xl p-3 border-2 border-sky-100 flex flex-col items-center gap-3">
+                <div class="flex items-center gap-4 w-full justify-center">
+                    <canvas id="previewCanvas" width="76" height="76" class="bg-white rounded-2xl border-2 border-sky-200 shadow-inner"></canvas>
+                    <div class="flex-1 flex flex-col gap-2">
+                        <input id="nicknameInput" type="text" maxlength="8" placeholder="닉네임 입력" class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 focus:border-sky-400 focus:outline-none text-slate-700 text-lg bg-white" />
+                        <div class="flex gap-1.5" id="shapeSelector">
+                            <button data-shape="slime" class="shape-btn flex-1 py-1 rounded-lg text-xs border-2 border-sky-400 bg-sky-100 text-sky-700">슬라임</button>
+                            <button data-shape="cat" class="shape-btn flex-1 py-1 rounded-lg text-xs border-2 border-transparent bg-white text-slate-600">고양이</button>
+                            <button data-shape="bear" class="shape-btn flex-1 py-1 rounded-lg text-xs border-2 border-transparent bg-white text-slate-600">곰돌이</button>
+                        </div>
+                    </div>
+                </div>
+                <!-- Color Picker -->
+                <div class="flex gap-2 justify-center flex-wrap" id="colorSelector">
+                    <!-- Injected by JS -->
+                </div>
+            </div>
+
+            <!-- Room Controls -->
+            <div class="flex flex-col gap-2.5">
+                <button id="createRoomBtn" class="cute-btn w-full py-3 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-500 text-white text-xl border-2 border-sky-300 hover:brightness-105 cursor-pointer">
+                    🎮 새 방 만들고 시작하기
+                </button>
+                <div class="flex gap-2">
+                    <input id="roomCodeInput" type="text" maxlength="6" placeholder="방 코드 (예: ABC123)" class="flex-1 px-3 py-2.5 rounded-2xl border-2 border-pink-200 focus:border-pink-400 focus:outline-none text-center uppercase tracking-widest text-slate-700 bg-pink-50/40" />
+                    <button id="joinRoomBtn" class="cute-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-pink-400 to-rose-400 text-white text-lg border-2 border-pink-300 cursor-pointer whitespace-nowrap">
+                        참가하기
+                    </button>
+                </div>
+                <button id="soloPlayBtn" class="text-sky-500 hover:text-sky-600 text-sm underline underline-offset-4 py-1 cursor-pointer">
+                    혼자서 바로 연습하기 →
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- IN-GAME HUD -->
+    <div id="hudOverlay" class="hidden fixed inset-0 pointer-events-none z-20 flex flex-col justify-between p-2.5 sm:p-4">
+        <!-- Top Row -->
+        <div class="flex items-start justify-between gap-2 w-full">
+            <!-- Top Left: Room Info & Stage -->
+            <div class="flex flex-col gap-1.5 pointer-events-auto">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button id="copyRoomBtn" class="cute-btn flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 border-2 border-sky-200 text-sky-700 text-sm shadow-md cursor-pointer">
+                        <span>🏠 방:</span>
+                        <span id="hudRoomCode" class="tracking-widest text-pink-500">SOLO</span>
+                        <span class="text-xs opacity-70">📋</span>
+                    </button>
+                    <button id="soundToggleBtn" class="cute-btn px-2.5 py-1.5 rounded-full bg-white/90 border-2 border-sky-200 text-sky-700 text-sm shadow-md cursor-pointer" title="소리 켜기/끄기">
+                        🔊
+                    </button>
+                    <button id="respawnBtn" class="cute-btn px-2.5 py-1.5 rounded-full bg-white/90 border-2 border-amber-200 text-amber-600 text-sm shadow-md cursor-pointer" title="체크포인트로 이동">
+                        🚩
+                    </button>
+                </div>
+                <!-- Stage & Stars & Timer -->
+                <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-white/85 border-2 border-white shadow-sm text-sm text-slate-700 w-fit flex-wrap">
+                    <span id="hudStage" class="text-emerald-600">1구역: 초록 언덕</span>
+                    <span class="text-slate-300">|</span>
+                    <span class="text-amber-500">⭐ <span id="hudStars">0</span>/<span id="hudTotalStars">0</span></span>
+                    <span class="text-slate-300">|</span>
+                    <span class="text-rose-500">💀 <span id="hudDeaths">0</span></span>
+                    <span class="text-slate-300">|</span>
+                    <span id="hudTimer" class="text-sky-600 tabular-nums">00:00</span>
+                </div>
+                <div id="windBadge" class="hidden items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-500/90 text-white text-xs shadow-sm w-fit animate-pulse">
+                    💨 역풍 주의! 왼쪽으로 밀려나요!
+                </div>
+            </div>
+
+            <!-- Top Right: Live Leaderboard -->
+            <div class="pointer-events-auto bg-white/85 backdrop-blur-sm rounded-2xl border-2 border-white shadow-lg p-2 sm:p-2.5 w-36 sm:w-48 max-h-48 flex flex-col">
+                <div class="text-xs sm:text-sm text-sky-600 border-b border-sky-100 pb-1 mb-1 flex justify-between items-center">
+                    <span>🏆 실시간 순위</span>
+                    <span id="playerCount" class="text-[11px] bg-sky-100 px-1.5 rounded-full text-sky-700">1명</span>
+                </div>
+                <div id="leaderboardList" class="flex flex-col gap-1 overflow-y-auto mini-scroll text-xs sm:text-sm">
+                    <!-- Injected by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Row: Quick Emojis & Touch Controls -->
+        <div class="flex items-end justify-between w-full gap-2 pb-1">
+            <!-- Left Touch Controls (Mobile friendly, visible on touch or small screens) -->
+            <div class="pointer-events-auto flex gap-2.5 sm:gap-3">
+                <button id="btnLeft" class="touch-btn w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-2xl text-sky-600">◀</button>
+                <button id="btnRight" class="touch-btn w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-2xl text-sky-600">▶</button>
+            </div>
+
+            <!-- Center Quick Emoji Bar -->
+            <div class="pointer-events-auto flex gap-1.5 bg-white/75 backdrop-blur-sm px-2.5 py-1.5 rounded-full border-2 border-white shadow-md">
+                <button class="emoji-btn cute-btn w-9 h-9 rounded-full bg-white text-lg flex items-center justify-center cursor-pointer" data-emoji="👋">👋</button>
+                <button class="emoji-btn cute-btn w-9 h-9 rounded-full bg-white text-lg flex items-center justify-center cursor-pointer" data-emoji="🔥">🔥</button>
+                <button class="emoji-btn cute-btn w-9 h-9 rounded-full bg-white text-lg flex items-center justify-center cursor-pointer" data-emoji="😆">😆</button>
+                <button class="emoji-btn cute-btn w-9 h-9 rounded-full bg-white text-lg flex items-center justify-center cursor-pointer" data-emoji="👏">👏</button>
+            </div>
+
+            <!-- Right Touch Control (Jump) -->
+            <div class="pointer-events-auto">
+                <button id="btnJump" class="touch-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full flex flex-col items-center justify-center text-xl sm:text-2xl text-pink-500 border-pink-200">
+                    <span>▲</span>
+                    <span class="text-[10px] -mt-1 text-pink-400">점프</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- VICTORY MODAL -->
+    <div id="victoryModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 backdrop-blur-sm">
+        <div class="w-full max-w-sm bg-white rounded-3xl border-4 border-yellow-300 shadow-2xl p-6 text-center flex flex-col items-center gap-3 relative overflow-hidden">
+            <div class="text-5xl animate-bounce">👑</div>
+            <h2 class="text-3xl text-amber-500">정상 완주 성공!</h2>
+            <p class="text-slate-600">무지개 구름 끝까지 멋지게 도착했어요!</p>
+            <div class="w-full bg-amber-50 rounded-2xl p-3 border-2 border-amber-200 flex justify-around">
+                <div>
+                    <div class="text-xs text-amber-500">클리어 시간</div>
+                    <div id="victoryTime" class="text-xl sm:text-2xl text-slate-700">00:00</div>
+                </div>
+                <div class="w-px bg-amber-200"></div>
+                <div>
+                    <div class="text-xs text-amber-500">모은 별</div>
+                    <div id="victoryStars" class="text-xl sm:text-2xl text-amber-500">0/0</div>
+                </div>
+                <div class="w-px bg-amber-200"></div>
+                <div>
+                    <div class="text-xs text-rose-500">실패 횟수</div>
+                    <div id="victoryDeaths" class="text-xl sm:text-2xl text-rose-500">0회</div>
+                </div>
+            </div>
+            <div class="flex gap-2 w-full mt-2">
+                <button id="playAgainBtn" class="cute-btn flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-400 text-white text-lg border-2 border-emerald-300 cursor-pointer">
+                    🔄 다시 하기
+                </button>
+                <button id="closeVictoryBtn" class="cute-btn px-4 py-3 rounded-2xl bg-sky-100 text-sky-700 text-lg border-2 border-sky-200 cursor-pointer">
+                    구경하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase & Game Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 1. AUDIO ENGINE (Web Audio API)
+        // ==========================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.15) {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                const now = this.ctx.currentTime;
+                osc.frequency.setValueAtTime(freqStart, now);
+                osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+                gain.gain.setValueAtTime(volume, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            }
+            jump() { this.playTone(280, 560, 0.14, 'sine', 0.16); }
+            doubleJump() { this.playTone(420, 840, 0.16, 'triangle', 0.16); }
+            spring() { this.playTone(220, 920, 0.3, 'sine', 0.2); }
+            boost() { this.playTone(500, 1200, 0.2, 'sawtooth', 0.08); }
+            star() {
+                this.playTone(880, 1175, 0.1, 'sine', 0.14);
+                setTimeout(() => this.playTone(1175, 1760, 0.16, 'sine', 0.12), 60);
+            }
+            checkpoint() {
+                this.playTone(523, 659, 0.12, 'triangle', 0.15);
+                setTimeout(() => this.playTone(659, 784, 0.2, 'triangle', 0.15), 90);
+            }
+            win() {
+                const notes = [523, 659, 784, 1046];
+                notes.forEach((n, i) => {
+                    setTimeout(() => this.playTone(n, n * 1.02, 0.28, 'triangle', 0.18), i * 110);
+                });
+            }
+            hurt() {
+                this.playTone(220, 90, 0.22, 'sawtooth', 0.14);
+            }
+            emoji() { this.playTone(600, 900, 0.09, 'sine', 0.1); }
+        }
+        const sfx = new SoundEngine();
+
+        // ==========================================
+        // 2. UI & CUSTOMIZATION STATE
+        // ==========================================
+        const PALETTE = [
+            { name: '딸기', body: '#fb7185', dark: '#e11d48' },
+            { name: '복숭아', body: '#fb923c', dark: '#ea580c' },
+            { name: '레몬', body: '#facc15', dark: '#ca8a04' },
+            { name: '민트', body: '#34d399', dark: '#059669' },
+            { name: '하늘', body: '#38bdf8', dark: '#0284c7' },
+            { name: '포도', body: '#c084fc', dark: '#9333ea' },
+            { name: '구름', body: '#f8fafc', dark: '#94a3b8' },
+        ];
+
+        const playerConfig = {
+            nickname: '구름이' + Math.floor(Math.random() * 99 + 1),
+            shape: 'slime',
+            colorIndex: 4
+        };
+
+        const nicknameInput = document.getElementById('nicknameInput');
+        const previewCanvas = document.getElementById('previewCanvas');
+        const previewCtx = previewCanvas.getContext('2d');
+        const colorSelector = document.getElementById('colorSelector');
+        const toastEl = document.getElementById('toast');
+
+        nicknameInput.value = playerConfig.nickname;
+
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.style.opacity = '1';
+            clearTimeout(toastEl._timer);
+            toastEl._timer = setTimeout(() => { toastEl.style.opacity = '0'; }, 2200);
+        }
+
+        // Render color buttons
+        PALETTE.forEach((c, idx) => {
+            const btn = document.createElement('button');
+            btn.className = `w-7 h-7 rounded-full border-2 cursor-pointer transition-transform ${idx === playerConfig.colorIndex ? 'scale-115 border-slate-700 shadow-md' : 'border-white shadow'}`;
+            btn.style.backgroundColor = c.body;
+            btn.title = c.name;
+            btn.onclick = () => {
+                playerConfig.colorIndex = idx;
+                Array.from(colorSelector.children).forEach((el, i) => {
+                    el.className = `w-7 h-7 rounded-full border-2 cursor-pointer transition-transform ${i === idx ? 'scale-115 border-slate-700 shadow-md' : 'border-white shadow'}`;
+                });
+                drawCharacterPreview();
+            };
+            colorSelector.appendChild(btn);
+        });
+
+        // Shape selector
+        document.querySelectorAll('.shape-btn').forEach(btn => {
+            btn.onclick = () => {
+                playerConfig.shape = btn.dataset.shape;
+                document.querySelectorAll('.shape-btn').forEach(b => {
+                    if (b === btn) {
+                        b.className = 'shape-btn flex-1 py-1 rounded-lg text-xs border-2 border-sky-400 bg-sky-100 text-sky-700 cursor-pointer';
+                    } else {
+                        b.className = 'shape-btn flex-1 py-1 rounded-lg text-xs border-2 border-transparent bg-white text-slate-600 cursor-pointer';
+                    }
+                });
+                drawCharacterPreview();
+            };
+        });
+
+        // Draw cute character helper (used for preview, self, and remote players)
+        function drawCuteCharacter(ctx, x, y, w, h, shape, colorObj, facing = 1, squash = 1, stretch = 1, isWalking = false, time = 0) {
+            ctx.save();
+            ctx.translate(x + w / 2, y + h);
+            ctx.scale(facing * squash, stretch);
+
+            const bodyW = w;
+            const bodyH = h * (shape === 'slime' ? 0.88 : 0.92);
+
+            // Ears for cat/bear
+            if (shape === 'cat') {
+                ctx.fillStyle = colorObj.body;
+                ctx.strokeStyle = colorObj.dark;
+                ctx.lineWidth = 2.5;
+                // Left ear
+                ctx.beginPath();
+                ctx.moveTo(-bodyW * 0.42, -bodyH * 0.65);
+                ctx.lineTo(-bodyW * 0.48, -bodyH * 1.12);
+                ctx.lineTo(-bodyW * 0.12, -bodyH * 0.88);
+                ctx.closePath();
+                ctx.fill(); ctx.stroke();
+                // Right ear
+                ctx.beginPath();
+                ctx.moveTo(bodyW * 0.42, -bodyH * 0.65);
+                ctx.lineTo(bodyW * 0.48, -bodyH * 1.12);
+                ctx.lineTo(bodyW * 0.12, -bodyH * 0.88);
+                ctx.closePath();
+                ctx.fill(); ctx.stroke();
+            } else if (shape === 'bear') {
+                ctx.fillStyle = colorObj.body;
+                ctx.strokeStyle = colorObj.dark;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(-bodyW * 0.34, -bodyH * 0.88, bodyW * 0.18, 0, Math.PI * 2);
+                ctx.fill(); ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(bodyW * 0.34, -bodyH * 0.88, bodyW * 0.18, 0, Math.PI * 2);
+                ctx.fill(); ctx.stroke();
+            }
+
+            // Little feet when walking
+            const footOffset = isWalking ? Math.sin(time * 16) * 4 : 0;
+            ctx.fillStyle = colorObj.dark;
+            ctx.beginPath();
+            ctx.ellipse(-bodyW * 0.22 + footOffset, -2, 6, 4, 0, 0, Math.PI * 2);
+            ctx.ellipse(bodyW * 0.22 - footOffset, -2, 6, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Body
+            ctx.fillStyle = colorObj.body;
+            ctx.strokeStyle = colorObj.dark;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            if (shape === 'slime') {
+                ctx.moveTo(-bodyW * 0.5, -2);
+                ctx.bezierCurveTo(-bodyW * 0.55, -bodyH * 1.05, bodyW * 0.55, -bodyH * 1.05, bodyW * 0.5, -2);
+                ctx.closePath();
+            } else {
+                ctx.roundRect(-bodyW * 0.48, -bodyH, bodyW * 0.96, bodyH - 2, 16);
+            }
+            ctx.fill();
+            ctx.stroke();
+
+            // Highlight shine
+            ctx.fillStyle = 'rgba(255,255,255,0.45)';
+            ctx.beginPath();
+            ctx.ellipse(-bodyW * 0.18, -bodyH * 0.72, bodyW * 0.14, bodyH * 0.08, -0.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Face (Eyes & Blush)
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.arc(-bodyW * 0.13, -bodyH * 0.46, 2.8, 0, Math.PI * 2);
+            ctx.arc(bodyW * 0.21, -bodyH * 0.46, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Eye sparkle
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(-bodyW * 0.11, -bodyH * 0.49, 1, 0, Math.PI * 2);
+            ctx.arc(bodyW * 0.23, -bodyH * 0.49, 1, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rosy cheeks
+            ctx.fillStyle = 'rgba(244, 114, 182, 0.55)';
+            ctx.beginPath();
+            ctx.ellipse(-bodyW * 0.27, -bodyH * 0.35, 4.5, 2.8, 0, 0, Math.PI * 2);
+            ctx.ellipse(bodyW * 0.33, -bodyH * 0.35, 4.5, 2.8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Smile
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(bodyW * 0.04, -bodyH * 0.38, 4.5, 0.2, Math.PI - 0.2);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawCharacterPreview() {
+            previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+            drawCuteCharacter(previewCtx, 18, 22, 40, 40, playerConfig.shape, PALETTE[playerConfig.colorIndex], 1, 1, 1, false, 0);
+        }
+        drawCharacterPreview();
+
+        // ==========================================
+        // 3. FIREBASE MULTIPLAYER SETUP
+        // ==========================================
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'rainbow-cloud-jump';
+        let db = null;
+        let auth = null;
+        let userId = 'local_' + Math.random().toString(36).slice(2, 10);
+        let currentRoomCode = null;
+        let isSoloMode = true;
+        let remotePlayers = new Map();
+        let unsubscribeRoom = null;
+        let lastSyncTime = 0;
+
+        async function initFirebase() {
+            try {
+                if (typeof __firebase_config === 'undefined') return false;
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                if (auth.currentUser) {
+                    userId = auth.currentUser.uid;
+                }
+                return true;
+            } catch (e) {
+                console.warn('Firebase init fallback to solo mode:', e);
+                return false;
+            }
+        }
+        const firebaseReadyPromise = initFirebase();
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+            return code;
+        }
+
+        async function joinRoom(code) {
+            const ready = await firebaseReadyPromise;
+            playerConfig.nickname = nicknameInput.value.trim() || '구름이';
+            if (!ready || !db || !auth.currentUser) {
+                isSoloMode = true;
+                currentRoomCode = 'SOLO';
+                showToast('오프라인/싱글 모드로 시작해요! ☁️');
+                startGame();
+                return;
+            }
+            isSoloMode = false;
+            currentRoomCode = code.toUpperCase();
+            if (unsubscribeRoom) unsubscribeRoom();
+
+            const playersRef = collection(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}`);
+            unsubscribeRoom = onSnapshot(playersRef, (snapshot) => {
+                const activeIds = new Set();
+                const now = Date.now();
+                snapshot.forEach(docSnap => {
+                    const data = docSnap.data();
+                    if (docSnap.id === userId) return;
+                    // Ignore stale players (> 30s)
+                    if (data.updatedAt && now - data.updatedAt > 30000) return;
+                    activeIds.add(docSnap.id);
+                    const existing = remotePlayers.get(docSnap.id);
+                    if (existing) {
+                        existing.targetX = data.x;
+                        existing.targetY = data.y;
+                        existing.facing = data.facing ?? 1;
+                        existing.nickname = data.nickname;
+                        existing.shape = data.shape;
+                        existing.colorIndex = data.colorIndex;
+                        existing.progress = data.progress ?? 0;
+                        existing.stage = data.stage ?? 1;
+                        existing.finishedTime = data.finishedTime ?? null;
+                        existing.emoji = data.emoji || '';
+                        existing.emojiTime = data.emojiTime || 0;
+                        existing.walking = data.walking || false;
+                    } else {
+                        remotePlayers.set(docSnap.id, {
+                            ...data,
+                            targetX: data.x,
+                            targetY: data.y
+                        });
+                    }
+                });
+                for (const key of remotePlayers.keys()) {
+                    if (!activeIds.has(key)) remotePlayers.delete(key);
+                }
+            }, (err) => {
+                console.error('Room snapshot error:', err);
+            });
+
+            showToast(`방 [${currentRoomCode}]에 입장했어요! 친구들을 초대해보세요!`);
+            startGame();
+            syncMyState(true);
+        }
+
+        async function syncMyState(force = false) {
+            if (isSoloMode || !db || !auth?.currentUser || !currentRoomCode) return;
+            const now = Date.now();
+            if (!force && now - lastSyncTime < 90) return;
+            lastSyncTime = now;
+            try {
+                const myRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}`, userId);
+                await setDoc(myRef, {
+                    nickname: playerConfig.nickname,
+                    shape: playerConfig.shape,
+                    colorIndex: playerConfig.colorIndex,
+                    x: Math.round(player.x),
+                    y: Math.round(player.y),
+                    facing: player.facing,
+                    walking: Math.abs(player.vx) > 0.5 && player.grounded,
+                    progress: Math.min(100, Math.max(0, Math.round((player.x / GOAL_X) * 100))),
+                    stage: currentStageIndex + 1,
+                    finishedTime: player.finishedTime,
+                    emoji: player.emoji,
+                    emojiTime: player.emojiTime,
+                    updatedAt: now
+                });
+            } catch (e) {
+                // Silent ignore network hiccups
+            }
+        }
+
+        window.addEventListener('beforeunload', () => {
+            if (!isSoloMode && db && auth?.currentUser && currentRoomCode) {
+                const myRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}`, userId);
+                deleteDoc(myRef).catch(() => {});
+            }
+        });
+
+        // Lobby button handlers
+        document.getElementById('createRoomBtn').onclick = () => {
+            sfx.init();
+            joinRoom(generateRoomCode());
+        };
+        document.getElementById('joinRoomBtn').onclick = () => {
+            sfx.init();
+            const code = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+            if (code.length < 3) {
+                showToast('방 코드를 정확히 입력해주세요!');
+                return;
+            }
+            joinRoom(code);
+        };
+        document.getElementById('soloPlayBtn').onclick = () => {
+            sfx.init();
+            playerConfig.nickname = nicknameInput.value.trim() || '구름이';
+            isSoloMode = true;
+            currentRoomCode = 'SOLO';
+            startGame();
+        };
+        document.getElementById('copyRoomBtn').onclick = () => {
+            if (currentRoomCode === 'SOLO') {
+                showToast('혼자 연습하기 모드예요!');
+                return;
+            }
+            const temp = document.createElement('input');
+            temp.value = currentRoomCode;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast(`방 코드 [${currentRoomCode}] 복사 완료! 친구에게 공유하세요!`);
+        };
+
+        // ==========================================
+        // 4. GAME WORLD & LEVEL DESIGN (4 ZONES)
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        const ZONE_NAMES = [
+            '1구역: 초록 언덕',
+            '2구역: 통통 구름',
+            '3구역: 비눗방울 하늘',
+            '4구역: 무지개 정상'
+        ];
+
+        const platforms = [];
+        const stars = [];
+        const checkpoints = [];
+        const springs = [];
+        const spikes = [];
+        const stormClouds = [];
+        const windZones = [];
+        const windParticles = [];
+        const particles = [];
+        const fireworks = [];
+        const bgClouds = [];
+
+        // Create decorative background clouds
+        for (let i = 0; i < 24; i++) {
+            bgClouds.push({
+                x: Math.random() * 6800,
+                y: Math.random() * 650 - 280,
+                scale: 0.6 + Math.random() * 1.1,
+                speed: 0.1 + Math.random() * 0.2
+            });
+        }
+
+        function addPlatform(x, y, w, h, type = 'grass', extra = {}) {
+            platforms.push({
+                x, y, w, h, type,
+                baseX: x, baseY: y,
+                // For bubble (disappearing) platforms
+                state: 'solid', // solid | shaking | gone
+                timer: 0,
+                // For moving platforms
+                ...extra
+            });
+        }
+        function addStar(x, y) {
+            stars.push({ x, y, collected: false, bobOffset: Math.random() * Math.PI * 2 });
+        }
+        function addCheckpoint(x, y, zoneIndex) {
+            checkpoints.push({ x, y, zoneIndex, reached: zoneIndex === 0 });
+        }
+        function addSpring(x, y) {
+            springs.push({ x, y, w: 46, h: 20, bounceTimer: 0 });
+        }
+        function addSpike(x, y, count = 2) {
+            const w = count * 20;
+            spikes.push({ x, y: y - 16, w, h: 16, count });
+        }
+        function addStormCloud(x, y, axis = 'x', range = 70, speed = 2.2, phase = 0) {
+            stormClouds.push({ x, y, baseX: x, baseY: y, w: 48, h: 32, axis, range, speed, phase });
+        }
+        function addWindZone(x1, x2, y1, y2, force = -2.35) {
+            windZones.push({ x1, x2, y1, y2, force });
+        }
+
+        // Build Level! (CHALLENGE MODE: narrower platforms, wider gaps, spikes, storm clouds, wind zones & extended 4 zones)
+        // --- ZONE 1: 초록 언덕 & 가시 구름 ---
+        addPlatform(-120, 420, 340, 120, 'grass');
+        addCheckpoint(80, 420, 0);
+        addStar(180, 355);
+
+        addPlatform(330, 375, 130, 40, 'cloud');
+        addSpike(380, 375, 1);
+        addStar(395, 305);
+
+        addPlatform(580, 315, 150, 40, 'grass');
+        addSpike(635, 315, 2);
+        addStar(655, 240);
+
+        addPlatform(850, 345, 120, 40, 'cloud');
+        addStormCloud(910, 260, 'y', 55, 2.3, 0);
+        addStar(910, 285);
+
+        addPlatform(1090, 285, 130, 40, 'cloud');
+        addStar(1155, 225);
+
+        addPlatform(1340, 245, 190, 46, 'grass');
+        addCheckpoint(1420, 245, 1);
+        addStar(1475, 185);
+
+        // --- ZONE 2: 스프링 점프대 & 빠른 구름 & 먹구름 ---
+        addPlatform(1650, 285, 115, 40, 'cloud');
+        addSpring(1685, 265);
+        addStar(1708, 130);
+
+        addPlatform(1880, 140, 120, 40, 'cloud');
+        addSpike(1930, 140, 1);
+        addStar(1940, 75);
+
+        // Fast horizontal moving cloud
+        addPlatform(2120, 175, 120, 36, 'moving', { moveAxis: 'x', range: 120, speed: 2.3, phase: 0 });
+        addStormCloud(2240, 95, 'y', 55, 2.6, 1.0);
+        addStar(2240, 110);
+
+        // Large vertical moving cloud
+        addPlatform(2470, 165, 115, 36, 'moving', { moveAxis: 'y', range: 105, speed: 2.5, phase: 1.5 });
+        addStar(2528, 35);
+
+        addPlatform(2700, 195, 120, 40, 'cloud');
+        addSpring(2738, 175);
+
+        addPlatform(2930, 55, 130, 40, 'moving', { moveAxis: 'x', range: 95, speed: 2.4, phase: 0.7 });
+        addStar(3000, -10);
+
+        addPlatform(3190, 35, 180, 48, 'grass');
+        addSpike(3210, 35, 1);
+        addStar(3280, -30);
+
+        // --- ZONE 3: 비눗방울 하늘 & 역풍 바람 구역 ---
+        // Wind zone pushes player left!
+        addWindZone(3430, 4680, -240, 240, -2.45);
+
+        addPlatform(3470, 45, 110, 32, 'bubble');
+        addStar(3525, -20);
+
+        addPlatform(3680, 15, 105, 32, 'bubble');
+        addStormCloud(3790, -55, 'x', 70, 2.5, 0.4);
+        addStar(3732, -50);
+
+        addPlatform(3890, 55, 200, 38, 'boost');
+        addSpike(3975, 55, 1);
+        addStar(3990, -10);
+
+        addPlatform(4210, 15, 105, 32, 'bubble');
+        addStar(4262, -50);
+
+        addPlatform(4420, -25, 105, 32, 'bubble');
+        addStar(4472, -90);
+
+        addPlatform(4620, -50, 190, 46, 'cloud');
+        addCheckpoint(4690, -50, 3);
+        addStar(4750, -110);
+
+        // --- ZONE 4: 무지개 계단 & 정상의 시련 ---
+        const rainbowColors = ['#f87171', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#818cf8', '#c084fc', '#f472b6', '#2dd4bf'];
+        rainbowColors.forEach((col, i) => {
+            const isMoving = i === 3 || i === 6;
+            const px = 4910 + i * 135;
+            const py = -100 - i * 52;
+            addPlatform(
+                px, py, 100, 30,
+                isMoving ? 'moving' : 'rainbow',
+                isMoving ? { moveAxis: 'y', range: 48, speed: 2.3, phase: i, color: col } : { color: col }
+            );
+            if (i === 2 || i === 5 || i === 7) {
+                addStormCloud(px + 50, py - 68, 'x', 58, 2.4, i);
+            }
+            if (i === 1 || i === 4) {
+                addSpike(px + 40, py, 1);
+            }
+            if (i % 2 === 0) addStar(px + 50, py - 62);
+        });
+
+        // Final Goal Island
+        const GOAL_X = 6210;
+        const GOAL_Y = -580;
+        addPlatform(6140, GOAL_Y, 320, 60, 'goal');
+
+        document.getElementById('hudTotalStars').textContent = stars.length;
+
+        // ==========================================
+        // 5. PLAYER PHYSICS (Coyote Time, Buffer, Double Jump)
+        // ==========================================
+        const player = {
+            x: 60, y: 340,
+            w: 40, h: 40,
+            vx: 0, vy: 0,
+            facing: 1,
+            grounded: false,
+            jumpsLeft: 2,
+            coyoteTimer: 0,
+            jumpBufferTimer: 0,
+            squash: 1, stretch: 1,
+            spawnX: 60, spawnY: 340,
+            stars: 0,
+            deaths: 0,
+            emoji: '',
+            emojiTime: 0,
+            finishedTime: null,
+            boostTimer: 0
+        };
+
+        let gameRunning = false;
+        let currentStageIndex = 0;
+        let startTime = 0;
+        let elapsedSeconds = 0;
+        let cameraX = 0, cameraY = 0;
+        let globalTime = 0;
+
+        // Input state
+        const keys = { left: false, right: false, jump: false };
+
+        function triggerJumpInput() {
+            player.jumpBufferTimer = 0.14;
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = true;
+            if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = true;
+            if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
+                if (!e.repeat && gameRunning) triggerJumpInput();
+                keys.jump = true;
+                e.preventDefault();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = false;
+            if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = false;
+            if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) keys.jump = false;
+        });
+
+        // Touch controls
+        function bindTouchButton(id, onDown, onUp) {
+            const el = document.getElementById(id);
+            const start = (e) => { e.preventDefault(); sfx.init(); el.classList.add('pressed'); onDown(); };
+            const end = (e) => { e.preventDefault(); el.classList.remove('pressed'); onUp(); };
+            el.addEventListener('touchstart', start, { passive: false });
+            el.addEventListener('touchend', end, { passive: false });
+            el.addEventListener('mousedown', start);
+            el.addEventListener('mouseup', end);
+            el.addEventListener('mouseleave', end);
+        }
+        bindTouchButton('btnLeft', () => keys.left = true, () => keys.left = false);
+        bindTouchButton('btnRight', () => keys.right = true, () => keys.right = false);
+        bindTouchButton('btnJump', () => { keys.jump = true; triggerJumpInput(); }, () => keys.jump = false);
+
+        // Quick Emoji buttons
+        document.querySelectorAll('.emoji-btn').forEach(btn => {
+            btn.onclick = () => {
+                sfx.init();
+                sfx.emoji();
+                player.emoji = btn.dataset.emoji;
+                player.emojiTime = Date.now() + 2600;
+                syncMyState(true);
+            };
+        });
+
+        // HUD utility buttons
+        document.getElementById('soundToggleBtn').onclick = () => {
+            sfx.init();
+            sfx.muted = !sfx.muted;
+            document.getElementById('soundToggleBtn').textContent = sfx.muted ? '🔇' : '🔊';
+        };
+        document.getElementById('respawnBtn').onclick = () => respawnPlayer();
+        document.getElementById('playAgainBtn').onclick = () => resetGame();
+        document.getElementById('closeVictoryBtn').onclick = () => {
+            document.getElementById('victoryModal').classList.add('hidden');
+        };
+
+        function spawnParticles(x, y, color, count = 8, speed = 4) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const spd = 1 + Math.random() * speed;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd - 1.5,
+                    size: 4 + Math.random() * 4,
+                    color,
+                    life: 1
+                });
+            }
+        }
+
+        function launchFirework(x, y) {
+            const colors = ['#f87171', '#facc15', '#4ade80', '#38bdf8', '#c084fc', '#fb7185'];
+            const col = colors[Math.floor(Math.random() * colors.length)];
+            for (let i = 0; i < 24; i++) {
+                const angle = (Math.PI * 2 * i) / 24 + (Math.random() * 0.2);
+                const spd = 2 + Math.random() * 5;
+                fireworks.push({
+                    x, y,
+        function respawnPlayer(countAsDeath = false) {
+            if (countAsDeath) {
+                player.deaths++;
+                document.getElementById('hudDeaths').textContent = player.deaths;
+                sfx.hurt();
+            }
+            player.x = player.spawnX;
+            player.y = player.spawnY - 10;
+            player.vx = 0;
+            player.vy = 0;
+            player.jumpsLeft = 2;
+            player.boostTimer = 0;
+            spawnParticles(player.x + player.w / 2, player.y + player.h / 2, countAsDeath ? '#fb7185' : '#bae6fd', 14, 4.5);
+        }
+
+        function resetGame() {
+            document.getElementById('victoryModal').classList.add('hidden');
+            player.spawnX = 60;
+            player.spawnY = 340;
+            player.stars = 0;
+            player.deaths = 0;
+            player.finishedTime = null;
+            currentStageIndex = 0;
+            startTime = Date.now();
+            stars.forEach(s => s.collected = false);
+            checkpoints.forEach((c, i) => c.reached = i === 0);
+            platforms.forEach(p => { p.state = 'solid'; p.timer = 0; });
+            document.getElementById('hudStars').textContent = '0';
+            document.getElementById('hudDeaths').textContent = '0';
+            document.getElementById('hudStage').textContent = ZONE_NAMES[0];
+            respawnPlayer(false);
+            syncMyState(true);
+        }
+
+        function startGame() {
+            document.getElementById('lobbyScreen').classList.add('hidden');
+            document.getElementById('hudOverlay').classList.remove('hidden');
+            document.getElementById('hudRoomCode').textContent = currentRoomCode;
+            gameRunning = true;
+            startTime = Date.now();
+        }
+
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = Math.floor(sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        // ==========================================
+        // 6. MAIN UPDATE LOOP
+        // ==========================================
+        let lastFrameTime = performance.now();
+
+        function update(dt) {
+            globalTime += dt;
+            if (!gameRunning) return;
+
+            // Update Timer
+            if (!player.finishedTime) {
+                elapsedSeconds = (Date.now() - startTime) / 1000;
+                document.getElementById('hudTimer').textContent = formatTime(elapsedSeconds);
+            }
+
+            // Update moving & bubble platforms
+            platforms.forEach(p => {
+                if (p.type === 'moving') {
+                    const prevX = p.x, prevY = p.y;
+                    if (p.moveAxis === 'x') {
+                        p.x = p.baseX + Math.sin(globalTime * p.speed + p.phase) * p.range;
+                    } else {
+                        p.y = p.baseY + Math.sin(globalTime * p.speed + p.phase) * p.range;
+                    }
+                    p.dx = p.x - prevX;
+                    p.dy = p.y - prevY;
+                } else if (p.type === 'bubble') {
+                    if (p.state === 'shaking') {
+                        p.timer += dt;
+                        if (p.timer > 0.7) {
+                            p.state = 'gone';
+                            p.timer = 0;
+                            spawnParticles(p.x + p.w / 2, p.y + p.h / 2, '#e0f2fe', 14, 3);
+                        }
+                    } else if (p.state === 'gone') {
+                        p.timer += dt;
+                        if (p.timer > 1.8) {
+                            p.state = 'solid';
+                            p.timer = 0;
+                        }
+                    }
+                }
+            });
+
+            // Update storm cloud monsters
+            for (const sc of stormClouds) {
+                if (sc.axis === 'x') {
+                    sc.x = sc.baseX + Math.sin(globalTime * sc.speed + sc.phase) * sc.range;
+                } else {
+                    sc.y = sc.baseY + Math.sin(globalTime * sc.speed + sc.phase) * sc.range;
+                }
+            }
+
+            // Wind zone check
+            let inWind = false;
+            let activeWindForce = 0;
+            for (const wz of windZones) {
+                if (player.x > wz.x1 && player.x < wz.x2 && player.y > wz.y1 && player.y < wz.y2) {
+                    inWind = true;
+                    activeWindForce = wz.force;
+                    if (Math.random() < 0.35) {
+                        windParticles.push({
+                            x: player.x + canvas.width * 0.5 + Math.random() * 120,
+                            y: wz.y1 + Math.random() * (wz.y2 - wz.y1),
+                            len: 28 + Math.random() * 34,
+                            spd: 11 + Math.random() * 7,
+                            life: 1
+                        });
+                    }
+                }
+            }
+            const windBadge = document.getElementById('windBadge');
+            if (inWind) {
+                windBadge.classList.remove('hidden');
+                windBadge.classList.add('flex');
+            } else {
+                windBadge.classList.add('hidden');
+                windBadge.classList.remove('flex');
+            }
+                    } else if (p.state === 'gone') {
+                        p.timer += dt;
+                        if (p.timer > 2.2) {
+                            p.state = 'solid';
+                            p.timer = 0;
+                        }
+                    }
+                }
+            });
+
+            // Horizontal Movement
+            const moveSpeed = player.boostTimer > 0 ? 9.2 : 5.6;
+            if (player.boostTimer > 0) player.boostTimer -= dt;
+
+            let inputDir = 0;
+            if (keys.left) inputDir -= 1;
+            if (keys.right) inputDir += 1;
+
+            if (inputDir !== 0) {
+                player.facing = inputDir;
+                player.vx += (inputDir * moveSpeed - player.vx) * Math.min(1, dt * 16);
+            } else {
+                player.vx *= Math.pow(0.001, dt);
+                if (Math.abs(player.vx) < 0.08) player.vx = 0;
+            }
+
+            // Gravity
+            const gravity = 28;
+            player.vy += gravity * dt * 60 * 0.0165 * 1.15;
+            if (player.vy > 15) player.vy = 15;
+
+            // Coyote time & jump buffer
+            if (player.grounded) {
+                player.coyoteTimer = 0.12;
+                player.jumpsLeft = 2;
+            } else {
+                player.coyoteTimer -= dt;
+            }
+            if (player.jumpBufferTimer > 0) {
+                player.jumpBufferTimer -= dt;
+                if (player.coyoteTimer > 0) {
+                    // Normal / Coyote Jump
+                    player.vy = -12.6;
+                    player.grounded = false;
+                    player.coyoteTimer = 0;
+                    player.jumpsLeft = 1;
+                    player.jumpBufferTimer = 0;
+                    player.squash = 0.78; player.stretch = 1.24;
+                    sfx.jump();
+                    spawnParticles(player.x + player.w / 2, player.y + player.h, '#ffffff', 6, 2.5);
+                } else if (player.jumpsLeft > 0) {
+                    // Double Jump
+                    player.vy = -11.4;
+                    player.jumpsLeft = 0;
+                    player.jumpBufferTimer = 0;
+                    player.squash = 0.75; player.stretch = 1.28;
+                    sfx.doubleJump();
+                    spawnParticles(player.x + player.w / 2, player.y + player.h, '#fef08a', 9, 3.5);
+                }
+            }
+
+            // Squash & stretch recovery
+            player.squash += (1 - player.squash) * Math.min(1, dt * 14);
+            player.stretch += (1 - player.stretch) * Math.min(1, dt * 14);
+
+            // Apply X
+            player.x += (player.vx + activeWindForce) * dt * 60;
+
+            // Apply Y & Platform Collision
+            const prevBottom = player.y + player.h;
+            player.y += player.vy * dt * 60;
+            const wasGrounded = player.grounded;
+            player.grounded = false;
+
+            for (const p of platforms) {
+                if (p.type === 'bubble' && p.state === 'gone') continue;
+
+                const withinX = player.x + player.w * 0.8 > p.x && player.x + player.w * 0.2 < p.x + p.w;
+                if (withinX && player.vy >= 0 && prevBottom <= p.y + 14 && player.y + player.h >= p.y) {
+                    player.y = p.y - player.h;
+                    player.vy = 0;
+                    player.grounded = true;
+            // Spikes collision
+            for (const spk of spikes) {
+                const hit = player.x + player.w * 0.8 > spk.x && player.x + player.w * 0.2 < spk.x + spk.w &&
+                            player.y + player.h * 0.92 > spk.y && player.y < spk.y + spk.h;
+                if (hit) {
+                    respawnPlayer(true);
+                    break;
+                }
+            }
+
+            // Storm clouds collision
+            for (const sc of stormClouds) {
+                const hit = player.x + player.w * 0.8 > sc.x - sc.w * 0.42 &&
+                            player.x + player.w * 0.2 < sc.x + sc.w * 0.42 &&
+                            player.y + player.h * 0.9 > sc.y - sc.h * 0.4 &&
+                            player.y + player.h * 0.1 < sc.y + sc.h * 0.4;
+                if (hit) {
+                    respawnPlayer(true);
+                    break;
+                }
+            }
+
+            // Springs collision
+            for (const sp of springs) {
+                if (sp.bounceTimer > 0) sp.bounceTimer -= dt;
+                const hit = player.x + player.w > sp.x && player.x < sp.x + sp.w &&
+                            player.y + player.h >= sp.y && player.y + player.h <= sp.y + sp.h + 14;
+                if (hit && player.vy >= 0) {
+                    player.vy = -17.5;
+                    player.grounded = false;
+                    player.jumpsLeft = 1;
+                    sp.bounceTimer = 0.35;
+                    player.squash = 0.7; player.stretch = 1.38;
+                    sfx.spring();
+                    spawnParticles(sp.x + sp.w / 2, sp.y, '#fb7185', 10, 4);
+                }
+            }
+
+            // Stars collection
+            for (const s of stars) {
+                if (s.collected) continue;
+                const dx = (player.x + player.w / 2) - s.x;
+                const dy = (player.y + player.h / 2) - s.y;
+                if (Math.hypot(dx, dy) < 34) {
+                    s.collected = true;
+                    player.stars++;
+                    document.getElementById('hudStars').textContent = player.stars;
+                    sfx.star();
+                    spawnParticles(s.x, s.y, '#fde047', 10, 3.5);
+                }
+            }
+
+            // Checkpoints
+            for (const cp of checkpoints) {
+                if (!cp.reached && player.x + player.w / 2 > cp.x - 20 && player.y < cp.y + 40) {
+                    cp.reached = true;
+                    player.spawnX = cp.x;
+                    player.spawnY = cp.y - player.h;
+                    currentStageIndex = cp.zoneIndex;
+                    document.getElementById('hudStage').textContent = ZONE_NAMES[currentStageIndex];
+                    sfx.checkpoint();
+                    showToast(`🚩 ${ZONE_NAMES[currentStageIndex]} 도착!`);
+                    spawnParticles(cp.x, cp.y - 30, '#4ade80', 14, 4);
+                }
+            }
+
+            // Goal check (Crown)
+            const goalCrownX = GOAL_X + 100;
+            const goalCrownY = GOAL_Y - 60;
+            if (!player.finishedTime && Math.hypot((player.x + player.w / 2) - goalCrownX, (player.y + player.h / 2) - goalCrownY) < 65) {
+                player.finishedTime = Math.round(elapsedSeconds * 10) / 10;
+                sfx.win();
+                for (let i = 0; i < 6; i++) {
+                    setTimeout(() => launchFirework(goalCrownX + (Math.random() - 0.5) * 260, goalCrownY - 60 - Math.random() * 100), i * 240);
+                }
+                document.getElementById('victoryTime').textContent = formatTime(player.finishedTime);
+                document.getElementById('victoryStars').textContent = `${player.stars}/${stars.length}`;
+                document.getElementById('victoryDeaths').textContent = `${player.deaths}회`;
+                setTimeout(() => document.getElementById('victoryModal').classList.remove('hidden'), 600);
+                syncMyState(true);
+            }
+
+            // Fall out of bounds -> Respawn at checkpoint
+            if (player.y > 760) {
+                respawnPlayer(true);
+            }
+
+            // Fall out of bounds -> Respawn at checkpoint
+            if (player.y > 760) {
+                respawnPlayer();
+            }
+
+            // Smooth camera follow
+            const targetCamX = player.x - canvas.width * 0.36;
+            const targetCamY = player.y - canvas.height * 0.58;
+            cameraX += (targetCamX - cameraX) * Math.min(1, dt * 6);
+            cameraY += (targetCamY - cameraY) * Math.min(1, dt * 5);
+
+            // Smooth remote player interpolation
+            for (const rp of remotePlayers.values()) {
+                rp.x += (rp.targetX - rp.x) * Math.min(1, dt * 12);
+                rp.y += (rp.targetY - rp.y) * Math.min(1, dt * 12);
+            }
+
+            // Update particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.vy += 0.12;
+                pt.life -= dt * 1.8;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+            // Update fireworks
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                const fw = fireworks[i];
+                fw.x += fw.vx;
+                fw.y += fw.vy;
+                fw.vy += 0.06;
+                fw.life -= dt * 0.9;
+                if (fw.life <= 0) fireworks.splice(i, 1);
+            }
+            // Update wind particles
+            for (let i = windParticles.length - 1; i >= 0; i--) {
+                const wp = windParticles[i];
+                wp.x -= wp.spd * dt * 60;
+                wp.life -= dt * 1.1;
+                if (wp.life <= 0) windParticles.splice(i, 1);
+            }
+            entries.sort((a, b) => {
+                if (a.finishedTime && b.finishedTime) return a.finishedTime - b.finishedTime;
+                if (a.finishedTime) return -1;
+                if (b.finishedTime) return 1;
+                return b.progress - a.progress;
+            });
+
+            document.getElementById('playerCount').textContent = `${entries.length}명`;
+            listEl.innerHTML = entries.map((e, idx) => `
+                <div class="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-lg ${e.isMe ? 'bg-sky-100/90' : ''}">
+                    <div class="flex items-center gap-1 min-w-0">
+                        <span class="text-[11px] font-bold text-slate-400">${idx + 1}.</span>
+                        <span class="w-2.5 h-2.5 rounded-full flex-shrink-0 border border-black/20" style="background:${e.color}"></span>
+                        <span class="truncate text-slate-700">${e.name}</span>
+                    </div>
+                    <span class="text-[11px] font-bold ${e.finishedTime ? 'text-amber-500' : 'text-sky-600'} flex-shrink-0">
+                        ${e.finishedTime ? '👑' + formatTime(e.finishedTime) : e.progress + '%'}
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================
+        // 7. RENDERING
+        // ==========================================
+        function drawCloudShape(x, y, scale, alpha = 0.85) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+            ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+            ctx.beginPath();
+            ctx.arc(0, 0, 26, 0, Math.PI * 2);
+            ctx.arc(28, -10, 32, 0, Math.PI * 2);
+            ctx.arc(62, 0, 24, 0, Math.PI * 2);
+            ctx.arc(30, 12, 26, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawEmojiBubble(x, y, emoji) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#bae6fd';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(-20, -34, 40, 32, 12);
+            ctx.fill(); ctx.stroke();
+            ctx.font = '20px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(emoji, 0, -17);
+            ctx.restore();
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Bright sky gradient
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            skyGrad.addColorStop(0, '#60a5fa');
+            skyGrad.addColorStop(0.55, '#bae6fd');
+            skyGrad.addColorStop(1, '#fef9c3');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Decorative Sun
+            ctx.save();
+            ctx.fillStyle = '#fde047';
+            ctx.shadowColor = '#fef08a';
+            ctx.shadowBlur = 40;
+            ctx.beginPath();
+            ctx.arc(canvas.width * 0.85, canvas.height * 0.16, 46, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // Distant Rainbow Arc
+            ctx.save();
+            ctx.globalAlpha = 0.28;
+            const rbColors = ['#f87171', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
+            rbColors.forEach((col, i) => {
+                ctx.strokeStyle = col;
+                ctx.lineWidth = 14;
+                ctx.beginPath();
+                ctx.arc(canvas.width * 0.5 - cameraX * 0.08, canvas.height * 0.88, 360 - i * 14, Math.PI, 0);
+                ctx.stroke();
+            });
+            ctx.restore();
+
+            // Background drifting clouds (parallax)
+            for (const c of bgClouds) {
+                const screenX = (c.x + globalTime * c.speed * 20 - cameraX * 0.25) % (canvas.width + 400);
+                const drawX = screenX < -200 ? screenX + canvas.width + 400 : screenX;
+                drawCloudShape(drawX, c.y - cameraY * 0.15 + 220, c.scale, 0.72);
+            }
+
+            // World Transform
+            ctx.save();
+            ctx.translate(-cameraX, -cameraY);
+
+            // Draw Platforms
+            for (const p of platforms) {
+                if (p.type === 'bubble' && p.state === 'gone') continue;
+                let px = p.x, py = p.y;
+                if (p.type === 'bubble' && p.state === 'shaking') {
+                    px += (Math.random() - 0.5) * 6;
+                    py += (Math.random() - 0.5) * 4;
+                }
+
+                ctx.save();
+                if (p.type === 'grass' || p.type === 'goal') {
+                    ctx.fillStyle = '#a16207';
+                    ctx.beginPath(); ctx.roundRect(px, py + 12, p.w, p.h - 12, 14); ctx.fill();
+                    ctx.fillStyle = '#4ade80';
+                    ctx.beginPath(); ctx.roundRect(px - 4, py, p.w + 8, 22, 12); ctx.fill();
+                    ctx.fillStyle = '#86efac';
+                    ctx.beginPath(); ctx.roundRect(px + 4, py + 2, p.w - 8, 7, 5); ctx.fill();
+                } else if (p.type === 'cloud' || p.type === 'moving') {
+                    ctx.fillStyle = p.type === 'moving' ? '#e0f2fe' : '#ffffff';
+                    ctx.strokeStyle = '#bae6fd';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.roundRect(px, py, p.w, p.h, 20); ctx.fill(); ctx.stroke();
+                    // Little puffs
+                    ctx.beginPath();
+                    ctx.arc(px + 26, py + 10, 18, 0, Math.PI * 2);
+                    ctx.arc(px + p.w / 2, py + 8, 22, 0, Math.PI * 2);
+                    ctx.arc(px + p.w - 26, py + 10, 18, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (p.type === 'bubble') {
+                    ctx.fillStyle = 'rgba(224, 242, 254, 0.78)';
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.roundRect(px, py, p.w, p.h, 17); ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                    ctx.beginPath(); ctx.ellipse(px + 30, py + 9, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
+                } else if (p.type === 'boost') {
+                    ctx.fillStyle = '#f97316';
+                    ctx.strokeStyle = '#ffedd5';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.roundRect(px, py, p.w, p.h, 14); ctx.fill(); ctx.stroke();
+                    // Chevrons
+                    ctx.fillStyle = '#fef08a';
+                    ctx.font = 'bold 20px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('>>> 부스트 >>>', px + p.w / 2, py + 27);
+                } else if (p.type === 'rainbow') {
+                    ctx.fillStyle = p.color;
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.roundRect(px, py, p.w, p.h, 14); ctx.fill(); ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            // Draw Spikes
+            for (const spk of spikes) {
+                ctx.save();
+                ctx.fillStyle = '#e11d48';
+                ctx.strokeStyle = '#881337';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < spk.count; i++) {
+                    const sx = spk.x + i * 20;
+                    ctx.beginPath();
+                    ctx.moveTo(sx, spk.y + spk.h);
+                    ctx.lineTo(sx + 10, spk.y);
+                    ctx.lineTo(sx + 20, spk.y + spk.h);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            // Draw Storm Cloud Monsters
+            for (const sc of stormClouds) {
+                ctx.save();
+                ctx.translate(sc.x, sc.y);
+                ctx.fillStyle = '#475569';
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(-14, 2, 13, 0, Math.PI * 2);
+                ctx.arc(0, -6, 16, 0, Math.PI * 2);
+                ctx.arc(14, 2, 13, 0, Math.PI * 2);
+                ctx.fill(); ctx.stroke();
+                // Angry glowing eyes
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(-6, -2, 3, 0, Math.PI * 2);
+                ctx.arc(6, -2, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Draw Wind Zone particles
+            for (const wp of windParticles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, wp.life * 0.65);
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2.5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(wp.x, wp.y);
+                ctx.lineTo(wp.x + wp.len, wp.y);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Draw Springs
+            for (const sp of springs) {
+                const compress = sp.bounceTimer > 0 ? 10 : 0;
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(sp.x + 10, sp.y + compress + 8, sp.w - 20, sp.h - compress - 8);
+                ctx.fillStyle = '#fb7185';
+                ctx.strokeStyle = '#e11d48';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.roundRect(sp.x, sp.y + compress, sp.w, 12, 6);
+                ctx.fill(); ctx.stroke();
+            }
+
+            // Draw Checkpoints
+            for (const cp of checkpoints) {
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(cp.x - 3, cp.y - 54, 6, 54);
+                ctx.fillStyle = cp.reached ? '#4ade80' : '#cbd5e1';
+                ctx.beginPath();
+                ctx.moveTo(cp.x + 3, cp.y - 52);
+                ctx.lineTo(cp.x + 34, cp.y - 40);
+                ctx.lineTo(cp.x + 3, cp.y - 28);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Draw Goal Crown
+            const crownBob = Math.sin(globalTime * 4) * 6;
+            ctx.font = '56px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('👑', GOAL_X + 100, GOAL_Y - 45 + crownBob);
+            ctx.font = 'bold 20px Jua, sans-serif';
+            ctx.fillStyle = '#ca8a04';
+            ctx.fillText('GOAL!', GOAL_X + 100, GOAL_Y - 10);
+
+            // Draw Stars
+            for (const s of stars) {
+                if (s.collected) continue;
+                const bob = Math.sin(globalTime * 4 + s.bobOffset) * 5;
+                ctx.font = '26px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('⭐', s.x, s.y + bob);
+            }
+
+            // Draw Remote Players (Friends)
+            const now = Date.now();
+            for (const rp of remotePlayers.values()) {
+                drawCuteCharacter(
+                    ctx, rp.x, rp.y, 40, 40,
+                    rp.shape || 'slime',
+                    PALETTE[rp.colorIndex] || PALETTE[0],
+                    rp.facing || 1, 1, 1, rp.walking, globalTime
+                );
+                // Name tag
+                ctx.font = 'bold 13px Jua, sans-serif';
+                ctx.textAlign = 'center';
+                const tag = `${rp.nickname || '친구'} (${rp.stage || 1}구역)`;
+                ctx.fillStyle = 'rgba(255,255,255,0.85)';
+                const tw = ctx.measureText(tag).width + 12;
+                ctx.beginPath();
+                ctx.roundRect(rp.x + 20 - tw / 2, rp.y - 26, tw, 18, 9);
+                ctx.fill();
+                ctx.fillStyle = '#334155';
+                ctx.fillText(tag, rp.x + 20, rp.y - 16);
+
+                if (rp.emoji && rp.emojiTime > now) {
+                    drawEmojiBubble(rp.x + 20, rp.y - 32, rp.emoji);
+                }
+            }
+
+            // Draw Local Player
+            drawCuteCharacter(
+                ctx, player.x, player.y, player.w, player.h,
+                playerConfig.shape,
+                PALETTE[playerConfig.colorIndex],
+                player.facing,
+                player.squash,
+                player.stretch,
+                Math.abs(player.vx) > 0.5 && player.grounded,
+                globalTime
+            );
+            // My name tag
+            ctx.font = 'bold 13px Jua, sans-serif';
+            ctx.textAlign = 'center';
+            const myTag = playerConfig.nickname;
+            ctx.fillStyle = 'rgba(254, 240, 138, 0.92)';
+            const myTw = ctx.measureText(myTag).width + 12;
+            ctx.beginPath();
+            ctx.roundRect(player.x + 20 - myTw / 2, player.y - 26, myTw, 18, 9);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(myTag, player.x + 20, player.y - 16);
+
+            if (player.emoji && player.emojiTime > now) {
+                drawEmojiBubble(player.x + 20, player.y - 32, player.emoji);
+            }
+
+            // Draw Particles
+            for (const pt of particles) {
+                ctx.globalAlpha = Math.max(0, pt.life);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // Draw Fireworks
+            for (const fw of fireworks) {
+                ctx.globalAlpha = Math.max(0, fw.life);
+                ctx.fillStyle = fw.color;
+                ctx.beginPath();
+                ctx.arc(fw.x, fw.y, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.restore();
+        }
+
+        function gameLoop(now) {
+            const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+            update(dt);
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            lastFrameTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

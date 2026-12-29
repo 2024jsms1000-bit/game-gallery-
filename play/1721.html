@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>달콤한 하루 카페 v2</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 귀여운 한국어 폰트 (Jua) 및 본문 폰트 (Noto Sans KR) 로드 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #FFF3EE;
+            background-image: radial-gradient(#FCD5CE 2px, transparent 2px);
+            background-size: 24px 24px;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 손님 걸어 들어오는 통통 튀는 모션 */
+        @keyframes walkInBounce {
+            0% {
+                transform: translateX(180%) translateY(0);
+                opacity: 0;
+            }
+            20% {
+                transform: translateX(130%) translateY(-16px);
+                opacity: 1;
+            }
+            40% {
+                transform: translateX(85%) translateY(0);
+            }
+            60% {
+                transform: translateX(45%) translateY(-12px);
+            }
+            80% {
+                transform: translateX(15%) translateY(0);
+            }
+            100% {
+                transform: translateX(0) translateY(0);
+                opacity: 1;
+            }
+        }
+        .animate-walk-in {
+            animation: walkInBounce 0.9s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+        /* 손님 걸어 나가는 모션 */
+        @keyframes walkOutBounce {
+            0% {
+                transform: translateX(0) translateY(0);
+                opacity: 1;
+            }
+            30% {
+                transform: translateX(-30%) translateY(-14px);
+                opacity: 0.9;
+            }
+            65% {
+                transform: translateX(-90%) translateY(0);
+                opacity: 0.6;
+            }
+            100% {
+                transform: translateX(-160%) translateY(-12px);
+                opacity: 0;
+            }
+        }
+        .animate-walk-out {
+            animation: walkOutBounce 0.65s ease-in forwards;
+            pointer-events: none;
+        }
+        /* 진상 손님 화난 흔들림 애니메이션 */
+        @keyframes angryShake {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-6deg) scale(1.03); }
+            75% { transform: rotate(6deg) scale(1.03); }
+        }
+        .animate-angry {
+            animation: angryShake 0.35s infinite ease-in-out;
+        }
+        /* 점수 떠오르는 애니메이션 */
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.8); }
+            20% { transform: translate(-50%, -22px) scale(1.25); }
+            100% { opacity: 0; transform: translate(-50%, -75px) scale(1); }
+        }
+        .animate-float-up {
+            animation: floatUp 1.05s ease-out forwards;
+            pointer-events: none;
+        }
+        /* 재료 담길 때 톡 튀는 효과 */
+        @keyframes popItem {
+            0% { transform: scale(0.4); opacity: 0; }
+            70% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-item {
+            animation: popItem 0.25s ease-out forwards;
+        }
+        /* 네온사인 반짝임 효과 */
+        @keyframes neonGlow {
+            0%, 100% { text-shadow: 0 0 6px #F472B6, 0 0 12px #F472B6, 0 0 18px #EC4899; opacity: 1; }
+            50% { text-shadow: 0 0 2px #F472B6, 0 0 6px #EC4899; opacity: 0.85; }
+        }
+        .neon-sign {
+            animation: neonGlow 2.2s infinite ease-in-out;
+        }
+        /* 고양이 마스코트 까딱거림 */
+        @keyframes catBob {
+            0%, 100% { transform: rotate(-4deg); }
+            50% { transform: rotate(4deg); }
+        }
+        .animate-cat {
+            animation: catBob 2s infinite ease-in-out;
+        }
+        /* 버튼 눌림 효과 */
+        .btn-press {
+            transition: transform 0.08s, box-shadow 0.08s;
+        }
+        .btn-press:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 0 rgba(0,0,0,0.15) !important;
+        }
+        /* 선택된 손님 강조 */
+        .customer-selected {
+            box-shadow: 0 0 0 4px #F472B6, 0 10px 20px -5px rgba(244, 114, 182, 0.45);
+            transform: translateY(-4px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center text-[#5C4033] p-0 sm:p-3">
+
+    <!-- 전체 게임 컨테이너 -->
+    <div id="game-wrapper" class="w-full max-w-4xl min-h-screen sm:min-h-[92vh] bg-[#FFFBF7] sm:rounded-3xl sm:shadow-2xl border-0 sm:border-4 border-[#FDE2D2] flex flex-col relative overflow-hidden">
+
+        <!-- 상단 상태 바 (HUD) -->
+        <header class="bg-[#FFE5D9] px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b-4 border-[#FAD2C0] z-20">
+            <!-- 왼쪽: 일차 및 하트 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="bg-white/90 px-2.5 py-1 rounded-2xl shadow-sm border border-[#FBCFE8] flex items-center gap-1">
+                    <span class="text-xs font-bold text-[#9D174D]">DAY</span>
+                    <span id="day-display" class="font-jua text-lg sm:text-xl text-[#DB2777]">1</span>
+                </div>
+                <div id="hearts-display" class="flex items-center gap-0.5 text-lg sm:text-xl" title="카페 평판">
+                    <!-- JS 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 오른쪽: 포인트, 레시피 북, 꾸미기 상점, 사운드 -->
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- 콤보 배지 -->
+                <div id="combo-badge" class="hidden bg-amber-400 text-white px-2 py-0.5 rounded-full font-jua text-xs sm:text-sm shadow-sm animate-bounce">
+                    <span id="combo-display">0</span> 콤보!
+                </div>
+                <!-- 포인트 -->
+                <div class="bg-white px-3 py-1 rounded-2xl shadow-sm border-2 border-[#FCD34D] flex items-center gap-1">
+                    <span class="text-base sm:text-lg">💰</span>
+                    <span id="score-display" class="font-jua text-lg sm:text-xl text-[#D97706]">0</span>
+                    <span class="text-xs font-bold text-[#B45309]">P</span>
+                </div>
+                <!-- 레시피 북 버튼 -->
+                <button id="recipe-btn" class="bg-[#60A5FA] hover:bg-[#3B82F6] text-white font-jua px-2.5 sm:px-3 py-1.5 rounded-xl shadow-[0_3px_0_#1D4ED8] btn-press flex items-center gap-1 text-xs sm:text-sm">
+                    <span>📖</span>
+                    <span class="hidden sm:inline">레시피 북</span>
+                </button>
+                <!-- 꾸미기 상점 버튼 -->
+                <button id="decor-btn" class="bg-[#F472B6] hover:bg-[#EC4899] text-white font-jua px-2.5 sm:px-3 py-1.5 rounded-xl shadow-[0_3px_0_#BE185D] btn-press flex items-center gap-1 text-xs sm:text-sm">
+                    <span>🛋️</span>
+                    <span class="hidden sm:inline">꾸미기</span>
+                </button>
+                <!-- 소리 버튼 -->
+                <button id="sound-btn" class="bg-white/90 hover:bg-white p-1.5 rounded-xl shadow-sm border border-[#FAD2C0] text-base btn-press" title="효과음 켜기/끄기">
+                    🔊
+                </button>
+            </div>
+        </header>
+
+        <!-- 일차 진행 게이지 -->
+        <div class="w-full h-1.5 bg-[#FCE7F3] overflow-hidden z-20">
+            <div id="day-progress-bar" class="h-full bg-gradient-to-r from-[#F9A8D4] to-[#F472B6] transition-all duration-200" style="width: 0%;"></div>
+        </div>
+
+        <!-- 메인 게임 영역 -->
+        <main class="flex-1 flex flex-col justify-between p-2.5 sm:p-4 gap-2.5 sm:gap-3 relative">
+            
+            <!-- 플로팅 점수 레이어 -->
+            <div id="floating-text-layer" class="absolute inset-0 pointer-events-none z-30 overflow-hidden"></div>
+
+            <!-- 상단: 카페 배경 & 인테리어 장식 & 손님 카운터 -->
+            <section id="cafe-scene" class="flex-1 flex flex-col justify-between bg-gradient-to-b from-[#FFF0E6] to-[#FFE1D4] rounded-3xl p-3 sm:p-4 border-2 border-[#FAD2C0] shadow-inner min-h-[250px] sm:min-h-[285px] relative overflow-hidden transition-colors duration-500">
+                
+                <!-- 벽면 인테리어 소품 레이어 -->
+                <div class="absolute inset-x-0 top-0 h-28 pointer-events-none flex items-start justify-between px-4 pt-3 z-0">
+                    <!-- 창밖 풍경 (구매 시 표시) -->
+                    <div id="decor-window" class="hidden bg-sky-200/90 border-4 border-[#FFF8F0] rounded-2xl w-24 sm:w-32 h-16 sm:h-20 shadow-inner flex flex-col items-center justify-center overflow-hidden">
+                        <div class="flex items-center gap-1 text-lg sm:text-xl">☀️☁️</div>
+                        <div class="text-xs sm:text-sm -mt-1">🌳🌸🌳</div>
+                    </div>
+                    <!-- 네온사인 (구매 시 표시) -->
+                    <div id="decor-neon" class="hidden mx-auto bg-[#4A314D]/90 px-3 py-1 rounded-xl border-2 border-[#F472B6] shadow-md">
+                        <span class="font-jua text-sm sm:text-lg text-[#FCE7F3] neon-sign tracking-wider">OPEN ☕</span>
+                    </div>
+                    <!-- 벽걸이 시계 (구매 시 표시) -->
+                    <div id="decor-clock" class="hidden bg-white border-4 border-[#DDB892] rounded-full w-11 h-11 sm:w-14 sm:h-14 shadow-md flex items-center justify-center text-2xl sm:text-3xl">
+                        🕰️
+                    </div>
+                </div>
+
+                <!-- 안내 배지 -->
+                <div class="relative z-10 flex items-center justify-between">
+                    <span class="text-[11px] sm:text-xs font-bold text-[#9C6644] bg-white/75 px-2.5 py-1 rounded-full shadow-sm">
+                        ✨ 손님을 클릭한 뒤 재료를 조합해 서빙하세요!
+                    </span>
+                </div>
+
+                <!-- 손님들이 서는 카운터 슬롯 (3칸) -->
+                <div id="customers-container" class="relative z-10 grid grid-cols-3 gap-2 sm:gap-4 mt-4 items-end min-h-[165px]">
+                    <!-- JS로 동적 렌더링 -->
+                </div>
+
+                <!-- 카운터 테이블 장식 (우드 테이블 업그레이드 시 색상 변경) -->
+                <div id="cafe-counter-bar" class="relative z-10 -mx-3 sm:-mx-4 -mb-3 sm:-mb-4 mt-2 h-8 bg-[#E6CCB2] border-t-4 border-[#DDB892] flex items-center justify-between px-4 transition-colors duration-500">
+                    <!-- 화분 (구매 시 표시) -->
+                    <div id="decor-plant" class="hidden -mt-7 text-3xl sm:text-4xl drop-shadow-sm" title="감성 화분">🪴</div>
+                    <div class="flex-1"></div>
+                    <!-- 고양이 마스코트 (구매 시 표시) -->
+                    <div id="decor-cat" class="hidden -mt-8 text-3xl sm:text-4xl drop-shadow-sm animate-cat" title="복을 부르는 고양이">🐱</div>
+                </div>
+            </section>
+
+            <!-- 중단: 믹싱 볼(컵) 작업대 & 진상 대처 버튼 -->
+            <section class="bg-white rounded-2xl p-2.5 sm:p-3 border-2 border-[#E6CCB2] shadow-sm flex flex-col md:flex-row items-center justify-between gap-2.5">
+                
+                <!-- 믹싱 볼 (선택된 재료들이 담기는 곳) -->
+                <div class="flex items-center gap-2.5 w-full md:w-auto flex-1 min-w-0">
+                    <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#FFF5F0] border-2 border-[#FBCFE8] flex items-center justify-center text-2xl shrink-0 shadow-inner">
+                        🥣
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between mb-1">
+                            <span id="mixing-title" class="font-jua text-xs sm:text-sm text-[#7F5539] truncate">재료를 클릭해 담아보세요!</span>
+                            <span id="mixing-count" class="text-[11px] font-bold text-[#DB2777]">0 / 4</span>
+                        </div>
+                        <div id="mixing-bowl" class="h-10 bg-[#FFF8F5] border-2 border-dashed border-[#FAD2C0] rounded-xl px-2 flex items-center gap-1.5 overflow-x-auto">
+                            <span class="text-xs text-[#DDB892] font-medium">믹싱 볼이 비어있어요</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 액션 버튼들 (제조하기 / 비우기 / 진상 대처) -->
+                <div class="flex flex-wrap items-center gap-1.5 w-full md:w-auto justify-end">
+                    <button id="btn-clear-mix" class="bg-[#E5E7EB] hover:bg-[#D1D5DB] text-[#4B5563] font-jua px-3 py-2 rounded-xl shadow-[0_3px_0_#9CA3AF] btn-press text-xs sm:text-sm flex items-center gap-1">
+                        <span>🗑️</span> 비우기
+                    </button>
+                    <button id="btn-craft-serve" class="bg-[#10B981] hover:bg-[#059669] text-white font-jua px-4 py-2 rounded-xl shadow-[0_3px_0_#047857] btn-press text-xs sm:text-sm flex items-center gap-1">
+                        <span>✨</span> 제조하기!
+                    </button>
+
+                    <!-- 구분선 -->
+                    <div class="hidden sm:block w-px h-7 bg-[#E6CCB2] mx-0.5"></div>
+
+                    <!-- 진상 손님 특수 버튼 -->
+                    <div id="special-actions" class="flex items-center gap-1.5 opacity-40 pointer-events-none transition-opacity">
+                        <button id="btn-serve-cookie" class="bg-[#FBBF24] hover:bg-[#F59E0B] text-white font-jua px-2.5 sm:px-3 py-2 rounded-xl shadow-[0_3px_0_#B45309] btn-press text-xs sm:text-sm flex items-center gap-1" title="진상 손님에게 무료 쿠키 서비스">
+                            <span>🍪</span> 서비스 주기
+                        </button>
+                        <button id="btn-kick-out" class="bg-[#FB7185] hover:bg-[#F43F5E] text-white font-jua px-2.5 sm:px-3 py-2 rounded-xl shadow-[0_3px_0_#BE123C] btn-press text-xs sm:text-sm flex items-center gap-1" title="진상 손님 정중히 내보내기">
+                            <span>🚪</span> 정중히 내보내기
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 하단: 재료 트레이 (9종 재료 직접 클릭) -->
+            <section class="bg-[#FFE5D9]/60 rounded-3xl p-2.5 sm:p-3 border-2 border-[#FAD2C0]">
+                <div class="flex items-center justify-between mb-1.5 px-1">
+                    <h3 class="font-jua text-xs sm:text-sm text-[#7F5539] flex items-center gap-1">
+                        <span>🧺</span> 신선한 재료 트레이 (클릭해서 믹싱 볼에 담기)
+                    </h3>
+                </div>
+                <div id="ingredients-grid" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5 sm:gap-2">
+                    <!-- JS로 9개 재료 버튼 생성 -->
+                </div>
+            </section>
+        </main>
+
+        <!-- 시작 화면 오버레이 -->
+        <div id="start-overlay" class="absolute inset-0 bg-[#FFF5F0]/95 backdrop-blur-sm z-40 flex flex-col items-center justify-center p-6 text-center">
+            <div class="text-6xl sm:text-7xl mb-3 animate-bounce">☕🍓🍰</div>
+            <h1 class="font-jua text-4xl sm:text-5xl text-[#D97706] drop-shadow-sm mb-2">달콤한 하루 카페 v2</h1>
+            <p class="text-[#7F5539] font-medium mb-6 max-w-md text-sm sm:text-base leading-relaxed">
+                재료를 직접 조합해 음료와 디저트를 만들어 보세요!<br>
+                화난 <span class="text-[#E11D48] font-bold">😡 진상 손님</span>은 <span class="bg-amber-100 px-1.5 py-0.5 rounded font-bold">🍪 서비스</span>나 <span class="bg-rose-100 px-1.5 py-0.5 rounded font-bold">🚪 내보내기</span>로 해결하고,<br>
+                모은 포인트로 <span class="text-[#DB2777] font-bold">🛋️ 예쁜 소품</span>을 사서 카페를 꾸며보세요!
+            </p>
+            <button id="start-btn" class="bg-[#F472B6] hover:bg-[#EC4899] text-white font-jua text-2xl px-10 py-4 rounded-2xl shadow-[0_6px_0_#BE185D] btn-press transition-transform hover:scale-105">
+                카페 오픈하기!
+            </button>
+        </div>
+
+        <!-- 레시피 북 모달 -->
+        <div id="recipe-modal" class="hidden absolute inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+            <div class="bg-[#FFFBF7] w-full max-w-md max-h-[85vh] flex flex-col rounded-3xl p-5 border-4 border-[#BFDBFE] shadow-2xl">
+                <div class="flex items-center justify-between mb-3 border-b-2 border-[#DBEAFE] pb-2.5">
+                    <h2 class="font-jua text-2xl text-[#2563EB] flex items-center gap-2">
+                        <span>📖</span> 카페 레시피 북
+                    </h2>
+                    <button id="recipe-close-btn" class="w-8 h-8 rounded-full bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#1E40AF] font-bold flex items-center justify-center btn-press">✕</button>
+                </div>
+                <div id="recipe-list" class="overflow-y-auto space-y-2.5 pr-1 flex-1">
+                    <!-- JS 렌더링 -->
+                </div>
+                <p class="text-xs text-center text-[#6B7280] mt-3">※ 재료 순서는 상관없이 모두 담고 '제조하기'를 누르세요!</p>
+            </div>
+        </div>
+
+        <!-- 인테리어 꾸미기 상점 모달 -->
+        <div id="decor-modal" class="hidden absolute inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+            <div class="bg-[#FFFBF7] w-full max-w-md max-h-[85vh] flex flex-col rounded-3xl p-5 border-4 border-[#FBCFE8] shadow-2xl">
+                <div class="flex items-center justify-between mb-3 border-b-2 border-[#FCE7F3] pb-2.5">
+                    <h2 class="font-jua text-2xl text-[#DB2777] flex items-center gap-2">
+                        <span>🛋️</span> 카페 꾸미기 상점
+                    </h2>
+                    <button id="decor-close-btn" class="w-8 h-8 rounded-full bg-[#FCE7F3] hover:bg-[#FBCFE8] text-[#9D174D] font-bold flex items-center justify-center btn-press">✕</button>
+                </div>
+                <div id="decor-list" class="overflow-y-auto space-y-2.5 pr-1 flex-1">
+                    <!-- JS 렌더링 -->
+                </div>
+                <p class="text-xs text-center text-[#9C6644] mt-3">※ 상점을 열면 게임 시간이 잠시 멈춥니다.</p>
+            </div>
+        </div>
+
+        <!-- 게임 오버 모달 -->
+        <div id="gameover-modal" class="hidden absolute inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-[#FFFBF7] w-full max-w-sm rounded-3xl p-6 border-4 border-[#FDA4AF] shadow-2xl text-center">
+                <div class="text-6xl mb-3">😢</div>
+                <h2 class="font-jua text-3xl text-[#E11D48] mb-2">오늘의 영업 종료</h2>
+                <p class="text-[#7F5539] text-sm mb-5">카페 평판이 모두 떨어졌어요.<br>레시피를 확인하고 다시 도전해 보세요!</p>
+                <div class="bg-[#FFF1EB] rounded-2xl p-4 mb-5 border-2 border-[#FAD2C0] space-y-2">
+                    <div class="flex justify-between items-center text-sm font-bold text-[#7F5539]">
+                        <span>영업 일수</span>
+                        <span id="final-day" class="font-jua text-lg text-[#DB2777]">1일차</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm font-bold text-[#7F5539]">
+                        <span>총 매출 포인트</span>
+                        <span id="final-score" class="font-jua text-2xl text-[#D97706]">0 P</span>
+                    </div>
+                </div>
+                <button id="restart-btn" class="w-full bg-[#10B981] hover:bg-[#059669] text-white font-jua text-xl py-3.5 rounded-2xl shadow-[0_5px_0_#047857] btn-press">
+                    🔄 다시 오픈하기
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * ==========================================
+         * 1. 사운드 매니저 (Web Audio API)
+         * ==========================================
+         */
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+            }
+            toggle() {
+                this.enabled = !this.enabled;
+                return this.enabled;
+            }
+            playTone(freq, type, duration, vol = 0.08) {
+                if (!this.enabled) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+            pop() { this.playTone(620, 'sine', 0.08, 0.08); }
+            click() { this.playTone(460, 'sine', 0.06, 0.06); }
+            coin() {
+                if (!this.enabled) return;
+                this.init();
+                this.playTone(987.77, 'sine', 0.1, 0.1);
+                setTimeout(() => this.playTone(1318.51, 'sine', 0.22, 0.12), 75);
+            }
+            angry() {
+                if (!this.enabled) return;
+                this.init();
+                this.playTone(230, 'sawtooth', 0.12, 0.07);
+                setTimeout(() => this.playTone(185, 'sawtooth', 0.2, 0.07), 120);
+            }
+            fail() {
+                if (!this.enabled) return;
+                this.init();
+                this.playTone(280, 'triangle', 0.15, 0.1);
+                setTimeout(() => this.playTone(190, 'triangle', 0.25, 0.1), 130);
+            }
+            upgrade() {
+                if (!this.enabled) return;
+                this.init();
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 'sine', 0.16, 0.08), i * 65);
+                });
+            }
+        }
+        const sound = new SoundManager();
+
+        /**
+         * ==========================================
+         * 2. 재료, 레시피, 인테리어 데이터
+         * ==========================================
+         */
+        const INGREDIENTS = [
+            { id: 'espresso', name: '에스프레소', icon: '☕', bg: 'bg-[#EDE0D4] border-[#DDB892]' },
+            { id: 'milk', name: '우유', icon: '🥛', bg: 'bg-[#F8FAFC] border-[#CBD5E1]' },
+            { id: 'ice', name: '얼음', icon: '🧊', bg: 'bg-[#E0F2FE] border-[#7DD3FC]' },
+            { id: 'water', name: '물', icon: '💧', bg: 'bg-[#EFF6FF] border-[#93C5FD]' },
+            { id: 'choco', name: '초코시럽', icon: '🍫', bg: 'bg-[#F5EBE0] border-[#B08968]' },
+            { id: 'cream', name: '생크림', icon: '🍦', bg: 'bg-[#FFFBEB] border-[#FDE68A]' },
+            { id: 'bread', name: '빵', icon: '🍞', bg: 'bg-[#FFEDD5] border-[#FDBA74]' },
+            { id: 'cheese', name: '치즈', icon: '🧀', bg: 'bg-[#FEF9C3] border-[#FACC15]' },
+            { id: 'strawberry', name: '딸기', icon: '🍓', bg: 'bg-[#FCE7F3] border-[#F9A8D4]' }
+        ];
+
+        const RECIPES = [
+            { id: 'ice_americano', name: '아이스 아메리카노', icon: '🥤', price: 1000, ingredients: ['espresso', 'water', 'ice'] },
+            { id: 'cafe_latte', name: '카페라떼', icon: '☕', price: 1200, ingredients: ['espresso', 'milk'] },
+            { id: 'choco_latte', name: '초코 라떼', icon: '🍫', price: 1400, ingredients: ['choco', 'milk', 'ice'] },
+            { id: 'strawberry_milk', name: '딸기 우유', icon: '🍓', price: 1500, ingredients: ['strawberry', 'milk', 'ice'] },
+            { id: 'einspanner', name: '아인슈페너', icon: '🍨', price: 1600, ingredients: ['espresso', 'water', 'cream'] },
+            { id: 'cheese_cake', name: '치즈케이크', icon: '🍰', price: 1800, ingredients: ['bread', 'cheese'] },
+            { id: 'berry_cake', name: '딸기 생크림케이크', icon: '🎂', price: 2000, ingredients: ['bread', 'cream', 'strawberry'] }
+        ];
+
+        const DECOR_ITEMS = [
+            { id: 'plant', name: '감성 화분', icon: '🪴', cost: 2000, desc: '카운터 왼쪽에 싱그러운 화분을 배치합니다.', bought: false },
+            { id: 'clock', name: '빈티지 시계', icon: '🕰️', cost: 2500, desc: '벽면에 귀여운 벽걸이 시계를 겁니다.', bought: false },
+            { id: 'neon', name: 'OPEN 네온사인', icon: '💡', cost: 3500, desc: '반짝이는 네온사인으로 카페 분위기를 살립니다.', bought: false },
+            { id: 'window', name: '창밖 풍경', icon: '🪟', cost: 4500, desc: '햇살 가득한 벚꽃 창문을 추가합니다.', bought: false },
+            { id: 'cat', name: '고양이 마스코트', icon: '🐱', cost: 5500, desc: '카운터 위에 귀여운 고양이가 앉습니다.', bought: false },
+            { id: 'wood_table', name: '고급 우드 테이블', icon: '🪵', cost: 6500, desc: '카운터가 고급 월넛 우드 톤으로 바뀝니다.', bought: false }
+        ];
+
+        const NORMAL_AVATARS = ['😊', '😄', '🥰', '😎', '🤓', '🥳', '🐻', '🐰', '🐶'];
+        const KAREN_AVATARS = ['😡', '🤬', '😤', '👿'];
+        const KAREN_QUOTES = [
+            '아이스인데 뜨겁게 줘!',
+            '빨리 안 주고 뭐해요!',
+            '공짜로 주면 안 돼요?',
+            '단골인데 할인해줘요!',
+            '얼음 3개만 빼주세요!'
+        ];
+
+        /**
+         * ==========================================
+         * 3. 게임 상태 변수
+         * ==========================================
+         */
+        let gameState = {
+            isRunning: false,
+            isPaused: false,
+            score: 0,
+            combo: 0,
+            hearts: 4,
+            maxHearts: 4,
+            day: 1,
+            dayTime: 0,
+            dayDuration: 35,
+            customers: [null, null, null],
+            selectedSlot: null,
+            mixing: [], // 현재 믹싱 볼에 담긴 재료 ID 배열
+            spawnTimer: 0,
+            lastTimestamp: 0,
+            nextId: 1
+        };
+
+        // DOM 요소
+        const elDay = document.getElementById('day-display');
+        const elHearts = document.getElementById('hearts-display');
+        const elComboBadge = document.getElementById('combo-badge');
+        const elCombo = document.getElementById('combo-display');
+        const elScore = document.getElementById('score-display');
+        const elDayProgress = document.getElementById('day-progress-bar');
+        const elCustomersContainer = document.getElementById('customers-container');
+        const elMixingBowl = document.getElementById('mixing-bowl');
+        const elMixingTitle = document.getElementById('mixing-title');
+        const elMixingCount = document.getElementById('mixing-count');
+        const elSpecialActions = document.getElementById('special-actions');
+        const elFloatingLayer = document.getElementById('floating-text-layer');
+
+        /**
+         * ==========================================
+         * 4. UI 초기화 및 렌더링
+         * ==========================================
+         */
+        function initIngredients() {
+            const grid = document.getElementById('ingredients-grid');
+            grid.innerHTML = '';
+            INGREDIENTS.forEach(ing => {
+                const btn = document.createElement('button');
+                btn.className = `${ing.bg} border-2 rounded-2xl p-1.5 sm:p-2 flex flex-col items-center justify-center shadow-[0_3px_0_rgba(0,0,0,0.08)] btn-press hover:brightness-95 transition-all`;
+                btn.innerHTML = `
+                    <span class="text-xl sm:text-2xl">${ing.icon}</span>
+                    <span class="font-jua text-[11px] sm:text-xs text-[#5C4033] mt-0.5 truncate w-full text-center">${ing.name}</span>
+                `;
+                btn.addEventListener('click', () => addIngredient(ing.id));
+                grid.appendChild(btn);
+            });
+        }
+
+        function addIngredient(id) {
+            if (!gameState.isRunning || gameState.isPaused) return;
+            if (gameState.mixing.length >= 4) {
+                sound.fail();
+                spawnFloatingText('최대 4개까지 담을 수 있어요!', 'text-amber-600', 1);
+                return;
+            }
+            gameState.mixing.push(id);
+            sound.pop();
+            renderMixingBowl();
+        }
+
+        function renderMixingBowl() {
+            elMixingCount.textContent = `${gameState.mixing.length} / 4`;
+            if (gameState.mixing.length === 0) {
+                elMixingBowl.innerHTML = '<span class="text-xs text-[#DDB892] font-medium">믹싱 볼이 비어있어요</span>';
+                elMixingTitle.textContent = '재료를 클릭해 담아보세요!';
+                return;
+            }
+            elMixingBowl.innerHTML = '';
+            gameState.mixing.forEach(id => {
+                const ing = INGREDIENTS.find(i => i.id === id);
+                const chip = document.createElement('span');
+                chip.className = 'inline-flex items-center gap-0.5 bg-white border border-[#FBCFE8] px-2 py-0.5 rounded-lg text-xs font-bold shadow-sm shrink-0 animate-pop-item';
+                chip.innerHTML = `<span class="text-base">${ing.icon}</span> ${ing.name}`;
+                elMixingBowl.appendChild(chip);
+            });
+            elMixingTitle.textContent = '준비가 되면 [제조하기!]를 누르세요';
+        }
+
+        function updateHUD() {
+            elDay.textContent = gameState.day;
+            elScore.textContent = gameState.score.toLocaleString();
+            elHearts.innerHTML = '';
+            for (let i = 0; i < gameState.maxHearts; i++) {
+                const span = document.createElement('span');
+                span.textContent = i < gameState.hearts ? '❤️' : '🤍';
+                elHearts.appendChild(span);
+            }
+            if (gameState.combo >= 2) {
+                elComboBadge.classList.remove('hidden');
+                elCombo.textContent = gameState.combo;
+            } else {
+                elComboBadge.classList.add('hidden');
+            }
+            elDayProgress.style.width = `${Math.min(100, (gameState.dayTime / gameState.dayDuration) * 100)}%`;
+        }
+
+        function spawnFloatingText(text, colorClass = 'text-emerald-600', slotIndex = 1) {
+            const div = document.createElement('div');
+            div.className = `absolute font-jua text-lg sm:text-2xl ${colorClass} drop-shadow-[0_2px_2px_rgba(255,255,255,0.95)] animate-float-up whitespace-nowrap`;
+            div.textContent = text;
+            const lefts = ['20%', '50%', '80%'];
+            div.style.left = lefts[slotIndex] || '50%';
+            div.style.top = '30%';
+            elFloatingLayer.appendChild(div);
+            setTimeout(() => div.remove(), 1050);
+        }
+
+        /**
+         * ==========================================
+         * 5. 손님 생성, 걷기 모션, 선택 로직
+         * ==========================================
+         */
+        function spawnCustomer() {
+            const emptySlots = gameState.customers
+                .map((c, idx) => c === null ? idx : -1)
+                .filter(idx => idx !== -1);
+            if (emptySlots.length === 0) return;
+
+            const slot = emptySlots[Math.floor(Math.random() * emptySlots.length)];
+            const karenChance = Math.min(0.35, 0.18 + (gameState.day - 1) * 0.03);
+            const isKaren = Math.random() < karenChance;
+
+            if (isKaren) {
+                gameState.customers[slot] = {
+                    id: gameState.nextId++,
+                    isKaren: true,
+                    isLeaving: false,
+                    isNew: true,
+                    avatar: KAREN_AVATARS[Math.floor(Math.random() * KAREN_AVATARS.length)],
+                    quote: KAREN_QUOTES[Math.floor(Math.random() * KAREN_QUOTES.length)],
+                    order: null,
+                    patience: 100,
+                    maxTime: Math.max(9, 13 - gameState.day * 0.4)
+                };
+                sound.angry();
+            } else {
+                const recipe = RECIPES[Math.floor(Math.random() * RECIPES.length)];
+                gameState.customers[slot] = {
+                    id: gameState.nextId++,
+                    isKaren: false,
+                    isLeaving: false,
+                    isNew: true,
+                    avatar: NORMAL_AVATARS[Math.floor(Math.random() * NORMAL_AVATARS.length)],
+                    order: recipe,
+                    patience: 100,
+                    maxTime: Math.max(15, 22 - gameState.day * 0.6)
+                };
+            }
+
+            if (gameState.selectedSlot === null) {
+                gameState.selectedSlot = slot;
+            }
+            updateSpecialActions();
+            renderCustomers();
+
+            // 걸어오는 애니메이션 완료 후 isNew 해제
+            setTimeout(() => {
+                if (gameState.customers[slot]) {
+                    gameState.customers[slot].isNew = false;
+                }
+            }, 950);
+        }
+
+        function removeCustomerWithWalk(slot) {
+            const c = gameState.customers[slot];
+            if (!c || c.isLeaving) return;
+            c.isLeaving = true;
+            renderCustomers();
+            setTimeout(() => {
+                gameState.customers[slot] = null;
+                if (gameState.selectedSlot === slot) {
+                    const next = gameState.customers.findIndex(x => x !== null && !x.isLeaving);
+                    gameState.selectedSlot = next !== -1 ? next : null;
+                }
+                updateSpecialActions();
+                renderCustomers();
+            }, 620);
+        }
+
+        function selectSlot(slot) {
+            const c = gameState.customers[slot];
+            if (!c || c.isLeaving) return;
+            gameState.selectedSlot = slot;
+            sound.click();
+            updateSpecialActions();
+            renderCustomers();
+        }
+
+        function updateSpecialActions() {
+            const selected = gameState.selectedSlot !== null ? gameState.customers[gameState.selectedSlot] : null;
+            if (selected && selected.isKaren && !selected.isLeaving) {
+                elSpecialActions.classList.remove('opacity-40', 'pointer-events-none');
+            } else {
+                elSpecialActions.classList.add('opacity-40', 'pointer-events-none');
+            }
+        }
+
+        function renderCustomers() {
+            elCustomersContainer.innerHTML = '';
+            gameState.customers.forEach((c, idx) => {
+                const slotWrap = document.createElement('div');
+                slotWrap.className = 'flex flex-col items-center justify-end h-full';
+
+                if (!c) {
+                    slotWrap.innerHTML = `
+                        <div class="w-full max-w-[145px] h-[125px] rounded-2xl border-2 border-dashed border-[#E6CCB2] bg-white/30 flex items-center justify-center text-[#DDB892] text-xs font-bold">
+                            대기 중...
+                        </div>
+                    `;
+                } else {
+                    const isSelected = gameState.selectedSlot === idx && !c.isLeaving;
+                    const patienceColor = c.patience > 50 ? 'bg-emerald-400' : c.patience > 25 ? 'bg-amber-400' : 'bg-rose-500';
+                    const walkClass = c.isLeaving ? 'animate-walk-out' : (c.isNew ? 'animate-walk-in' : '');
+
+                    const card = document.createElement('div');
+                    card.className = `w-full max-w-[165px] bg-white rounded-2xl p-2 sm:p-2.5 border-2 ${c.isKaren ? 'border-rose-400 bg-rose-50' : 'border-[#FAD2C0]'} shadow-md flex flex-col items-center cursor-pointer transition-all relative ${walkClass} ${isSelected ? 'customer-selected' : ''}`;
+                    card.onclick = () => selectSlot(idx);
+
+                    let bubble = '';
+                    if (c.isKaren) {
+                        bubble = `
+                            <div class="bg-rose-500 text-white text-[10px] sm:text-xs font-bold px-2 py-1 rounded-xl mb-1 text-center leading-tight w-full shadow-sm">
+                                ${c.quote}
+                            </div>
+                        `;
+                    } else {
+                        const ingIcons = c.order.ingredients.map(i => INGREDIENTS.find(x => x.id === i).icon).join(' ');
+                        bubble = `
+                            <div class="bg-[#FFF5F0] border border-[#FBCFE8] px-1.5 py-1 rounded-xl mb-1 w-full text-center shadow-sm">
+                                <div class="font-jua text-xs sm:text-sm text-[#5C4033] truncate">${c.order.icon} ${c.order.name}</div>
+                                <div class="text-[11px] sm:text-xs mt-0.5 tracking-tighter">${ingIcons}</div>
+                            </div>
+                        `;
+                    }
+
+                    card.innerHTML = `
+                        ${c.isKaren ? '<span class="absolute -top-2 -right-1.5 bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shadow">진상!</span>' : ''}
+                        ${bubble}
+                        <div class="text-4xl sm:text-5xl my-0.5 ${c.isKaren ? 'animate-angry' : ''}">${c.avatar}</div>
+                        <div class="w-full h-2 bg-gray-200 rounded-full overflow-hidden mt-1 border border-gray-300">
+                            <div class="h-full ${patienceColor} transition-all duration-100" style="width: ${Math.max(0, c.patience)}%"></div>
+                        </div>
+                    `;
+                    slotWrap.appendChild(card);
+                }
+                elCustomersContainer.appendChild(slotWrap);
+            });
+        }
+
+        /**
+         * ==========================================
+         * 6. 제조하기 / 비우기 / 진상 대처 로직
+         * ==========================================
+         */
+        function arraysMatchUnordered(a, b) {
+            if (a.length !== b.length) return false;
+            const s1 = [...a].sort();
+            const s2 = [...b].sort();
+            return s1.every((v, i) => v === s2[i]);
+        }
+
+        document.getElementById('btn-clear-mix').addEventListener('click', () => {
+            if (!gameState.isRunning || gameState.isPaused) return;
+            gameState.mixing = [];
+            sound.click();
+            renderMixingBowl();
+        });
+
+        document.getElementById('btn-craft-serve').addEventListener('click', () => {
+            if (!gameState.isRunning || gameState.isPaused) return;
+            if (gameState.mixing.length === 0) {
+                spawnFloatingText('재료를 먼저 담아주세요!', 'text-amber-600', 1);
+                return;
+            }
+            const slot = gameState.selectedSlot;
+            const customer = slot !== null ? gameState.customers[slot] : null;
+            if (!customer || customer.isLeaving) {
+                spawnFloatingText('손님을 먼저 선택하세요!', 'text-amber-600', 1);
+                return;
+            }
+            if (customer.isKaren) {
+                spawnFloatingText('진상 손님은 특수 버튼으로!', 'text-rose-500', slot);
+                sound.angry();
+                return;
+            }
+
+            if (arraysMatchUnordered(gameState.mixing, customer.order.ingredients)) {
+                // 성공!
+                gameState.combo++;
+                const bonus = Math.min(800, (gameState.combo - 1) * 150);
+                const earned = customer.order.price + bonus;
+                gameState.score += earned;
+                gameState.mixing = [];
+                renderMixingBowl();
+                sound.coin();
+                spawnFloatingText(`+${earned.toLocaleString()}P`, 'text-emerald-600', slot);
+                if (gameState.combo >= 2) {
+                    setTimeout(() => spawnFloatingText(`${gameState.combo} 콤보!`, 'text-amber-500', slot), 180);
+                }
+                removeCustomerWithWalk(slot);
+                updateHUD();
+            } else {
+                // 실패!
+                sound.fail();
+                gameState.combo = 0;
+                customer.patience = Math.max(5, customer.patience - 18);
+                gameState.mixing = [];
+                renderMixingBowl();
+                spawnFloatingText('레시피가 틀렸어요! 💦', 'text-rose-500', slot);
+                updateHUD();
+            }
+        });
+
+        // 진상 대처: 쿠키 서비스 주기
+        document.getElementById('btn-serve-cookie').addEventListener('click', () => {
+            if (!gameState.isRunning || gameState.isPaused) return;
+            const slot = gameState.selectedSlot;
+            const c = gameState.customers[slot];
+            if (!c || !c.isKaren || c.isLeaving) return;
+
+            sound.coin();
+            gameState.combo++;
+            const bonus = 800;
+            gameState.score += bonus;
+            spawnFloatingText(`감동! +${bonus}P 🍪`, 'text-pink-500', slot);
+            removeCustomerWithWalk(slot);
+            updateHUD();
+        });
+
+        // 진상 대처: 정중히 내보내기
+        document.getElementById('btn-kick-out').addEventListener('click', () => {
+            if (!gameState.isRunning || gameState.isPaused) return;
+            const slot = gameState.selectedSlot;
+            const c = gameState.customers[slot];
+            if (!c || !c.isKaren || c.isLeaving) return;
+
+            sound.click();
+            const bonus = 400;
+            gameState.score += bonus;
+            spawnFloatingText(`평화 해결! +${bonus}P 🚪`, 'text-sky-600', slot);
+            removeCustomerWithWalk(slot);
+            updateHUD();
+        });
+
+        /**
+         * ==========================================
+         * 7. 레시피 북 & 인테리어 꾸미기 상점
+         * ==========================================
+         */
+        const recipeModal = document.getElementById('recipe-modal');
+        const decorModal = document.getElementById('decor-modal');
+
+        function renderRecipes() {
+            const list = document.getElementById('recipe-list');
+            list.innerHTML = '';
+            RECIPES.forEach(r => {
+                const ingHTML = r.ingredients.map(id => {
+                    const i = INGREDIENTS.find(x => x.id === id);
+                    return `<span class="bg-white border border-[#BFDBFE] px-2 py-0.5 rounded-lg text-xs font-bold">${i.icon} ${i.name}</span>`;
+                }).join(' <span class="text-[#93C5FD] font-bold">+</span> ');
+
+                const item = document.createElement('div');
+                item.className = 'bg-[#EFF6FF] p-3 rounded-2xl border-2 border-[#DBEAFE] flex flex-col gap-1.5';
+                item.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-jua text-base text-[#1E3A8A]">${r.icon} ${r.name}</span>
+                        <span class="font-jua text-sm text-[#D97706]">${r.price.toLocaleString()}P</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1">${ingHTML}</div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function applyDecorVisuals() {
+            DECOR_ITEMS.forEach(d => {
+                if (d.id === 'wood_table') {
+                    const bar = document.getElementById('cafe-counter-bar');
+                    if (d.bought) {
+                        bar.className = 'relative z-10 -mx-3 sm:-mx-4 -mb-3 sm:-mb-4 mt-2 h-8 bg-[#8D5B4C] border-t-4 border-[#5C3A21] flex items-center justify-between px-4 transition-colors duration-500';
+                    } else {
+                        bar.className = 'relative z-10 -mx-3 sm:-mx-4 -mb-3 sm:-mb-4 mt-2 h-8 bg-[#E6CCB2] border-t-4 border-[#DDB892] flex items-center justify-between px-4 transition-colors duration-500';
+                    }
+                } else {
+                    const el = document.getElementById(`decor-${d.id}`);
+                    if (el) el.classList.toggle('hidden', !d.bought);
+                }
+            });
+        }
+
+        function renderDecorShop() {
+            const list = document.getElementById('decor-list');
+            list.innerHTML = '';
+            DECOR_ITEMS.forEach(d => {
+                const canAfford = gameState.score >= d.cost && !d.bought;
+                const row = document.createElement('div');
+                row.className = 'bg-white p-3 rounded-2xl border-2 border-[#FCE7F3] flex items-center justify-between gap-2.5 shadow-sm';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-11 h-11 rounded-xl bg-[#FFF5F0] flex items-center justify-center text-2xl shrink-0">${d.icon}</div>
+                        <div class="min-w-0">
+                            <div class="font-jua text-base text-[#5C4033]">${d.name}</div>
+                            <div class="text-xs text-[#9C6644]">${d.desc}</div>
+                        </div>
+                    </div>
+                    <button ${!canAfford ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-jua text-xs sm:text-sm shrink-0 btn-press ${d.bought ? 'bg-pink-100 text-pink-500 cursor-default' : canAfford ? 'bg-[#F472B6] hover:bg-[#EC4899] text-white shadow-[0_3px_0_#BE185D]' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}">
+                        ${d.bought ? '배치됨 ✓' : `${d.cost.toLocaleString()}P`}
+                    </button>
+                `;
+                const btn = row.querySelector('button');
+                if (canAfford) {
+                    btn.addEventListener('click', () => {
+                        gameState.score -= d.cost;
+                        d.bought = true;
+                        sound.upgrade();
+                        applyDecorVisuals();
+                        updateHUD();
+                        renderDecorShop();
+                    });
+                }
+                list.appendChild(row);
+            });
+        }
+
+        document.getElementById('recipe-btn').addEventListener('click', () => {
+            if (!gameState.isRunning) return;
+            gameState.isPaused = true;
+            sound.click();
+            renderRecipes();
+            recipeModal.classList.remove('hidden');
+        });
+        document.getElementById('recipe-close-btn').addEventListener('click', () => {
+            recipeModal.classList.add('hidden');
+            gameState.isPaused = false;
+            gameState.lastTimestamp = performance.now();
+            sound.click();
+        });
+        document.getElementById('decor-btn').addEventListener('click', () => {
+            if (!gameState.isRunning) return;
+            gameState.isPaused = true;
+            sound.click();
+            renderDecorShop();
+            decorModal.classList.remove('hidden');
+        });
+        document.getElementById('decor-close-btn').addEventListener('click', () => {
+            decorModal.classList.add('hidden');
+            gameState.isPaused = false;
+            gameState.lastTimestamp = performance.now();
+            sound.click();
+        });
+
+        /**
+         * ==========================================
+         * 8. 메인 게임 루프
+         * ==========================================
+         */
+        function gameLoop(timestamp) {
+            if (!gameState.isRunning) return;
+            if (!gameState.lastTimestamp) gameState.lastTimestamp = timestamp;
+            const dt = (timestamp - gameState.lastTimestamp) / 1000;
+            gameState.lastTimestamp = timestamp;
+
+            if (!gameState.isPaused) {
+                gameState.dayTime += dt;
+                if (gameState.dayTime >= gameState.dayDuration) {
+                    gameState.dayTime = 0;
+                    gameState.day++;
+                    sound.upgrade();
+                    spawnFloatingText(`☀️ DAY ${gameState.day} 시작!`, 'text-pink-500', 1);
+                }
+
+                gameState.spawnTimer -= dt;
+                if (gameState.spawnTimer <= 0) {
+                    spawnCustomer();
+                    gameState.spawnTimer = Math.max(2.8, 4.8 - gameState.day * 0.2) + Math.random() * 1.5;
+                }
+
+                gameState.customers.forEach((c, idx) => {
+                    if (!c || c.isLeaving) return;
+                    c.patience -= (100 / c.maxTime) * dt;
+                    if (c.patience <= 0) {
+                        gameState.hearts--;
+                        gameState.combo = 0;
+                        sound.fail();
+                        spawnFloatingText(c.isKaren ? '진상 폭발! -1❤️' : '화나서 떠남! -1❤️', 'text-rose-600', idx);
+                        removeCustomerWithWalk(idx);
+                        if (gameState.hearts <= 0) {
+                            endGame();
+                        }
+                    }
+                });
+
+                updateHUD();
+                renderCustomers();
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            sound.init();
+            sound.upgrade();
+            gameState = {
+                isRunning: true,
+                isPaused: false,
+                score: 0,
+                combo: 0,
+                hearts: 4,
+                maxHearts: 4,
+                day: 1,
+                dayTime: 0,
+                dayDuration: 35,
+                customers: [null, null, null],
+                selectedSlot: null,
+                mixing: [],
+                spawnTimer: 0.4,
+                lastTimestamp: performance.now(),
+                nextId: 1
+            };
+            DECOR_ITEMS.forEach(d => d.bought = false);
+            applyDecorVisuals();
+            document.getElementById('start-overlay').classList.add('hidden');
+            document.getElementById('gameover-modal').classList.add('hidden');
+            initIngredients();
+            renderMixingBowl();
+            updateHUD();
+            renderCustomers();
+            updateSpecialActions();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function endGame() {
+            gameState.isRunning = false;
+            document.getElementById('final-day').textContent = `${gameState.day}일차`;
+            document.getElementById('final-score').textContent = `${gameState.score.toLocaleString()} P`;
+            document.getElementById('gameover-modal').classList.remove('hidden');
+        }
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+        document.getElementById('sound-btn').addEventListener('click', (e) => {
+            e.target.textContent = sound.toggle() ? '🔊' : '🔇';
+        });
+
+        // 초기 렌더링
+        initIngredients();
+        updateHUD();
+        renderCustomers();
+    </script>
+</body>
+</html>
