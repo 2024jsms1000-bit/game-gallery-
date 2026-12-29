@@ -1,6 +1,19 @@
 {
-  "updatedAt": "2026-12-29T04:21:09.669Z",
+  "updatedAt": "2026-12-29T04:24:15.376Z",
   "games": [
+    {
+      "id": "1701",
+      "studentNo": "1701",
+      "name": "김도연",
+      "title": "후사킨과 달콤한 대장간 - 비주얼 노벨",
+      "file": "1701.html",
+      "driveId": "1bGF3USLuGBobx5GyZCnSepjGSoBmXBca",
+      "sourceName": "1701 김도연.html",
+      "hash": "12a87f171df4178b",
+      "size": 52752,
+      "addedAt": "2026-12-29T04:24:15.376Z",
+      "updatedAt": "2026-12-29T04:24:15.376Z"
+    },
     {
       "id": "1702",
       "studentNo": "1702",
@@ -39,6 +52,19 @@
       "size": 48190,
       "addedAt": "2026-12-29T04:17:43.975Z",
       "updatedAt": "2026-12-29T04:17:43.975Z"
+    },
+    {
+      "id": "1708",
+      "studentNo": "1708",
+      "name": "반가령",
+      "title": "NEON RHYTHM - 4키 리듬게임",
+      "file": "1708.html",
+      "driveId": "1MUUag4Qym9hgnMeoi9xZw5sQP8Ms03I0",
+      "sourceName": "1708반가령.html",
+      "hash": "7a8c0bc74049147c",
+      "size": 61117,
+      "addedAt": "2026-12-29T04:24:15.376Z",
+      "updatedAt": "2026-12-29T04:24:15.376Z"
     },
     {
       "id": "1713",
@@ -145,5 +171,11 @@
       "updatedAt": "2026-12-29T04:17:43.975Z"
     }
   ],
-  "rejected": []
+  "rejected": [
+    {
+      "who": "code_artifact (1).html",
+      "reason": "파일명에서 학번·이름을 찾지 못함",
+      "fix": "파일 이름을 내 학번으로 저장해서 다시 올려 주세요. 예) 3115.html"
+    }
+  ]
 }

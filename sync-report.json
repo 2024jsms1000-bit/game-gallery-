@@ -1,4 +1,10 @@
 {
-  "updatedAt": "2026-12-28T03:40:08.170Z",
-  "skipped": []
+  "updatedAt": "2026-12-29T04:24:15.376Z",
+  "skipped": [
+    {
+      "sourceName": "code_artifact (1).html",
+      "driveId": "1dUEy7m0Emc2Da1YVn_wr3Y_ooXQd0nXc",
+      "reason": "파일명에서 학번·이름을 찾지 못함"
+    }
+  ]
 }
