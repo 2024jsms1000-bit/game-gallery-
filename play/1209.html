@@ -1,0 +1,3331 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>뛰는 스틱맨 (Running Stickman)</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Pretendard & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 커스텀 레인지 슬라이더 스타일 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.3);
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -6px;
+            background-color: #3b82f6;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            box-shadow: 0 2px 6px rgba(59, 130, 246, 0.5);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background-color: #2563eb;
+        }
+
+        /* 캔버스 컨테이너 반응형 처리 */
+        .canvas-wrapper {
+            position: relative;
+            width: 100%;
+            height: 68vh;
+            min-height: 430px;
+            max-height: 700px;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 버튼 클릭 물결/눌림 효과 */
+        .btn-interactive {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-interactive:active {
+            transform: scale(0.95);
+        }
+
+        /* 모바일 터치 영역 안내 애니메이션 */
+        @keyframes pulse-subtle {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+        .animate-pulse-subtle {
+            animation: pulse-subtle 2.5s infinite;
+        }
+
+        /* 쿨타임 중 대쉬 버튼 흔들림 효과 */
+        @keyframes btn-shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            50% { transform: translateX(4px); }
+            75% { transform: translateX(-3px); }
+        }
+        .animate-shake {
+            animation: btn-shake 0.28s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 transition-colors duration-300 min-h-screen flex flex-col justify-between" id="appBody">
+
+    <!-- 상단 헤더 영역 -->
+    <header class="w-full max-w-5xl mx-auto px-4 pt-5 pb-2 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
+                <!-- 달리는 아이콘 SVG -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="15" cy="5" r="2.5" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10l-3 3-3-1m6-2l3 2 2-2m-5 0l-1 5 4 3v4m-5-7l-3 4-3 1" />
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight" id="headerTitle">뛰는 스틱맨</h1>
+                <p class="text-xs sm:text-sm text-slate-500" id="headerSubtitle">역운동학(IK) 장애물 러너 & 물리 시뮬레이션</p>
+            </div>
+        </div>
+
+        <!-- 상태 표시 및 모드/테마 전환 버튼 -->
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- 코인 상점 버튼 -->
+            <button id="shopOpenBtn" class="btn-interactive px-3 py-2 rounded-xl bg-amber-500 text-white border border-amber-400 shadow-md shadow-amber-500/20 hover:bg-amber-600 text-xs sm:text-sm font-bold flex items-center gap-1.5" title="코인으로 스킨과 능력치 업그레이드">
+                <span>🪙</span>
+                <span>상점</span>
+                <span class="px-1.5 py-0.5 rounded-md bg-amber-700/60 text-amber-100 text-[11px]" id="headerCoinBadge">0</span>
+            </button>
+
+            <!-- 장애물 ON/OFF 토글 -->
+            <button id="obstacleToggleBtn" class="btn-interactive px-3 py-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 shadow-sm hover:bg-amber-100 text-xs sm:text-sm font-semibold flex items-center gap-1.5" title="장애물 등장 켜기/끄기">
+                <span>🚧</span>
+                <span id="obstacleToggleText">장애물 ON</span>
+            </button>
+
+            <!-- 갈수록 빨라지는 자동 가속 ON/OFF 토글 -->
+            <button id="autoAccelToggleBtn" class="btn-interactive px-3 py-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 shadow-sm hover:bg-purple-100 text-xs sm:text-sm font-semibold flex items-center gap-1.5" title="달리는 거리에 비례해 점점 빨라지는 가속 모드">
+                <span>📈</span>
+                <span id="autoAccelText">자동 가속 ON</span>
+            </button>
+
+            <!-- 자동 회피 (Auto-Play) 토글 -->
+            <button id="autoPlayToggleBtn" class="btn-interactive px-3 py-2 rounded-xl bg-white text-slate-700 border border-slate-200 shadow-sm hover:bg-slate-100 text-xs sm:text-sm font-semibold flex items-center gap-1.5" title="AI 자동 장애물 회피 데모 모드">
+                <span>🤖</span>
+                <span id="autoPlayText">자동 회피 OFF</span>
+            </button>
+
+            <!-- 다크/라이트 모드 토글 -->
+            <button id="themeToggleBtn" class="btn-interactive px-3 py-2 rounded-xl bg-white text-slate-700 border border-slate-200 shadow-sm hover:bg-slate-100 text-xs sm:text-sm font-semibold flex items-center gap-1.5" title="다크/라이트 테마 전환">
+                <span id="themeIcon">🌙</span>
+                <span id="themeText" class="hidden sm:inline">다크 모드</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 캔버스 뷰포트 영역 -->
+    <main class="w-full max-w-5xl mx-auto px-4 my-auto flex-1 flex flex-col justify-center">
+        <div class="canvas-wrapper rounded-3xl overflow-hidden shadow-xl border border-slate-200/80 bg-white transition-colors duration-300" id="canvasContainer">
+            <canvas id="stickmanCanvas"></canvas>
+
+            <!-- 캔버스 좌측 상단 실시간 거리/점수/최고기록 & 대쉬 게이지 HUD -->
+            <div class="absolute top-3.5 left-3.5 pointer-events-none flex flex-col items-start gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="px-3.5 py-2 rounded-2xl backdrop-blur-md bg-white/80 border border-slate-200/60 text-xs sm:text-sm font-medium text-slate-700 shadow-sm flex items-center gap-2.5" id="hudPanel">
+                        <span>점수: <strong class="text-blue-600 font-bold text-sm sm:text-base" id="scoreDisplay">0</strong></span>
+                        <span class="opacity-30">|</span>
+                        <span>거리: <strong class="text-slate-800 font-bold" id="distanceDisplay">0m</strong></span>
+                        <span class="opacity-30">|</span>
+                        <span>🪙 <strong class="text-amber-500 font-extrabold" id="coinDisplay">0</strong></span>
+                        <span class="opacity-30 hidden sm:inline">|</span>
+                        <span class="hidden sm:inline">최고: <strong class="text-amber-600 font-bold" id="bestScoreDisplay">0</strong></span>
+                    </div>
+
+                    <!-- 콤보 배지 -->
+                    <div id="comboBadge" class="hidden px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-bold shadow-md transform transition-transform duration-200">
+                        🔥 <span id="comboCount">0</span> COMBO!
+                    </div>
+                </div>
+
+                <!-- 상단 HUD 대쉬 쿨타임 & 자석 지속시간 게이지 바 -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div id="dashHudPanel" class="px-3 py-1.5 rounded-xl backdrop-blur-md bg-white/80 border border-slate-200/60 shadow-sm flex items-center gap-2.5 text-xs">
+                        <span class="font-bold text-cyan-600 flex items-center gap-1" id="dashHudTitle">⚡ DASH</span>
+                        <div class="w-20 sm:w-24 h-2 bg-slate-200/80 rounded-full overflow-hidden" id="dashHudTrack">
+                            <div id="dashHudFill" class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-75 rounded-full" style="width: 100%;"></div>
+                        </div>
+                        <span id="dashHudStatus" class="font-extrabold text-[11px] text-emerald-600 min-w-[44px] text-right">READY!</span>
+                    </div>
+
+                    <!-- 자석 아이템 활성화 HUD -->
+                    <div id="magnetHudPanel" class="hidden px-3 py-1.5 rounded-xl backdrop-blur-md bg-rose-500/90 text-white border border-rose-300/60 shadow-sm flex items-center gap-2 text-xs">
+                        <span class="font-bold flex items-center gap-1">🧲 자석</span>
+                        <div class="w-16 sm:w-20 h-2 bg-rose-900/40 rounded-full overflow-hidden">
+                            <div id="magnetHudFill" class="h-full bg-amber-300 transition-all duration-75 rounded-full" style="width: 100%;"></div>
+                        </div>
+                        <span id="magnetHudStatus" class="font-extrabold text-[11px] min-w-[28px] text-right">8.0s</span>
+                    </div>
+
+                    <!-- 보호막 아이템 활성화 HUD -->
+                    <div id="shieldHudPanel" class="hidden px-3 py-1.5 rounded-xl backdrop-blur-md bg-sky-500/90 text-white border border-sky-200/70 shadow-sm flex items-center gap-1.5 text-xs animate-pulse-subtle">
+                        <span class="font-bold flex items-center gap-1">🛡️ 보호막</span>
+                        <span class="font-extrabold text-[11px] px-1.5 py-0.2 rounded bg-sky-700/60">1회 방어</span>
+                    </div>
+
+                    <!-- 경험치(점수) 2배 아이템 활성화 HUD -->
+                    <div id="doubleXpHudPanel" class="hidden px-3 py-1.5 rounded-xl backdrop-blur-md bg-amber-500/95 text-white border border-amber-200/80 shadow-sm flex items-center gap-2 text-xs">
+                        <span class="font-bold flex items-center gap-1">⭐ 2X 부스트</span>
+                        <div class="w-16 sm:w-20 h-2 bg-amber-900/40 rounded-full overflow-hidden">
+                            <div id="doubleXpHudFill" class="h-full bg-white transition-all duration-75 rounded-full" style="width: 100%;"></div>
+                        </div>
+                        <span id="doubleXpHudStatus" class="font-extrabold text-[11px] min-w-[28px] text-right">10.0s</span>
+                    </div>
+
+                    <!-- 코인 2배 아이템 활성화 HUD -->
+                    <div id="doubleCoinHudPanel" class="hidden px-3 py-1.5 rounded-xl backdrop-blur-md bg-yellow-500/95 text-slate-900 border border-yellow-200 shadow-sm flex items-center gap-2 text-xs">
+                        <span class="font-extrabold flex items-center gap-1">🪙 코인 2X</span>
+                        <div class="w-16 sm:w-20 h-2 bg-yellow-900/30 rounded-full overflow-hidden">
+                            <div id="doubleCoinHudFill" class="h-full bg-white transition-all duration-75 rounded-full" style="width: 100%;"></div>
+                        </div>
+                        <span id="doubleCoinHudStatus" class="font-extrabold text-[11px] min-w-[28px] text-right">10.0s</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 캔버스 우측 상단 실시간 속도 상태 배지 -->
+            <div class="absolute top-3.5 right-3.5 pointer-events-none">
+                <div class="px-3.5 py-2 rounded-2xl backdrop-blur-md bg-white/80 border border-slate-200/60 text-xs sm:text-sm font-semibold text-slate-700 shadow-sm flex items-center gap-2" id="speedBadge">
+                    <span class="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" id="statusDot"></span>
+                    <span id="speedStatusText">SPEED 1.00x (조깅)</span>
+                </div>
+            </div>
+
+            <!-- 캔버스 하단 조작 안내 힌트 -->
+            <div class="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-none animate-pulse-subtle w-max max-w-[92%]">
+                <span class="block truncate px-3.5 py-1 rounded-full text-xs font-medium bg-white/75 text-slate-500 backdrop-blur-sm border border-slate-200/50 shadow-sm" id="hintBadge">
+                    💡 [↑/Space] 다단 점프 · [↓/S] 슬라이딩 · [Shift/D/→] 대쉬(파괴) · 모바일: 좌(슬라이드)/중(점프)/우(대쉬)
+                </span>
+            </div>
+
+            <!-- 게임 오버 오버레이 -->
+            <div id="gameOverOverlay" class="hidden absolute inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-20">
+                <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-7 max-w-sm w-full text-center shadow-2xl border border-slate-200/80 dark:border-slate-700 transform transition-all">
+                    <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-3xl">
+                        💥
+                    </div>
+                    <h2 class="text-2xl font-extrabold text-slate-800 dark:text-white mb-1">장애물 충돌!</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-4" id="gameOverReason">허들에 걸려 넘어졌습니다.</p>
+                    
+                    <div class="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-2xl mb-5 border border-slate-200/60 dark:border-slate-700">
+                        <div>
+                            <div class="text-[11px] text-slate-400 font-medium">최종 점수</div>
+                            <div class="text-base sm:text-lg font-extrabold text-blue-600" id="finalScore">0</div>
+                        </div>
+                        <div class="border-x border-slate-200 dark:border-slate-700">
+                            <div class="text-[11px] text-slate-400 font-medium">달린 거리</div>
+                            <div class="text-base sm:text-lg font-extrabold text-slate-700 dark:text-slate-200" id="finalDistance">0m</div>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-400 font-medium">획득 코인</div>
+                            <div class="text-base sm:text-lg font-extrabold text-amber-500" id="finalRunCoins">+0</div>
+                        </div>
+                    </div>
+                    <div class="text-xs text-slate-400 mb-4">최고 기록: <strong class="text-amber-500" id="finalBest">0</strong>점</div>
+
+                    <div class="flex gap-2">
+                        <button id="gameOverShopBtn" class="btn-interactive flex-1 py-3.5 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm sm:text-base shadow-lg shadow-amber-500/30 flex items-center justify-center gap-1.5">
+                            <span>🪙</span>
+                            <span>상점 열기</span>
+                        </button>
+                        <button id="restartBtn" class="btn-interactive flex-1 py-3.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-blue-500/30 flex items-center justify-center gap-1.5">
+                            <span>🔄</span>
+                            <span>다시 뛰기</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 코인 상점 모달 오버레이 -->
+            <div id="shopModalOverlay" class="hidden absolute inset-0 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 z-30">
+                <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 sm:p-6 max-w-xl w-full max-h-[90%] overflow-y-auto shadow-2xl border border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100">
+                    <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-slate-700">
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-2xl">🏪</span>
+                            <div>
+                                <h2 class="text-lg sm:text-xl font-extrabold">스틱맨 코인 상점</h2>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">모은 코인으로 스킨과 영구 능력을 강화하세요!</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="px-3 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 font-extrabold text-sm flex items-center gap-1">
+                                <span>🪙</span>
+                                <span id="shopCoinBalance">0</span>
+                            </div>
+                            <button id="shopCloseBtn" class="btn-interactive w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 flex items-center justify-center font-bold text-slate-600 dark:text-slate-200" title="닫기">
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 1. 능력치 업그레이드 섹션 -->
+                    <div class="mb-5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">⚡ 영구 능력치 업그레이드</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="shopUpgradesContainer">
+                            <!-- JS에서 동적 렌더링 -->
+                        </div>
+                    </div>
+
+                    <!-- 2. 스킨 컬렉션 섹션 -->
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">🎨 스틱맨 스킨 컬렉션</h3>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="shopSkinsContainer">
+                            <!-- JS에서 동적 렌더링 -->
+                        </div>
+                    </div>
+
+                    <!-- 상점 하단 닫기 버튼 -->
+                    <div class="mt-5 pt-3 border-t border-slate-200 dark:border-slate-700 flex justify-end">
+                        <button id="shopBottomCloseBtn" class="btn-interactive w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-bold text-sm shadow-md flex items-center justify-center gap-1.5">
+                            <span>닫기 (돌아가기)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 하단 컨트롤 패널 -->
+    <footer class="w-full max-w-5xl mx-auto px-4 pb-5 pt-3">
+        <div class="rounded-3xl p-4 sm:p-5 bg-white border border-slate-200/80 shadow-lg transition-colors duration-300" id="controlPanel">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                
+                <!-- 1. 액션 버튼 그룹 (점프, 슬라이딩, 대쉬, 일시정지, 머플러) -->
+                <div class="lg:col-span-7 flex flex-wrap items-center justify-center lg:justify-start gap-2">
+                    <button id="jumpBtn" class="btn-interactive flex-1 sm:flex-none px-3.5 py-3 rounded-2xl bg-blue-600 text-white font-semibold text-sm shadow-md shadow-blue-500/25 hover:bg-blue-500 flex items-center justify-center gap-1.5 min-w-[88px]">
+                        <span>🦘</span>
+                        <span>점프</span>
+                    </button>
+
+                    <button id="slideBtn" class="btn-interactive flex-1 sm:flex-none px-3.5 py-3 rounded-2xl bg-indigo-600 text-white font-semibold text-sm shadow-md shadow-indigo-500/25 hover:bg-indigo-500 flex items-center justify-center gap-1.5 min-w-[96px]">
+                        <span>🛝</span>
+                        <span>슬라이딩</span>
+                    </button>
+
+                    <!-- 쿨타임 게이지 바가 내장된 대쉬 버튼 -->
+                    <button id="dashBtn" class="btn-interactive relative overflow-hidden flex-1 sm:flex-none px-4 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-sky-600 text-white font-bold text-sm shadow-md shadow-cyan-500/30 ring-2 ring-cyan-300/60 flex items-center justify-center gap-1.5 min-w-[132px]" title="장애물을 부수며 돌파! (Shift / D / →)">
+                        <!-- 쿨타임 진행 배경 Fill -->
+                        <div id="dashBtnProgress" class="absolute inset-0 bg-cyan-400/25 origin-left transition-transform duration-75 pointer-events-none" style="transform: scaleX(1);"></div>
+                        <span class="relative z-10">⚡</span>
+                        <span class="relative z-10" id="dashBtnText">대쉬 READY</span>
+                    </button>
+
+                    <button id="playPauseBtn" class="btn-interactive px-3 py-3 rounded-2xl bg-slate-900 text-white font-semibold text-sm shadow-md hover:bg-slate-800 flex items-center justify-center gap-1.5">
+                        <span id="playPauseIcon">⏸️</span>
+                        <span class="hidden xl:inline" id="playPauseText">일시정지</span>
+                    </button>
+
+                    <button id="scarfToggleBtn" class="btn-interactive px-3 py-3 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 font-semibold text-sm hover:bg-rose-100 flex items-center justify-center gap-1" title="머플러 효과 켜기/끄기">
+                        <span>🧣</span>
+                        <span class="hidden 2xl:inline" id="scarfText">머플러</span>
+                    </button>
+                </div>
+
+                <!-- 2. 달리기 속도 조절 슬라이더 -->
+                <div class="lg:col-span-5 flex flex-col gap-1.5 bg-slate-50 p-3 rounded-2xl border border-slate-200/60" id="sliderBox">
+                    <div class="flex items-center justify-between text-xs sm:text-sm font-semibold">
+                        <label for="speedSlider" class="flex items-center gap-1.5 text-slate-700" id="sliderLabel">
+                            <span>⚡ 기본 배속 (Base)</span>
+                        </label>
+                        <div class="flex items-center gap-1.5">
+                            <button class="speed-preset px-2 py-0.5 rounded-md text-xs bg-white border border-slate-200 hover:border-blue-400 text-slate-600" data-speed="0.7">걷기</button>
+                            <button class="speed-preset px-2 py-0.5 rounded-md text-xs bg-white border border-slate-200 hover:border-blue-400 text-slate-600" data-speed="1.0">조깅</button>
+                            <button class="speed-preset px-2 py-0.5 rounded-md text-xs bg-white border border-slate-200 hover:border-blue-400 text-slate-600" data-speed="1.8">전력질주</button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs text-slate-400 font-medium">느리게</span>
+                        <input type="range" id="speedSlider" min="0.5" max="2.5" step="0.1" value="1.0" class="w-full">
+                        <span class="text-xs text-slate-400 font-medium">빠르게</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * 뛰는 스틱맨 (Running Stickman) - 장애물 러너 & 물리 시뮬레이션 엔진
+         * - 2관절 역운동학(2-Bone IK) 기반 달리기, 다단 점프, 슬라이딩(숙이기), 슈퍼 대쉬 포즈 전환
+         * - 지상/공중 장애물, 초고속 매(Swift Falcon), 대쉬 파괴 불가 특수 장애물(철갑 바위, 플라즈마 레이저)
+         * - 코인 수집, 자석 아이템, 코인 상점(영구 업그레이드 및 스킨 커스터마이징)
+         * - AI 자동 회피(Auto-Play) 데모 모드 및 점수/콤보/최고기록 시스템
+         */
+
+        // ==========================================
+        // 1. DOM 요소 및 상태 변수 초기화
+        // ==========================================
+        const canvas = document.getElementById('stickmanCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI 컨트롤 요소
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const playPauseIcon = document.getElementById('playPauseIcon');
+        const playPauseText = document.getElementById('playPauseText');
+        const jumpBtn = document.getElementById('jumpBtn');
+        const slideBtn = document.getElementById('slideBtn');
+        const dashBtn = document.getElementById('dashBtn');
+        const dashBtnProgress = document.getElementById('dashBtnProgress');
+        const dashBtnText = document.getElementById('dashBtnText');
+        const dashHudFill = document.getElementById('dashHudFill');
+        const dashHudStatus = document.getElementById('dashHudStatus');
+        const scarfToggleBtn = document.getElementById('scarfToggleBtn');
+        const obstacleToggleBtn = document.getElementById('obstacleToggleBtn');
+        const obstacleToggleText = document.getElementById('obstacleToggleText');
+        const autoAccelToggleBtn = document.getElementById('autoAccelToggleBtn');
+        const autoAccelText = document.getElementById('autoAccelText');
+        const autoPlayToggleBtn = document.getElementById('autoPlayToggleBtn');
+        const autoPlayText = document.getElementById('autoPlayText');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedStatusText = document.getElementById('speedStatusText');
+        const statusDot = document.getElementById('statusDot');
+        const themeToggleBtn = document.getElementById('themeToggleBtn');
+        const themeIcon = document.getElementById('themeIcon');
+        const themeText = document.getElementById('themeText');
+
+        // HUD 및 게임오버, 상점 UI
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const distanceDisplay = document.getElementById('distanceDisplay');
+        const coinDisplay = document.getElementById('coinDisplay');
+        const headerCoinBadge = document.getElementById('headerCoinBadge');
+        const bestScoreDisplay = document.getElementById('bestScoreDisplay');
+        const comboBadge = document.getElementById('comboBadge');
+        const comboCount = document.getElementById('comboCount');
+        const magnetHudPanel = document.getElementById('magnetHudPanel');
+        const magnetHudFill = document.getElementById('magnetHudFill');
+        const magnetHudStatus = document.getElementById('magnetHudStatus');
+        const shieldHudPanel = document.getElementById('shieldHudPanel');
+        const doubleXpHudPanel = document.getElementById('doubleXpHudPanel');
+        const doubleXpHudFill = document.getElementById('doubleXpHudFill');
+        const doubleXpHudStatus = document.getElementById('doubleXpHudStatus');
+        const doubleCoinHudPanel = document.getElementById('doubleCoinHudPanel');
+        const doubleCoinHudFill = document.getElementById('doubleCoinHudFill');
+        const doubleCoinHudStatus = document.getElementById('doubleCoinHudStatus');
+        const gameOverOverlay = document.getElementById('gameOverOverlay');
+        const gameOverReason = document.getElementById('gameOverReason');
+        const finalScore = document.getElementById('finalScore');
+        const finalDistance = document.getElementById('finalDistance');
+        const finalRunCoins = document.getElementById('finalRunCoins');
+        const finalBest = document.getElementById('finalBest');
+        const restartBtn = document.getElementById('restartBtn');
+        const gameOverShopBtn = document.getElementById('gameOverShopBtn');
+        const shopOpenBtn = document.getElementById('shopOpenBtn');
+        const shopCloseBtn = document.getElementById('shopCloseBtn');
+        const shopBottomCloseBtn = document.getElementById('shopBottomCloseBtn');
+        const shopModalOverlay = document.getElementById('shopModalOverlay');
+        const shopCoinBalance = document.getElementById('shopCoinBalance');
+        const shopUpgradesContainer = document.getElementById('shopUpgradesContainer');
+        const shopSkinsContainer = document.getElementById('shopSkinsContainer');
+        const presetButtons = document.querySelectorAll('.speed-preset');
+
+        // 상점 스킨 데이터 정의
+        const SKINS = [
+            { id: 'classic', name: '클래식', icon: '🏃', price: 0, main: null, back: null, scarf: '#ef4444', eye: null, trail: null },
+            { id: 'cyber', name: '사이버 네온', icon: '🤖', price: 60, main: '#06b6d4', back: '#0e7490', scarf: '#f43f5e', eye: '#fef08a', trail: '#22d3ee' },
+            { id: 'crimson', name: '크림슨 닌자', icon: '🥷', price: 120, main: '#dc2626', back: '#7f1d1d', scarf: '#fbbf24', eye: '#ffffff', trail: '#ef4444' },
+            { id: 'golden', name: '골든 챔피언', icon: '👑', price: 250, main: '#f59e0b', back: '#b45309', scarf: '#3b82f6', eye: '#ffffff', trail: '#facc15' }
+        ];
+
+        // 인메모리 진행 상태 (스틱맨 스킨, 보유 코인, 영구 업그레이드 레벨)
+        const shopData = {
+            coins: 0,
+            unlockedSkins: ['classic'],
+            equippedSkin: 'classic',
+            dashCooldownLevel: 0,   // 최대 5레벨 (레벨당 대쉬 쿨타임 0.4초 감소: 3.5s -> 1.5s)
+            extraJumpLevel: 0,      // 최대 2레벨 (기본 2단 점프 -> 최대 4단 공중 점프)
+            magnetDurationLevel: 0  // 최대 4레벨 (레벨당 자석 지속시간 +2초: 8초 -> 16초)
+        };
+
+        // 시뮬레이션 상태 객체
+        const state = {
+            isPlaying: true,
+            isGameOver: false,
+            isDarkMode: false,
+            hasScarf: true,
+            obstaclesEnabled: true,
+            autoAccelerate: true,     // 거리에 따라 갈수록 빨라지는 가속 시스템
+            autoPlay: false,
+
+            baseSpeedMultiplier: 1.0, // 슬라이더 설정 기본 배속
+            dynamicSpeedBonus: 0,     // 거리에 따른 점진적 가속 보너스 (0.0 ~ 1.4x)
+            lastMilestoneDist: 0,     // 속도 상승 알림 마일스톤 추적
+            phase: 0,                 // 달리기 사이클 위상 (라디안)
+
+            // 점수 및 거리, 코인 통계
+            distance: 0,
+            bonusScore: 0,
+            score: 0,
+            runCoins: 0,              // 이번 판에서 획득한 코인 수
+            bestScore: 0,
+            combo: 0,
+            lastStepSign: 1,
+
+            // 점프 물리 변수 (업그레이드에 따라 최대 4단 점프 지원)
+            jumpY: 0,                 // 지면으로부터의 높이 (음수 값이 위쪽)
+            jumpVel: 0,               // 수직 속도
+            isGrounded: true,
+            jumpCount: 0,
+            maxJumps: 2 + shopData.extraJumpLevel,
+            landingSquash: 0,         // 착지 시 충격 흡수 반동
+
+            // 슬라이딩(숙이기) 상태 변수
+            isSliding: false,
+            slideTimer: 0,            // 남은 슬라이딩 시간 (초)
+            slideAmount: 0,           // 0(직립) ~ 1(완전 슬라이딩) 부드러운 보간값
+            isSlideKeyHeld: false,    // 키/버튼 누르고 있는지 여부
+
+            // 대쉬(Dash) 및 쿨타임 상태 변수
+            isDashing: false,
+            dashTimer: 0,             // 남은 대쉬 지속 시간 (초)
+            dashDuration: 0.45,       // 대쉬 지속 시간 (0.45초)
+            dashCooldown: 0,          // 남은 쿨타임 (초)
+            dashMaxCooldown: Math.max(1.5, 3.5 - shopData.dashCooldownLevel * 0.4),
+            dashAmount: 0,            // 대쉬 포즈 보간값 (0 ~ 1)
+            afterimages: [],          // 대쉬 잔상 배열
+
+            // 자석(Magnet), 보호막(Shield), 경험치 2배(Double XP), 코인 2배(Double Coin) 아이템 활성화 상태
+            magnetTimer: 0,
+            magnetMaxDuration: 8.0 + shopData.magnetDurationLevel * 2.0,
+            hasShield: false,
+            doubleXpTimer: 0,
+            doubleXpMaxDuration: 10.0,
+            doubleCoinTimer: 0,
+            doubleCoinMaxDuration: 10.0,
+
+            // 충돌 및 넘어짐 물리 변수
+            crashVelX: 0,
+            crashVelY: 0,
+            crashAngle: 0,
+            crashAngularVel: 0,
+            crashOffsetX: 0,
+            crashOffsetY: 0,
+            screenShake: 0,
+
+            // 엔티티 및 파티클 배열
+            obstacles: [],
+            coins: [],                // 수집 가능한 코인 배열
+            powerups: [],             // 자석 및 보호막 아이템 배열
+            nextCoinDist: 160,        // 다음 코인 무리 생성까지 남은 거리
+            nextPowerupDist: 1200,    // 다음 아이템(자석/보호막) 생성까지 남은 거리 (기존보다 낮춤)
+            falconWarnings: [],       // 초고속 새 사전 경고 및 예고 궤적 배열
+            meteorWarnings: [],       // 15,000점 이상 운석 낙하 사전 경고 배열
+            meteors: [],              // 낙하 중인 운석 엔티티 배열
+            nextMeteorTimer: 4.5,     // 다음 운석 낙하까지 남은 시간 (초)
+            meteorNotified: false,    // 15,000점 돌파 운석 구역 진입 알림 여부
+            nextObstacleDist: 280,    // 다음 장애물까지 남은 픽셀 거리
+            floatingTexts: [],        // 회피/파괴/코인 보너스 팝업 텍스트
+            particles: [],            // 먼지/충돌/파괴 파티클
+            speedLines: [],           // 고속 질주 바람 선
+            clouds: [],               // 원경 구름
+            groundMarkers: [],        // 지면 속도감 표시 선/돌맹이
+            scarfNodes: []            // 머플러 물리 노드
+        };
+
+        // ==========================================
+        // 2. 반응형 캔버스 설정 & 테마 팔레트
+        // ==========================================
+        let width = 800;
+        let height = 400;
+        let groundY = 320;
+
+        const themes = {
+            light: {
+                skyTop: '#e0f2fe',
+                skyBottom: '#f8fafc',
+                sunColor: '#fde047',
+                cloudColor: 'rgba(255, 255, 255, 0.85)',
+                mountainFar: '#cbd5e1',
+                mountainNear: '#94a3b8',
+                groundFill: '#f1f5f9',
+                groundLine: '#334155',
+                groundDetail: '#cbd5e1',
+                stickmanMain: '#0f172a',
+                stickmanBack: '#64748b',
+                scarfColor: '#ef4444',
+                dustColor: 'rgba(148, 163, 184, ',
+                speedLineColor: 'rgba(59, 130, 246, ',
+                hurdlePrimary: '#ef4444',
+                hurdleSecondary: '#ffffff',
+                crateFill: '#d97706',
+                crateStroke: '#78350f',
+                cactusFill: '#16a34a',
+                cactusStroke: '#14532d',
+                droneBody: '#334155',
+                droneGlow: '#f43f5e'
+            },
+            dark: {
+                skyTop: '#0f172a',
+                skyBottom: '#1e293b',
+                sunColor: '#f8fafc',
+                cloudColor: 'rgba(51, 65, 85, 0.45)',
+                mountainFar: '#1e293b',
+                mountainNear: '#0f172a',
+                groundFill: '#020617',
+                groundLine: '#38bdf8',
+                groundDetail: '#1e293b',
+                stickmanMain: '#f8fafc',
+                stickmanBack: '#94a3b8',
+                scarfColor: '#f43f5e',
+                dustColor: 'rgba(148, 163, 184, ',
+                speedLineColor: 'rgba(56, 189, 248, ',
+                hurdlePrimary: '#f43f5e',
+                hurdleSecondary: '#e2e8f0',
+                crateFill: '#b45309',
+                crateStroke: '#fef3c7',
+                cactusFill: '#22c55e',
+                cactusStroke: '#dcfce7',
+                droneBody: '#475569',
+                droneGlow: '#fb7185'
+            }
+        };
+
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = container.clientWidth;
+            height = container.clientHeight;
+
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            groundY = height * 0.84;
+            initEnvironment();
+        }
+
+        // ==========================================
+        // 3. 수학/물리 유틸리티 & 플레이어 액션 제어
+        // ==========================================
+        function lerp(a, b, t) {
+            return a + (b - a) * t;
+        }
+
+        function getEffectiveSpeed() {
+            const base = state.baseSpeedMultiplier + state.dynamicSpeedBonus;
+            return state.isDashing ? base * 1.85 : base;
+        }
+
+        function spawnDust(x, y, count = 4, speedScale = 1, customColorPrefix = null) {
+            for (let i = 0; i < count; i++) {
+                state.particles.push({
+                    x: x + (Math.random() - 0.5) * 10,
+                    y: y - Math.random() * 4,
+                    vx: -(1.5 + Math.random() * 3.0) * speedScale,
+                    vy: -(0.8 + Math.random() * 2.2) * speedScale,
+                    size: 2.5 + Math.random() * 3.5,
+                    alpha: 0.75 + Math.random() * 0.25,
+                    decay: 0.025 + Math.random() * 0.02,
+                    color: customColorPrefix
+                });
+            }
+        }
+
+        function spawnImpactParticles(x, y, isSmash = false) {
+            const count = isSmash ? 24 : 18;
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2.5 + Math.random() * 6.5;
+                state.particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 2,
+                    size: 3 + Math.random() * 4.5,
+                    alpha: 1.0,
+                    decay: 0.022 + Math.random() * 0.018,
+                    color: isSmash
+                        ? (Math.random() > 0.4 ? '#22d3ee' : '#facc15')
+                        : (Math.random() > 0.5 ? '#ef4444' : '#f97316')
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color) {
+            state.floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                vy: -1.1,
+                alpha: 1.0
+            });
+        }
+
+        function triggerJump() {
+            if (!shopModalOverlay.classList.contains('hidden')) return;
+            if (state.isGameOver) {
+                resetGame();
+                return;
+            }
+            if (!state.isPlaying) return;
+
+            if (state.jumpCount < state.maxJumps) {
+                const scale = Math.max(0.75, Math.min(1.2, height / 420));
+                const isAirJump = !state.isGrounded;
+                state.isGrounded = false;
+                state.isSliding = false;
+                state.slideTimer = 0;
+                state.jumpVel = (isAirJump ? -12.6 : -14.2) * scale;
+                state.jumpCount += 1;
+
+                const stickmanX = width * 0.30;
+                spawnDust(stickmanX, groundY + state.jumpY, isAirJump ? 8 : 6, 1.1, isAirJump ? 'rgba(56, 189, 248, ' : null);
+            }
+        }
+
+        function triggerSlide(duration = 0.55) {
+            if (!shopModalOverlay.classList.contains('hidden')) return;
+            if (state.isGameOver || !state.isPlaying || state.isDashing) return;
+            state.isSliding = true;
+            state.slideTimer = Math.max(state.slideTimer, duration);
+        }
+
+        function triggerDash() {
+            if (!shopModalOverlay.classList.contains('hidden')) return;
+            if (state.isGameOver || !state.isPlaying) return;
+
+            if (state.dashCooldown > 0 || state.isDashing) {
+                dashBtn.classList.remove('animate-shake');
+                void dashBtn.offsetWidth;
+                dashBtn.classList.add('animate-shake');
+                return;
+            }
+
+            state.isDashing = true;
+            state.dashTimer = state.dashDuration;
+            state.dashCooldown = state.dashMaxCooldown;
+            state.isSliding = false;
+            state.slideTimer = 0;
+            state.screenShake = Math.max(state.screenShake, 5);
+
+            // 공중 대쉬 시 수직 낙하를 잠시 제어해 직선 돌진감 부여
+            if (!state.isGrounded && state.jumpVel > 0) {
+                state.jumpVel *= 0.25;
+            }
+
+            const stickmanX = width * 0.30;
+            const scale = Math.max(0.75, Math.min(1.2, height / 420));
+            spawnImpactParticles(stickmanX + 10 * scale, groundY + state.jumpY - 40 * scale, true);
+            updateDashUI();
+            updateSpeedBadge();
+        }
+
+        // ==========================================
+        // 4. 환경 요소 및 역운동학(IK) 계산기
+        // ==========================================
+        function initEnvironment() {
+            state.clouds = [];
+            for (let i = 0; i < 6; i++) {
+                state.clouds.push({
+                    x: Math.random() * width,
+                    y: height * (0.08 + Math.random() * 0.25),
+                    scale: 0.6 + Math.random() * 0.7,
+                    speed: 0.3 + Math.random() * 0.6
+                });
+            }
+
+            state.groundMarkers = [];
+            for (let i = 0; i < 24; i++) {
+                state.groundMarkers.push({
+                    x: Math.random() * width,
+                    yOffset: 6 + Math.random() * (height - groundY - 12),
+                    length: 12 + Math.random() * 28,
+                    type: Math.random() > 0.35 ? 'line' : 'dot'
+                });
+            }
+
+            state.scarfNodes = [];
+            for (let i = 0; i < 7; i++) {
+                state.scarfNodes.push({ x: width * 0.30 - i * 8, y: groundY - 95 });
+            }
+        }
+
+        // 2관절 역운동학(2-Bone Inverse Kinematics) 계산기
+        function solveTwoBoneIK(rootX, rootY, targetX, targetY, len1, len2, bendDir) {
+            const dx = targetX - rootX;
+            const dy = targetY - rootY;
+            const maxReach = (len1 + len2) * 0.995;
+            const minReach = Math.abs(len1 - len2) + 0.1;
+            const dist = Math.max(minReach, Math.min(maxReach, Math.hypot(dx, dy)));
+
+            const baseAngle = Math.atan2(dy, dx);
+            const cosAngle = Math.max(-1, Math.min(1, (len1 * len1 + dist * dist - len2 * len2) / (2 * len1 * dist)));
+            const offsetAngle = Math.acos(cosAngle);
+
+            const jointAngle = baseAngle - bendDir * offsetAngle;
+            const jointX = rootX + Math.cos(jointAngle) * len1;
+            const jointY = rootY + Math.sin(jointAngle) * len1;
+
+            const endX = rootX + (dx / (Math.hypot(dx, dy) || 1)) * dist;
+            const endY = rootY + (dy / (Math.hypot(dx, dy) || 1)) * dist;
+
+            return { jointX, jointY, endX, endY };
+        }
+
+        // ==========================================
+        // 5. 장애물, 코인, 자석 아이템 및 초고속 새 생성 시스템
+        // ==========================================
+        function spawnCoinGroup(scale) {
+            const pattern = Math.random();
+            const count = 4 + Math.floor(Math.random() * 4); // 4~7개 연속 배치
+            const spacing = 34 * scale;
+
+            if (pattern < 0.45) {
+                // 지상 일렬 코인 라인
+                for (let i = 0; i < count; i++) {
+                    state.coins.push({
+                        x: width + 50 + i * spacing,
+                        y: groundY - 26 * scale,
+                        r: 10 * scale,
+                        phase: i * 0.45,
+                        magnetized: false
+                    });
+                }
+            } else if (pattern < 0.8) {
+                // 점프 궤적 포물선 아치형 코인
+                for (let i = 0; i < count; i++) {
+                    const t = i / Math.max(1, count - 1);
+                    const arcHeight = Math.sin(t * Math.PI) * 85 * scale;
+                    state.coins.push({
+                        x: width + 50 + i * spacing,
+                        y: groundY - 30 * scale - arcHeight,
+                        r: 10 * scale,
+                        phase: i * 0.45,
+                        magnetized: false
+                    });
+                }
+            } else {
+                // 공중 일렬 라인 (다단 점프 유도)
+                for (let i = 0; i < count; i++) {
+                    state.coins.push({
+                        x: width + 50 + i * spacing,
+                        y: groundY - 105 * scale,
+                        r: 10 * scale,
+                        phase: i * 0.45,
+                        magnetized: false
+                    });
+                }
+            }
+
+            state.nextCoinDist = (260 + Math.random() * 220) * scale;
+        }
+
+        function spawnPowerupItem(scale) {
+            const hoverOffset = Math.random() > 0.5 ? 45 * scale : 95 * scale;
+            // 자석(25%), 1회 방어 보호막(25%), 경험치 2배 부스트(25%), 코인 2배 부스트(25%)
+            const roll = Math.random();
+            let itemType = 'magnet';
+            if (roll < 0.25) itemType = 'magnet';
+            else if (roll < 0.50) itemType = 'shield';
+            else if (roll < 0.75) itemType = 'double_xp';
+            else itemType = 'double_coin';
+
+            state.powerups.push({
+                type: itemType,
+                x: width + 60,
+                baseY: groundY - hoverOffset,
+                y: groundY - hoverOffset,
+                r: 16 * scale,
+                phase: 0
+            });
+            // 다음 특수 아이템 등장 거리를 넓혀 희소성 유지
+            state.nextPowerupDist = (1350 + Math.random() * 850) * scale;
+        }
+
+        function spawnSwiftFalcon(scale, spd) {
+            const isLowAltitude = Math.random() < 0.72;
+            const targetY = isLowAltitude ? (groundY - 78 * scale) : (groundY - 122 * scale);
+
+            state.falconWarnings.push({
+                y: targetY,
+                timer: 0.78,
+                maxTimer: 0.78,
+                scale: scale,
+                speedBonus: 2.35,
+                isLowAltitude: isLowAltitude
+            });
+
+            const densityFactor = Math.max(0.55, 1 - state.distance * 0.00045);
+            state.nextObstacleDist = (360 + spd * 120) * densityFactor * scale;
+        }
+
+        function spawnObstacle() {
+            const scale = Math.max(0.75, Math.min(1.2, height / 460));
+            const spd = getEffectiveSpeed();
+
+            // 거리에 따라 초고속 새(Swift Falcon) 출현 빈도도 소폭 증가
+            const falconChance = Math.min(0.28, 0.16 + state.distance * 0.00012);
+            if (state.distance > 50 && state.falconWarnings.length === 0 && Math.random() < falconChance) {
+                spawnSwiftFalcon(scale, spd);
+                return;
+            }
+
+            // 장애물 유형 풀 구성
+            const types = ['hurdle', 'crate', 'drone_low', 'bird'];
+            if (spd >= 1.15) {
+                types.push('double_hurdle', 'cactus_cluster');
+            }
+            if (state.distance > 35 || spd >= 1.2) {
+                types.push('iron_boulder', 'laser_gate');
+            }
+
+            const type = types[Math.floor(Math.random() * types.length)];
+            let obs = {
+                type: type,
+                x: width + 60,
+                passed: false,
+                animPhase: Math.random() * Math.PI * 2,
+                unbreakable: false
+            };
+
+            switch (type) {
+                case 'hurdle':
+                    obs.w = 26 * scale;
+                    obs.h = 44 * scale;
+                    obs.y = groundY - obs.h;
+                    obs.name = '낮은 허들';
+                    break;
+
+                case 'double_hurdle':
+                    obs.w = 68 * scale;
+                    obs.h = 46 * scale;
+                    obs.y = groundY - obs.h;
+                    obs.name = '연속 허들';
+                    break;
+
+                case 'crate':
+                    obs.w = 46 * scale;
+                    obs.h = 50 * scale;
+                    obs.y = groundY - obs.h;
+                    obs.name = '나무 상자';
+                    break;
+
+                case 'cactus_cluster':
+                    obs.w = 54 * scale;
+                    obs.h = 66 * scale;
+                    obs.y = groundY - obs.h;
+                    obs.name = '가시 선인장';
+                    break;
+
+                case 'drone_low':
+                    obs.w = 52 * scale;
+                    obs.h = 26 * scale;
+                    obs.y = groundY - 88 * scale;
+                    obs.speedBonus = 1.15;
+                    obs.name = '정찰 드론';
+                    break;
+
+                case 'bird':
+                    obs.w = 46 * scale;
+                    obs.h = 24 * scale;
+                    obs.baseY = groundY - 84 * scale;
+                    obs.y = obs.baseY;
+                    obs.speedBonus = 1.12;
+                    obs.name = '날아오는 새';
+                    break;
+
+                case 'iron_boulder':
+                    obs.w = 56 * scale;
+                    obs.h = 54 * scale;
+                    obs.y = groundY - obs.h;
+                    obs.unbreakable = true;
+                    obs.name = '철갑 바위 (대쉬 불가)';
+                    break;
+
+                case 'laser_gate':
+                    obs.w = 34 * scale;
+                    obs.h = groundY - 56 * scale;
+                    obs.y = 0;
+                    obs.unbreakable = true;
+                    obs.name = '플라즈마 레이저 (대쉬 불가)';
+                    break;
+            }
+
+            state.obstacles.push(obs);
+
+            // 갈수록 장애물 간격이 좁아져 더 많이, 자주 등장 (최소 간격 하한선 보장)
+            const densityFactor = Math.max(0.52, 1 - state.distance * 0.00055);
+            const minGap = (265 + spd * 85) * densityFactor * scale;
+            const randomGap = (115 + Math.random() * 195) * densityFactor * scale;
+            state.nextObstacleDist = Math.max(195 * scale, minGap + randomGap);
+        }
+
+        // ==========================================
+        // 6. AI 자동 회피 (Auto-Play) 로직
+        // ==========================================
+        function runAutoPlayAI(stickmanX, scale) {
+            if (!state.autoPlay || !state.obstaclesEnabled || state.isGameOver || state.isDashing) return;
+
+            const spd = getEffectiveSpeed();
+
+            for (let warn of state.falconWarnings) {
+                if (warn.timer < 0.25 && warn.isLowAltitude && state.isGrounded && !state.isSliding) {
+                    triggerSlide(0.75);
+                    return;
+                }
+            }
+
+            for (let obs of state.obstacles) {
+                const isFalcon = obs.type === 'swift_falcon';
+                const lookAhead = isFalcon
+                    ? (340 + spd * 140) * scale
+                    : (135 + spd * 65) * scale;
+                const distToObs = obs.x - stickmanX;
+
+                if (distToObs > -15 && distToObs < lookAhead) {
+                    if (!obs.unbreakable && state.dashCooldown <= 0 && distToObs < (isFalcon ? 260 : 140) * scale && Math.random() < 0.5) {
+                        triggerDash();
+                        return;
+                    }
+
+                    if (obs.type === 'drone_low' || obs.type === 'bird' || obs.type === 'laser_gate' || (isFalcon && obs.isLowAltitude)) {
+                        if (!state.isSliding && state.isGrounded) {
+                            triggerSlide(obs.type === 'laser_gate' || isFalcon ? 0.75 : 0.6);
+                        }
+                    } else if (!isFalcon) {
+                        if (state.isGrounded) {
+                            triggerJump();
+                        } else if ((obs.type === 'double_hurdle' || obs.type === 'cactus_cluster' || obs.type === 'iron_boulder') && state.jumpCount === 1 && state.jumpVel > -2) {
+                            triggerJump();
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        // ==========================================
+        // 7. 메인 상태 업데이트 루프 (Update Loop)
+        // ==========================================
+        let mountainOffsetFar = 0;
+        let mountainOffsetNear = 0;
+
+        function update(dt) {
+            if (!state.isPlaying) return;
+
+            if (state.screenShake > 0) {
+                state.screenShake = Math.max(0, state.screenShake - dt * 35);
+            }
+
+            if (state.isGameOver) {
+                state.crashOffsetX += state.crashVelX * dt * 60;
+                state.crashOffsetY += state.crashVelY * dt * 60;
+                state.crashVelY += 32 * dt;
+                state.crashAngle += state.crashAngularVel * dt;
+
+                if (state.crashOffsetY >= 18) {
+                    state.crashOffsetY = 18;
+                    state.crashVelY *= -0.35;
+                    state.crashVelX *= 0.75;
+                    state.crashAngularVel *= 0.6;
+                }
+                updateParticlesAndTexts(dt);
+                return;
+            }
+
+            const spd = getEffectiveSpeed();
+            const baseWorldSpeed = 350 * spd;
+            const scale = Math.max(0.75, Math.min(1.2, height / 420));
+            const stickmanX = width * 0.30;
+
+            if (state.autoAccelerate) {
+                state.dynamicSpeedBonus = Math.min(1.40, state.distance * 0.0012);
+                const currentMilestone = Math.floor(state.distance / 100);
+                if (currentMilestone > state.lastMilestoneDist && state.dynamicSpeedBonus < 1.40) {
+                    state.lastMilestoneDist = currentMilestone;
+                    addFloatingText(stickmanX + 15, groundY - 135 * scale, `⚡ SPEED UP! (${getEffectiveSpeed().toFixed(2)}x)`, '#a855f7');
+                }
+            } else {
+                state.dynamicSpeedBonus = 0;
+            }
+            updateSpeedBadge();
+
+            // 1) 달리기 위상 업데이트
+            const cycleRate = state.isGrounded ? (8.0 * Math.pow(spd, 0.78)) : 2.6;
+            state.phase += cycleRate * dt;
+
+            // 1-2) 대쉬 및 쿨타임 상태 업데이트
+            if (state.dashCooldown > 0) {
+                state.dashCooldown = Math.max(0, state.dashCooldown - dt);
+                updateDashUI();
+            }
+
+            if (state.isDashing) {
+                state.dashTimer -= dt;
+                if (Math.random() < 0.85) {
+                    spawnDust(stickmanX - 20 * scale, groundY + state.jumpY - 25 * scale, 2, 1.3, 'rgba(34, 211, 238, ');
+                }
+                if (state.dashTimer <= 0) {
+                    state.isDashing = false;
+                    state.dashTimer = 0;
+                    updateSpeedBadge();
+                }
+            }
+
+            const targetDash = state.isDashing ? 1.0 : 0.0;
+            state.dashAmount = lerp(state.dashAmount, targetDash, Math.min(1, dt * 20));
+
+            for (let i = state.afterimages.length - 1; i >= 0; i--) {
+                state.afterimages[i].x -= baseWorldSpeed * 0.45 * dt;
+                state.afterimages[i].alpha -= dt * 3.6;
+                if (state.afterimages[i].alpha <= 0) {
+                    state.afterimages.splice(i, 1);
+                }
+            }
+
+            // AI 자동 회피 판단 실행
+            runAutoPlayAI(stickmanX, scale);
+
+            // 거리 및 점수 업데이트 (경험치 2배 활성 시 2배로 누적)
+            const xpMult = state.doubleXpTimer > 0 ? 2 : 1;
+            const deltaDist = (baseWorldSpeed * dt) / 42;
+            state.distance += deltaDist;
+            state.bonusScore += deltaDist * 10 * (xpMult - 1);
+            state.score = Math.floor(state.distance * 10 + state.bonusScore);
+
+            distanceDisplay.textContent = `${Math.floor(state.distance)}m`;
+            scoreDisplay.textContent = state.score.toLocaleString();
+
+            if (state.score > state.bestScore) {
+                state.bestScore = state.score;
+                bestScoreDisplay.textContent = state.bestScore.toLocaleString();
+            }
+
+            // 발걸음 먼지 생성
+            if (state.isGrounded && !state.isSliding && !state.isDashing) {
+                const currentSign = Math.sin(state.phase) >= 0 ? 1 : -1;
+                if (currentSign !== state.lastStepSign) {
+                    state.lastStepSign = currentSign;
+                    spawnDust(stickmanX, groundY, Math.ceil(2 + spd * 1.4), 0.8);
+                }
+            }
+
+            // 2) 슬라이딩(숙이기) 상태 업데이트
+            if (state.isSlideKeyHeld && !state.isDashing) {
+                state.isSliding = true;
+                state.slideTimer = 0.15;
+            } else if (state.isSliding) {
+                state.slideTimer -= dt;
+                if (state.slideTimer <= 0) {
+                    state.isSliding = false;
+                    state.slideTimer = 0;
+                }
+            }
+
+            const targetSlide = state.isSliding ? 1.0 : 0.0;
+            state.slideAmount = lerp(state.slideAmount, targetSlide, Math.min(1, dt * 16));
+
+            if (state.isSliding && state.isGrounded && Math.random() < 0.65) {
+                spawnDust(stickmanX - 15 * scale, groundY, 1, 0.9);
+            }
+
+            // 3) 점프 및 중력 물리 업데이트
+            if (!state.isGrounded) {
+                const gravity = (state.isSliding ? 56 : 42) * scale;
+                state.jumpY += state.jumpVel * dt * 60;
+                state.jumpVel += gravity * dt;
+
+                if (state.jumpY >= 0) {
+                    state.jumpY = 0;
+                    state.jumpVel = 0;
+                    state.isGrounded = true;
+                    state.jumpCount = 0;
+                    state.landingSquash = 1.0;
+                    spawnDust(stickmanX, groundY, 6, 1.0);
+                }
+            }
+            // 4-2) 자석, 경험치 2배, 코인 2배 아이템 지속시간 업데이트
+            if (state.magnetTimer > 0) {
+                state.magnetTimer = Math.max(0, state.magnetTimer - dt);
+                updateMagnetUI();
+            }
+            if (state.doubleXpTimer > 0) {
+                state.doubleXpTimer = Math.max(0, state.doubleXpTimer - dt);
+                updateDoubleXpUI();
+            }
+            if (state.doubleCoinTimer > 0) {
+                state.doubleCoinTimer = Math.max(0, state.doubleCoinTimer - dt);
+                updateDoubleCoinUI();
+            }
+
+            // 4-3) 코인 및 자석 아이템 스폰/이동/수집 판정
+            const playerCenterX = stickmanX + 6 * scale;
+            const playerCenterY = groundY + state.jumpY - lerp(48, 22, state.slideAmount) * scale;
+            const collectRadius = (state.isDashing ? 58 : 42) * scale;
+
+            state.nextCoinDist -= baseWorldSpeed * dt;
+            if (state.nextCoinDist <= 0) {
+                spawnCoinGroup(scale);
+            }
+
+            state.nextPowerupDist -= baseWorldSpeed * dt;
+            if (state.nextPowerupDist <= 0 && state.powerups.length === 0) {
+                spawnPowerupItem(scale);
+            }
+
+            for (let i = state.powerups.length - 1; i >= 0; i--) {
+                const item = state.powerups[i];
+                item.x -= baseWorldSpeed * dt;
+                item.phase += dt * 5;
+                item.y = item.baseY + Math.sin(item.phase) * 8 * scale;
+
+                const dist = Math.hypot(item.x - playerCenterX, item.y - playerCenterY);
+                if (dist < collectRadius + item.r) {
+                    if (item.type === 'magnet') {
+                        state.magnetMaxDuration = 8.0 + shopData.magnetDurationLevel * 2.0;
+                        state.magnetTimer = state.magnetMaxDuration;
+                        state.bonusScore += 100;
+                        spawnImpactParticles(item.x, item.y, true);
+                        addFloatingText(item.x, item.y - 16, `🧲 자석 발동! (${state.magnetMaxDuration.toFixed(0)}초)`, '#f43f5e');
+                        updateMagnetUI();
+                    } else if (item.type === 'shield') {
+                        state.hasShield = true;
+                        state.bonusScore += 100 * xpMult;
+                        spawnImpactParticles(item.x, item.y, true);
+                        addFloatingText(item.x, item.y - 16, '🛡️ 보호막 획득! (1회 방어)', '#0ea5e9');
+                        updateShieldUI();
+                    } else if (item.type === 'double_xp') {
+                        state.doubleXpTimer = state.doubleXpMaxDuration;
+                        state.bonusScore += 100 * xpMult;
+                        spawnImpactParticles(item.x, item.y, true);
+                        addFloatingText(item.x, item.y - 16, `⭐ 경험치 2배 발동! (${state.doubleXpMaxDuration.toFixed(0)}초)`, '#f59e0b');
+                        updateDoubleXpUI();
+                    } else if (item.type === 'double_coin') {
+                        state.doubleCoinTimer = state.doubleCoinMaxDuration;
+                        state.bonusScore += 100 * xpMult;
+                        spawnImpactParticles(item.x, item.y, true);
+                        addFloatingText(item.x, item.y - 16, `🪙 코인 2배 발동! (${state.doubleCoinMaxDuration.toFixed(0)}초)`, '#eab308');
+                        updateDoubleCoinUI();
+                    }
+                    state.powerups.splice(i, 1);
+                    continue;
+                }
+
+                if (item.x < -60) {
+                    state.powerups.splice(i, 1);
+                }
+            }
+
+            const magnetRange = 360 * scale;
+            for (let i = state.coins.length - 1; i >= 0; i--) {
+                const coin = state.coins[i];
+                coin.phase += dt * 6;
+
+                const dx = playerCenterX - coin.x;
+                const dy = playerCenterY - coin.y;
+                const dist = Math.hypot(dx, dy) || 1;
+
+                if (state.magnetTimer > 0 && dist < magnetRange) {
+                    coin.magnetized = true;
+                    const pullSpeed = (680 + spd * 240) * scale;
+                    coin.x += (dx / dist) * pullSpeed * dt;
+                    coin.y += (dy / dist) * pullSpeed * dt;
+                } else {
+                    coin.x -= baseWorldSpeed * dt;
+                }
+
+                if (dist < collectRadius + coin.r) {
+                    const coinGain = state.doubleCoinTimer > 0 ? 2 : 1;
+                    shopData.coins += coinGain;
+                    state.runCoins += coinGain;
+                    state.bonusScore += 15 * coinGain * xpMult;
+                    updateCoinUI();
+
+                    if (coinGain > 1) {
+                        addFloatingText(coin.x, coin.y - 12, '+2 🪙', '#eab308');
+                    }
+
+                    for (let k = 0; k < 5; k++) {
+                        state.particles.push({
+                            x: coin.x,
+                            y: coin.y,
+                            vx: (Math.random() - 0.5) * 4,
+                            vy: -1.5 - Math.random() * 2.5,
+                            size: 2.5 + Math.random() * 2,
+                            alpha: 1.0,
+                            decay: 0.04,
+                            color: '#facc15'
+                        });
+                    }
+                    state.coins.splice(i, 1);
+                    continue;
+                }
+
+                if (coin.x < -50) {
+                    state.coins.splice(i, 1);
+                }
+            }
+
+            // 5) 초고속 새 경고 타이머 및 장애물 스폰/이동/충돌 판정
+            if (state.obstaclesEnabled) {
+                // 15,000점 이상 구간: 하늘에서 경고 후 운석 낙하 시스템
+                if (state.score >= 15000) {
+                    if (!state.meteorNotified) {
+                        state.meteorNotified = true;
+                        addFloatingText(width * 0.5, height * 0.28, '☄️ 15,000점 돌파! 운석 낙하 구역 진입!', '#f97316');
+                    }
+
+                    state.nextMeteorTimer -= dt;
+                    if (state.nextMeteorTimer <= 0) {
+                        const targetX = stickmanX + (-45 + Math.random() * 210) * scale;
+                        const angle = Math.PI * (0.58 + Math.random() * 0.08); // 우상단 -> 좌하단 대각선 낙하
+                        const spawnDist = groundY + 80 * scale;
+                        const startX = targetX - Math.cos(angle) * spawnDist;
+                        const startY = groundY - Math.sin(angle) * spawnDist;
+
+                        state.meteorWarnings.push({
+                            startX: startX,
+                            startY: startY,
+                            targetX: targetX,
+                            targetY: groundY,
+                            angle: angle,
+                            timer: 1.05,
+                            maxTimer: 1.05,
+                            radius: (22 + Math.random() * 7) * scale,
+                            scale: scale
+                        });
+
+                        // 점수가 높아질수록 운석 낙하 주기가 조금씩 빨라짐
+                        const scoreBonus = Math.min(1.6, (state.score - 15000) / 25000);
+                        state.nextMeteorTimer = Math.max(2.0, (4.2 - scoreBonus) + Math.random() * 1.8);
+                    }
+                }
+
+                // 운석 경고 타이머 처리 및 실제 운석 생성
+                for (let i = state.meteorWarnings.length - 1; i >= 0; i--) {
+                    const mw = state.meteorWarnings[i];
+                    mw.timer -= dt;
+                    if (mw.timer <= 0) {
+                        const fallSpeed = (620 + spd * 140) * mw.scale;
+                        state.meteors.push({
+                            x: mw.startX,
+                            y: mw.startY,
+                            vx: Math.cos(mw.angle) * fallSpeed,
+                            vy: Math.sin(mw.angle) * fallSpeed,
+                            r: mw.radius,
+                            rotation: 0,
+                            trail: [],
+                            scale: mw.scale
+                        });
+                        state.meteorWarnings.splice(i, 1);
+                    }
+                }
+
+                for (let i = state.falconWarnings.length - 1; i >= 0; i--) {
+                    const warn = state.falconWarnings[i];
+                    warn.timer -= dt;
+                    if (warn.timer <= 0) {
+                        state.obstacles.push({
+                            type: 'swift_falcon',
+                            x: width + 40,
+                            y: warn.y,
+                            w: 62 * warn.scale,
+                            h: 22 * warn.scale,
+                            speedBonus: warn.speedBonus,
+                            isLowAltitude: warn.isLowAltitude,
+                            passed: false,
+                            animPhase: 0,
+                            trail: [],
+                            name: '초고속 매(Swift Falcon)'
+                        });
+                        state.falconWarnings.splice(i, 1);
+                    }
+                }
+
+                state.nextObstacleDist -= baseWorldSpeed * dt;
+                if (state.nextObstacleDist <= 0) {
+                    spawnObstacle();
+                }
+
+                const bodyHeight = state.isDashing
+                    ? 84 * scale
+                    : lerp(112 * scale, 48 * scale, state.slideAmount);
+                const bodyWidth = state.isDashing
+                    ? 56 * scale
+                    : lerp(24 * scale, 44 * scale, state.slideAmount);
+                const playerHitbox = {
+                    left: stickmanX - bodyWidth * 0.45,
+                    right: stickmanX + bodyWidth * (state.isDashing ? 0.85 : 0.55),
+                    top: groundY + state.jumpY - bodyHeight + 6 * scale,
+                    bottom: groundY + state.jumpY - 4 * scale
+                };
+
+                for (let i = state.obstacles.length - 1; i >= 0; i--) {
+                    const obs = state.obstacles[i];
+                    const obsSpeed = baseWorldSpeed * (obs.speedBonus || 1.0);
+                    obs.x -= obsSpeed * dt;
+                    obs.animPhase += dt * 10;
+
+                    if (obs.type === 'bird') {
+                        obs.y = obs.baseY + Math.sin(obs.animPhase * 0.6) * 7 * scale;
+                    } else if (obs.type === 'swift_falcon') {
+                        obs.trail.push({ x: obs.x + obs.w * 0.7, y: obs.y + obs.h * 0.5, alpha: 0.9 });
+                        if (obs.trail.length > 12) obs.trail.shift();
+                        obs.trail.forEach(t => { t.alpha -= dt * 3.8; });
+
+                        if (Math.random() < 0.7) {
+                            state.particles.push({
+                                x: obs.x + obs.w * 0.8,
+                                y: obs.y + obs.h * 0.5 + (Math.random() - 0.5) * 8,
+                                vx: 2 + Math.random() * 4,
+                                vy: (Math.random() - 0.5) * 1.5,
+                                size: 2.5 + Math.random() * 3,
+                                alpha: 0.85,
+                                decay: 0.04,
+                                color: Math.random() > 0.4 ? '#f97316' : '#ef4444'
+                            });
+                        }
+                    }
+
+                    const pad = 4 * scale;
+                    const obsHitbox = {
+                        left: obs.x + pad,
+                        right: obs.x + obs.w - pad,
+                        top: obs.y + pad,
+                        bottom: obs.y + obs.h - pad
+                    };
+
+                    const isColliding = (
+                        playerHitbox.right > obsHitbox.left &&
+                        playerHitbox.left < obsHitbox.right &&
+                        playerHitbox.bottom > obsHitbox.top &&
+                        playerHitbox.top < obsHitbox.bottom
+                    );
+
+                    if (isColliding) {
+                        if (state.isDashing) {
+                            if (obs.unbreakable) {
+                                state.isDashing = false;
+                                state.dashTimer = 0;
+                                updateSpeedBadge();
+                                addFloatingText(
+                                    obs.x + obs.w * 0.5,
+                                    obs.y + 15,
+                                    '🛡️ DEFLECT! (파괴 불가)',
+                                    '#ef4444'
+                                );
+                                handleCollision(obs, stickmanX, playerHitbox.top, true);
+                                return;
+                            }
+
+                            const isFalcon = obs.type === 'swift_falcon';
+                            state.combo += 1;
+                            const smashGain = ((isFalcon ? 200 : 100) + Math.min(state.combo * 20, 300)) * xpMult;
+                            state.bonusScore += smashGain;
+                            state.screenShake = isFalcon ? 12 : 9;
+
+                            spawnImpactParticles(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5, true);
+                            updateComboUI();
+                            addFloatingText(
+                                obs.x + obs.w * 0.5,
+                                obs.y - 12,
+                                isFalcon ? `🔥 FALCON SMASH! +${smashGain}` : `💥 SMASH! +${smashGain}`,
+                                isFalcon ? '#f97316' : '#06b6d4'
+                            );
+
+                            state.obstacles.splice(i, 1);
+                            continue;
+                        } else if (state.hasShield) {
+                            // 보호막 아이템 보유 시 충돌을 1회 방어하고 장애물 제거
+                            state.hasShield = false;
+                            updateShieldUI();
+                            state.screenShake = 11;
+                            const shieldGain = 100 * xpMult;
+                            spawnImpactParticles(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5, true);
+                            addFloatingText(
+                                stickmanX + 10,
+                                playerHitbox.top - 14,
+                                `🛡️ 보호막 방어 성공! (+${shieldGain})`,
+                                '#38bdf8'
+                            );
+                            state.bonusScore += shieldGain;
+                            state.obstacles.splice(i, 1);
+                            continue;
+                        } else {
+                            handleCollision(obs, stickmanX, playerHitbox.top);
+                            return;
+                        }
+                    }
+
+                    if (!obs.passed && obs.x + obs.w < playerHitbox.left) {
+                        obs.passed = true;
+                        state.combo += 1;
+                        const isFalcon = obs.type === 'swift_falcon';
+                        const isUnbreakable = obs.unbreakable;
+                        const gain = ((isFalcon ? 120 : (isUnbreakable ? 85 : 50)) + Math.min(state.combo * 10, 150)) * xpMult;
+                        state.bonusScore += gain;
+
+                        updateComboUI();
+                        addFloatingText(
+                            stickmanX,
+                            groundY + state.jumpY - bodyHeight - 15,
+                            isFalcon ? `⚡ 아슬아슬 회피! +${gain}` : (isUnbreakable ? `🛡️ 특수 회피! +${gain}` : `+${gain}`),
+                            isFalcon ? '#f59e0b' : (isUnbreakable ? '#a855f7' : '#10b981')
+                        );
+                    }
+
+                    if (obs.x + obs.w < -120) {
+                        state.obstacles.splice(i, 1);
+                    }
+                }
+
+                // 낙하 중인 운석 이동, 지면 충돌 폭발 및 플레이어 충돌 판정
+                for (let i = state.meteors.length - 1; i >= 0; i--) {
+                    const m = state.meteors[i];
+                    m.x += m.vx * dt;
+                    m.y += m.vy * dt;
+                    m.rotation += dt * 7;
+
+                    m.trail.push({ x: m.x, y: m.y, alpha: 0.95 });
+                    if (m.trail.length > 14) m.trail.shift();
+                    m.trail.forEach(t => { t.alpha -= dt * 3.4; });
+
+                    if (Math.random() < 0.85) {
+                        state.particles.push({
+                            x: m.x + (Math.random() - 0.5) * m.r,
+                            y: m.y + (Math.random() - 0.5) * m.r,
+                            vx: -m.vx * 0.15 + (Math.random() - 0.5) * 2,
+                            vy: -m.vy * 0.15 - Math.random() * 2,
+                            size: 3 + Math.random() * 4,
+                            alpha: 0.9,
+                            decay: 0.035,
+                            color: Math.random() > 0.35 ? '#f97316' : '#facc15'
+                        });
+                    }
+
+                    // 플레이어 원형-박스 근접 충돌 판정
+                    const closestX = Math.max(playerHitbox.left, Math.min(m.x, playerHitbox.right));
+                    const closestY = Math.max(playerHitbox.top, Math.min(m.y, playerHitbox.bottom));
+                    const distToPlayer = Math.hypot(m.x - closestX, m.y - closestY);
+
+                    if (distToPlayer < m.r * 0.85) {
+                        if (state.isDashing) {
+                            state.combo += 1;
+                            const smashGain = (250 + Math.min(state.combo * 25, 350)) * xpMult;
+                            state.bonusScore += smashGain;
+                            state.screenShake = 14;
+                            spawnImpactParticles(m.x, m.y, true);
+                            updateComboUI();
+                            addFloatingText(m.x, m.y - 16, `☄️ METEOR SMASH! +${smashGain}`, '#38bdf8');
+                            state.meteors.splice(i, 1);
+                            continue;
+                        } else if (state.hasShield) {
+                            state.hasShield = false;
+                            updateShieldUI();
+                            state.screenShake = 13;
+                            const shieldGain = 150 * xpMult;
+                            state.bonusScore += shieldGain;
+                            spawnImpactParticles(m.x, m.y, true);
+                            addFloatingText(m.x, m.y - 16, `🛡️ 운석 방어 성공! (+${shieldGain})`, '#38bdf8');
+                            state.meteors.splice(i, 1);
+                            continue;
+                        } else {
+                            handleCollision({ name: '낙하하는 운석' }, stickmanX, playerHitbox.top);
+                            return;
+                        }
+                    }
+
+                    // 지면 충돌 시 폭발 및 회피 보너스 지급
+                    if (m.y + m.r * 0.6 >= groundY) {
+                        state.screenShake = Math.max(state.screenShake, 8);
+                        spawnImpactParticles(m.x, groundY - 4, false);
+                        spawnDust(m.x, groundY, 10, 1.4);
+
+                        if (Math.abs(m.x - stickmanX) < 170 * m.scale) {
+                            state.combo += 1;
+                            const dodgeGain = (100 + Math.min(state.combo * 15, 200)) * xpMult;
+                            state.bonusScore += dodgeGain;
+                            updateComboUI();
+                            addFloatingText(stickmanX, playerHitbox.top - 16, `☄️ 운석 회피! +${dodgeGain}`, '#fb923c');
+                        }
+                        state.meteors.splice(i, 1);
+                    }
+                }
+            } else {
+                state.obstacles = [];
+                state.falconWarnings = [];
+                state.meteorWarnings = [];
+                state.meteors = [];
+            }
+
+            // 6) 배경 시차(Parallax) 스크롤
+            mountainOffsetFar = (mountainOffsetFar + baseWorldSpeed * 0.08 * dt) % width;
+            mountainOffsetNear = (mountainOffsetNear + baseWorldSpeed * 0.22 * dt) % width;
+
+            state.clouds.forEach(c => {
+                c.x -= (baseWorldSpeed * 0.05 + c.speed * 20) * dt;
+                if (c.x < -120) {
+                    c.x = width + 120;
+                    c.y = height * (0.08 + Math.random() * 0.25);
+                }
+            });
+
+            state.groundMarkers.forEach(m => {
+                m.x -= baseWorldSpeed * dt;
+                if (m.x < -50) {
+                    m.x = width + 30;
+                }
+            });
+
+            // 7) 고속 질주 스피드 라인
+            if (spd >= 1.55 && Math.random() < (spd - 1.35) * 0.35) {
+                state.speedLines.push({
+                    x: width + 50,
+                    y: Math.random() * (groundY - 20),
+                    length: 60 + Math.random() * 120 * spd,
+                    speed: baseWorldSpeed * (1.5 + Math.random() * 0.6),
+                    alpha: 0.15 + Math.random() * 0.25
+                });
+            }
+
+            for (let i = state.speedLines.length - 1; i >= 0; i--) {
+                const line = state.speedLines[i];
+                line.x -= line.speed * dt;
+                if (line.x + line.length < -50) {
+                    state.speedLines.splice(i, 1);
+                }
+            }
+
+            updateParticlesAndTexts(dt);
+        }
+
+        function updateParticlesAndTexts(dt) {
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.12;
+                p.alpha -= p.decay;
+                p.size *= 0.98;
+                if (p.alpha <= 0.02) {
+                    state.particles.splice(i, 1);
+                }
+            }
+
+            for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = state.floatingTexts[i];
+                ft.y += ft.vy;
+                ft.alpha -= dt * 1.3;
+                if (ft.alpha <= 0) {
+                    state.floatingTexts.splice(i, 1);
+                }
+            }
+        }
+
+        function handleCollision(obs, hitX, hitY, isDeflected = false) {
+            state.isGameOver = true;
+            state.screenShake = isDeflected ? 18 : 14;
+            state.combo = 0;
+            updateComboUI();
+
+            state.crashVelX = isDeflected ? -7.8 : -4.5;
+            state.crashVelY = isDeflected ? -10.5 : -8.5;
+            state.crashAngularVel = isDeflected ? -9.5 : -6.5;
+            state.crashOffsetX = 0;
+            state.crashOffsetY = 0;
+            state.crashAngle = 0;
+
+            spawnImpactParticles(hitX + 10, hitY + 25, isDeflected);
+
+            gameOverReason.textContent = isDeflected
+                ? `'${obs.name}'에 대쉬가 튕겨져 막혔습니다!`
+                : `'${obs.name}'에 부딪혔습니다!`;
+            finalScore.textContent = state.score.toLocaleString();
+            finalDistance.textContent = `${Math.floor(state.distance)}m`;
+            finalRunCoins.textContent = `+${state.runCoins}`;
+            finalBest.textContent = state.bestScore.toLocaleString();
+
+            setTimeout(() => {
+                if (state.isGameOver) {
+                    gameOverOverlay.classList.remove('hidden');
+                }
+            }, 420);
+        }
+
+        function resetGame() {
+            state.isGameOver = false;
+            state.isPlaying = true;
+            state.distance = 0;
+            state.bonusScore = 0;
+            state.score = 0;
+            state.runCoins = 0;
+            state.combo = 0;
+            state.dynamicSpeedBonus = 0;
+            state.lastMilestoneDist = 0;
+
+            state.jumpY = 0;
+            state.jumpVel = 0;
+            state.isGrounded = true;
+            state.jumpCount = 0;
+            state.maxJumps = 2 + shopData.extraJumpLevel;
+            state.landingSquash = 0;
+
+            state.isSliding = false;
+            state.slideTimer = 0;
+            state.slideAmount = 0;
+
+            state.isDashing = false;
+            state.dashTimer = 0;
+            state.dashCooldown = 0;
+            state.dashMaxCooldown = Math.max(1.5, 3.5 - shopData.dashCooldownLevel * 0.4);
+            state.dashAmount = 0;
+            state.afterimages = [];
+
+            state.magnetTimer = 0;
+            state.magnetMaxDuration = 8.0 + shopData.magnetDurationLevel * 2.0;
+            state.hasShield = false;
+            state.doubleXpTimer = 0;
+            state.doubleCoinTimer = 0;
+
+            state.crashOffsetX = 0;
+            state.crashOffsetY = 0;
+            state.crashAngle = 0;
+            state.screenShake = 0;
+
+            state.obstacles = [];
+            state.coins = [];
+            state.powerups = [];
+            state.nextCoinDist = 140;
+            state.nextPowerupDist = 1100;
+            state.falconWarnings = [];
+            state.meteorWarnings = [];
+            state.meteors = [];
+            state.nextMeteorTimer = 4.0;
+            state.meteorNotified = false;
+            state.nextObstacleDist = 260;
+            state.particles = [];
+            state.floatingTexts = [];
+
+            scoreDisplay.textContent = '0';
+            distanceDisplay.textContent = '0m';
+            updateComboUI();
+            updateDashUI();
+            updateMagnetUI();
+            updateShieldUI();
+            updateDoubleXpUI();
+            updateDoubleCoinUI();
+            updateSpeedBadge();
+            gameOverOverlay.classList.add('hidden');
+
+            playPauseIcon.textContent = '⏸️';
+            playPauseText.textContent = '일시정지';
+        }
+
+        // ==========================================
+        // 8. 렌더링 로직 (배경, 장애물, 수집품, 스틱맨, 효과)
+        // ==========================================
+        function drawBackground(theme) {
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+            skyGrad.addColorStop(0, theme.skyTop);
+            skyGrad.addColorStop(1, theme.skyBottom);
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, groundY);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(width * 0.82, height * 0.2, Math.min(width, height) * 0.06, 0, Math.PI * 2);
+            ctx.fillStyle = theme.sunColor;
+            ctx.shadowColor = theme.sunColor;
+            ctx.shadowBlur = state.isDarkMode ? 25 : 35;
+            ctx.fill();
+            ctx.restore();
+
+            ctx.fillStyle = theme.cloudColor;
+            state.clouds.forEach(c => {
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, 22 * c.scale, 0, Math.PI * 2);
+                ctx.arc(c.x + 18 * c.scale, c.y - 8 * c.scale, 26 * c.scale, 0, Math.PI * 2);
+                ctx.arc(c.x + 40 * c.scale, c.y, 20 * c.scale, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            drawMountainRange(mountainOffsetFar, groundY, width, height * 0.26, 3, theme.mountainFar);
+            drawMountainRange(mountainOffsetNear, groundY, width, height * 0.16, 4, theme.mountainNear);
+        }
+
+        function drawMountainRange(offset, baseY, totalWidth, peakHeight, peaks, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(-offset, baseY);
+            const segmentW = totalWidth / peaks;
+            for (let i = 0; i <= peaks * 2 + 1; i++) {
+                const x = -offset + i * (segmentW * 0.5);
+                const y = (i % 2 === 0) ? baseY - peakHeight * 0.25 : baseY - peakHeight * (0.7 + (i % 3) * 0.15);
+                ctx.lineTo(x, y);
+            }
+            ctx.lineTo(totalWidth + segmentW, baseY);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawGround(theme) {
+            ctx.fillStyle = theme.groundFill;
+            ctx.fillRect(0, groundY, width, height - groundY);
+
+            ctx.strokeStyle = theme.groundLine;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            ctx.lineTo(width, groundY);
+            ctx.stroke();
+
+            ctx.strokeStyle = theme.groundDetail;
+            ctx.fillStyle = theme.groundDetail;
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+
+            state.groundMarkers.forEach(m => {
+                if (m.type === 'line') {
+                    ctx.beginPath();
+                    ctx.moveTo(m.x, groundY + m.yOffset);
+                    ctx.lineTo(m.x + m.length, groundY + m.yOffset);
+                    ctx.stroke();
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(m.x, groundY + m.yOffset, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+        }
+
+        function drawObstacles(theme) {
+            state.falconWarnings.forEach(warn => {
+                ctx.save();
+                const progress = 1 - (warn.timer / warn.maxTimer);
+                const pulse = 0.55 + Math.sin(progress * Math.PI * 10) * 0.45;
+                const warnY = warn.y + 11 * warn.scale;
+
+                const lineGrad = ctx.createLinearGradient(width, warnY, width * 0.2, warnY);
+                lineGrad.addColorStop(0, `rgba(239, 68, 68, ${0.75 * pulse})`);
+                lineGrad.addColorStop(0.5, `rgba(249, 115, 22, ${0.35 * pulse})`);
+                lineGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+
+                ctx.strokeStyle = lineGrad;
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([10, 8]);
+                ctx.lineDashOffset = -progress * 120;
+                ctx.beginPath();
+                ctx.moveTo(width - 48, warnY);
+                ctx.lineTo(width * 0.25, warnY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                const badgeX = width - 34;
+                ctx.fillStyle = `rgba(239, 68, 68, ${0.85 + pulse * 0.15})`;
+                ctx.shadowColor = '#ef4444';
+                ctx.shadowBlur = 14 * pulse;
+                ctx.beginPath();
+                ctx.arc(badgeX, warnY, 15, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '900 16px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('!', badgeX, warnY + 1);
+
+                ctx.fillStyle = state.isDarkMode ? '#fca5a5' : '#dc2626';
+                ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText('⚠️ 고속 접근!', badgeX - 20, warnY - 12);
+                ctx.restore();
+            });
+
+            // 15,000점 이상 운석 낙하 사전 경고 (상단 인디케이터 + 낙하 궤적선 + 지면 충격 지점)
+            state.meteorWarnings.forEach(mw => {
+                ctx.save();
+                const progress = 1 - (mw.timer / mw.maxTimer);
+                const pulse = 0.55 + Math.sin(progress * Math.PI * 12) * 0.45;
+
+                // 하늘에서 지면 목표 지점까지 대각선 예고 궤적
+                const grad = ctx.createLinearGradient(mw.startX, 0, mw.targetX, mw.targetY);
+                grad.addColorStop(0, `rgba(249, 115, 22, ${0.85 * pulse})`);
+                grad.addColorStop(1, `rgba(239, 68, 68, ${0.45 * pulse})`);
+
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([8, 7]);
+                ctx.lineDashOffset = -progress * 110;
+                ctx.beginPath();
+                ctx.moveTo(mw.startX, 24);
+                ctx.lineTo(mw.targetX, mw.targetY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // 지면 예상 충돌 반경 타원 표시
+                ctx.fillStyle = `rgba(239, 68, 68, ${0.22 * pulse})`;
+                ctx.strokeStyle = `rgba(239, 68, 68, ${0.8 * pulse})`;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.ellipse(mw.targetX, groundY, mw.radius * 1.25, 6 * mw.scale, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // 상단 운석 경고 배지
+                const topX = Math.max(45, Math.min(width - 45, mw.startX));
+                const topY = 30;
+                ctx.fillStyle = `rgba(234, 88, 12, ${0.9 + pulse * 0.1})`;
+                ctx.shadowColor = '#f97316';
+                ctx.shadowBlur = 14 * pulse;
+                ctx.beginPath();
+                ctx.arc(topX, topY, 15, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '900 15px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('!', topX, topY + 1);
+
+                ctx.fillStyle = state.isDarkMode ? '#fdba74' : '#c2410c';
+                ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+                ctx.fillText('☄️ 운석 낙하!', topX, topY + 24);
+                ctx.restore();
+            });
+
+            // 낙하 중인 운석 렌더링
+            state.meteors.forEach(m => {
+                ctx.save();
+
+                // 화염 꼬리 잔상
+                if (m.trail.length > 1) {
+                    for (let i = 0; i < m.trail.length; i++) {
+                        const pt = m.trail[i];
+                        const ratio = (i + 1) / m.trail.length;
+                        ctx.fillStyle = `rgba(249, 115, 22, ${Math.max(0, pt.alpha * 0.45)})`;
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, m.r * ratio * 0.95, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+
+                // 외곽 열기 오라
+                const auraGrad = ctx.createRadialGradient(m.x, m.y, m.r * 0.3, m.x, m.y, m.r * 1.55);
+                auraGrad.addColorStop(0, 'rgba(254, 240, 138, 0.9)');
+                auraGrad.addColorStop(0.55, 'rgba(249, 115, 22, 0.55)');
+                auraGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+                ctx.fillStyle = auraGrad;
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.r * 1.55, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 회전하는 다각형 암석 몸체
+                ctx.translate(m.x, m.y);
+                ctx.rotate(m.rotation);
+                ctx.fillStyle = '#451a03';
+                ctx.strokeStyle = '#fb923c';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                const sides = 8;
+                for (let s = 0; s < sides; s++) {
+                    const ang = (s / sides) * Math.PI * 2;
+                    const rad = m.r * (s % 2 === 0 ? 1.0 : 0.82);
+                    const px = Math.cos(ang) * rad;
+                    const py = Math.sin(ang) * rad;
+                    if (s === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // 용암 균열 코어
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.arc(-m.r * 0.2, -m.r * 0.15, m.r * 0.28, 0, Math.PI * 2);
+                ctx.arc(m.r * 0.25, m.r * 0.2, m.r * 0.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            });
+
+            state.obstacles.forEach(obs => {
+                ctx.save();
+
+                if (obs.type === 'hurdle' || obs.type === 'double_hurdle') {
+                    const count = obs.type === 'double_hurdle' ? 2 : 1;
+                    const singleW = obs.w / count;
+
+                    for (let i = 0; i < count; i++) {
+                        const hx = obs.x + i * singleW + (count > 1 ? i * 4 : 0);
+                        const hw = singleW - (count > 1 ? 4 : 0);
+
+                        ctx.strokeStyle = theme.stickmanMain;
+                        ctx.lineWidth = 3.5;
+                        ctx.beginPath();
+                        ctx.moveTo(hx + hw * 0.35, obs.y + 8);
+                        ctx.lineTo(hx + hw * 0.35, groundY);
+                        ctx.moveTo(hx + hw * 0.2, groundY);
+                        ctx.lineTo(hx + hw * 0.85, groundY);
+                        ctx.stroke();
+
+                        ctx.fillStyle = theme.hurdlePrimary;
+                        ctx.beginPath();
+                        ctx.roundRect(hx, obs.y, hw, 14, 4);
+                        ctx.fill();
+
+                        ctx.fillStyle = theme.hurdleSecondary;
+                        ctx.fillRect(hx + hw * 0.35, obs.y + 2, hw * 0.3, 10);
+                    }
+                } else if (obs.type === 'crate') {
+                    ctx.fillStyle = theme.crateFill;
+                    ctx.strokeStyle = theme.crateStroke;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 6);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(obs.x + 5, obs.y + 5);
+                    ctx.lineTo(obs.x + obs.w - 5, obs.y + obs.h - 5);
+                    ctx.moveTo(obs.x + obs.w - 5, obs.y + 5);
+                    ctx.lineTo(obs.x + 5, obs.y + obs.h - 5);
+                    ctx.stroke();
+                } else if (obs.type === 'cactus_cluster') {
+                    ctx.fillStyle = theme.cactusFill;
+                    ctx.strokeStyle = theme.cactusStroke;
+                    ctx.lineWidth = 2;
+
+                    const mainW = obs.w * 0.36;
+                    const mainX = obs.x + obs.w * 0.32;
+                    ctx.beginPath();
+                    ctx.roundRect(mainX, obs.y, mainW, obs.h, [10, 10, 2, 2]);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.roundRect(obs.x + 2, obs.y + obs.h * 0.32, obs.w * 0.32, obs.h * 0.22, 6);
+                    ctx.roundRect(obs.x + 2, obs.y + obs.h * 0.18, obs.w * 0.18, obs.h * 0.32, 6);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.roundRect(obs.x + obs.w * 0.66, obs.y + obs.h * 0.42, obs.w * 0.32, obs.h * 0.2, 6);
+                    ctx.roundRect(obs.x + obs.w * 0.8, obs.y + obs.h * 0.25, obs.w * 0.18, obs.h * 0.32, 6);
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (obs.type === 'drone_low') {
+                    const cx = obs.x + obs.w * 0.5;
+                    const cy = obs.y + obs.h * 0.55;
+
+                    const bladeW = (14 + Math.sin(obs.animPhase * 3) * 8);
+                    ctx.strokeStyle = theme.stickmanBack;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(obs.x + 8 - bladeW * 0.5, obs.y + 3);
+                    ctx.lineTo(obs.x + 8 + bladeW * 0.5, obs.y + 3);
+                    ctx.moveTo(obs.x + obs.w - 8 - bladeW * 0.5, obs.y + 3);
+                    ctx.lineTo(obs.x + obs.w - 8 + bladeW * 0.5, obs.y + 3);
+                    ctx.stroke();
+
+                    ctx.fillStyle = theme.droneBody;
+                    ctx.beginPath();
+                    ctx.roundRect(obs.x + 4, obs.y + 7, obs.w - 8, obs.h - 9, 8);
+                    ctx.fill();
+
+                    ctx.fillStyle = theme.droneGlow;
+                    ctx.shadowColor = theme.droneGlow;
+                    ctx.shadowBlur = 8;
+                    ctx.beginPath();
+                    ctx.arc(obs.x + 12, cy + 2, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+
+                    if (obs.x > width * 0.3 && obs.x < width * 0.85) {
+                        ctx.fillStyle = 'rgba(99, 102, 241, 0.75)';
+                        ctx.font = 'bold 11px sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('↓ SLIDE', cx, obs.y + obs.h + 15);
+                    }
+                } else if (obs.type === 'bird') {
+                    const cx = obs.x + obs.w * 0.5;
+                    const cy = obs.y + obs.h * 0.5;
+                    const wingY = Math.sin(obs.animPhase * 1.4) * 11;
+
+                    ctx.strokeStyle = theme.stickmanMain;
+                    ctx.fillStyle = theme.stickmanMain;
+                    ctx.lineWidth = 3.2;
+                    ctx.lineCap = 'round';
+
+                    ctx.beginPath();
+                    ctx.ellipse(cx, cy, obs.w * 0.36, obs.h * 0.28, -0.1, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.moveTo(cx - 2, cy - 2);
+                    ctx.quadraticCurveTo(cx + 6, cy - 12 + wingY, cx + 16, cy - 4 + wingY * 1.2);
+                    ctx.stroke();
+                } else if (obs.type === 'swift_falcon') {
+                    const cy = obs.y + obs.h * 0.5;
+                    const wingSweep = Math.sin(obs.animPhase * 2.5) * 6;
+
+                    if (obs.trail && obs.trail.length > 1) {
+                        for (let i = 0; i < obs.trail.length - 1; i++) {
+                            const pt = obs.trail[i];
+                            const ratio = i / obs.trail.length;
+                            ctx.strokeStyle = `rgba(249, 115, 22, ${Math.max(0, pt.alpha * 0.65)})`;
+                            ctx.lineWidth = (2 + ratio * 9);
+                            ctx.lineCap = 'round';
+                            ctx.beginPath();
+                            ctx.moveTo(pt.x, pt.y);
+                            ctx.lineTo(pt.x + 28, pt.y);
+                            ctx.stroke();
+                        }
+                    }
+
+                    ctx.strokeStyle = 'rgba(251, 146, 60, 0.8)';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(obs.x + 12, cy, obs.h * 0.85, Math.PI * 0.68, Math.PI * 1.32);
+                    ctx.stroke();
+
+                    const bodyGrad = ctx.createLinearGradient(obs.x, cy, obs.x + obs.w, cy);
+                    bodyGrad.addColorStop(0, '#ef4444');
+                    bodyGrad.addColorStop(0.55, '#f97316');
+                    bodyGrad.addColorStop(1, '#facc15');
+
+                    ctx.fillStyle = bodyGrad;
+                    ctx.shadowColor = '#ef4444';
+                    ctx.shadowBlur = 12;
+                    ctx.beginPath();
+                    ctx.moveTo(obs.x, cy + 2);
+                    ctx.lineTo(obs.x + obs.w * 0.42, obs.y);
+                    ctx.lineTo(obs.x + obs.w, obs.y + obs.h * 0.25);
+                    ctx.lineTo(obs.x + obs.w * 0.82, cy);
+                    ctx.lineTo(obs.x + obs.w, obs.y + obs.h * 0.8);
+                    ctx.lineTo(obs.x + obs.w * 0.4, obs.y + obs.h);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+
+                    ctx.fillStyle = '#991b1b';
+                    ctx.beginPath();
+                    ctx.moveTo(obs.x + obs.w * 0.35, cy);
+                    ctx.lineTo(obs.x + obs.w * 0.78, obs.y - 10 + wingSweep);
+                    ctx.lineTo(obs.x + obs.w * 0.62, cy + 2);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(obs.x + obs.w * 0.24, cy - 1, 2.6, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (obs.type === 'iron_boulder') {
+                    const cx = obs.x + obs.w * 0.5;
+                    const cy = obs.y + obs.h * 0.52;
+                    const r = obs.w * 0.48;
+
+                    const pulse = 0.65 + Math.sin(obs.animPhase * 1.5) * 0.35;
+                    ctx.strokeStyle = `rgba(239, 68, 68, ${0.5 * pulse})`;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r + 5, Math.PI, Math.PI * 2);
+                    ctx.stroke();
+
+                    const metalGrad = ctx.createLinearGradient(obs.x, obs.y, obs.x + obs.w, obs.y + obs.h);
+                    metalGrad.addColorStop(0, '#64748b');
+                    metalGrad.addColorStop(0.5, '#334155');
+                    metalGrad.addColorStop(1, '#0f172a');
+
+                    ctx.fillStyle = metalGrad;
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(obs.x + obs.w * 0.12, groundY);
+                    ctx.lineTo(obs.x + 2, obs.y + obs.h * 0.55);
+                    ctx.lineTo(obs.x + obs.w * 0.25, obs.y + 4);
+                    ctx.lineTo(obs.x + obs.w * 0.75, obs.y + 2);
+                    ctx.lineTo(obs.x + obs.w - 2, obs.y + obs.h * 0.5);
+                    ctx.lineTo(obs.x + obs.w * 0.88, groundY);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#cbd5e1';
+                    const rivets = [
+                        [obs.x + obs.w * 0.28, obs.y + 12],
+                        [obs.x + obs.w * 0.72, obs.y + 11],
+                        [obs.x + obs.w * 0.14, obs.y + obs.h * 0.55],
+                        [obs.x + obs.w * 0.86, obs.y + obs.h * 0.52]
+                    ];
+                    rivets.forEach(([rx, ry]) => {
+                        ctx.beginPath();
+                        ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.arc(cx, cy + 2, 11, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.moveTo(cx - 4.5, cy - 2.5);
+                    ctx.lineTo(cx + 4.5, cy + 6.5);
+                    ctx.moveTo(cx + 4.5, cy - 2.5);
+                    ctx.lineTo(cx - 4.5, cy + 6.5);
+                    ctx.stroke();
+
+                    if (obs.x > width * 0.28 && obs.x < width * 0.88) {
+                        ctx.fillStyle = '#ef4444';
+                        ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('🛡️ 대쉬 불가 (점프!)', cx, obs.y - 8);
+                    }
+                } else if (obs.type === 'laser_gate') {
+                    const cx = obs.x + obs.w * 0.5;
+                    const bottomY = obs.y + obs.h;
+                    const flicker = 0.75 + Math.sin(obs.animPhase * 4) * 0.25;
+
+                    ctx.fillStyle = '#1e293b';
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.roundRect(obs.x, 0, obs.w, 26, [0, 0, 8, 8]);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.beginPath();
+                    ctx.arc(cx, 13, 4.5, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = `rgba(244, 63, 94, ${0.35 * flicker})`;
+                    ctx.lineWidth = 16;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(cx, 26);
+                    ctx.lineTo(cx, bottomY);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = `rgba(232, 121, 249, ${0.85 * flicker})`;
+                    ctx.lineWidth = 7;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, 26);
+                    ctx.lineTo(cx, bottomY);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, 26);
+                    ctx.lineTo(cx, bottomY);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.shadowColor = '#f43f5e';
+                    ctx.shadowBlur = 14;
+                    ctx.beginPath();
+                    ctx.arc(cx, bottomY, 7 + Math.sin(obs.animPhase * 5) * 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+
+                    if (obs.x > width * 0.28 && obs.x < width * 0.88) {
+                        ctx.fillStyle = '#f43f5e';
+                        ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('⚡ 레이저 (슬라이딩!)', cx, bottomY + 18);
+                    }
+                }
+
+                ctx.restore();
+            });
+        }
+
+        function drawCollectibles() {
+            state.coins.forEach(coin => {
+                ctx.save();
+                const spinScaleX = Math.max(0.25, Math.abs(Math.cos(coin.phase)));
+
+                if (coin.magnetized) {
+                    ctx.shadowColor = '#facc15';
+                    ctx.shadowBlur = 12;
+                }
+
+                ctx.translate(coin.x, coin.y);
+                ctx.scale(spinScaleX, 1);
+
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(0, 0, coin.r, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.arc(0, 0, coin.r * 0.74, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#d97706';
+                ctx.fillRect(-coin.r * 0.14, -coin.r * 0.42, coin.r * 0.28, coin.r * 0.84);
+
+                ctx.restore();
+            });
+
+            state.powerups.forEach(item => {
+                ctx.save();
+                ctx.translate(item.x, item.y);
+
+                const pulse = 1 + Math.sin(item.phase * 1.5) * 0.12;
+                const isShield = item.type === 'shield';
+                const isDoubleXp = item.type === 'double_xp';
+                const isDoubleCoin = item.type === 'double_coin';
+
+                ctx.fillStyle = isShield
+                    ? 'rgba(14, 165, 233, 0.25)'
+                    : (isDoubleXp ? 'rgba(245, 158, 11, 0.28)' : (isDoubleCoin ? 'rgba(234, 179, 8, 0.32)' : 'rgba(244, 63, 94, 0.22)'));
+                ctx.beginPath();
+                ctx.arc(0, 0, item.r * 1.45 * pulse, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = isShield ? '#0284c7' : (isDoubleXp ? '#d97706' : (isDoubleCoin ? '#ca8a04' : '#f43f5e'));
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, item.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                const s = item.r * 0.52;
+                if (isDoubleCoin) {
+                    // 코인 2배 황금 동전 & 2X 배지 렌더링
+                    ctx.fillStyle = '#eab308';
+                    ctx.strokeStyle = '#a16207';
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, s * 1.05, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, s * 0.78, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#854d0e';
+                    ctx.font = '900 8.5px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('2X', 0, 0.5);
+                } else if (isDoubleXp) {
+                    // 경험치 2배 별(Star) & 2X 배지 렌더링
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.strokeStyle = '#b45309';
+                    ctx.lineWidth = 1.4;
+                    ctx.beginPath();
+                    for (let i = 0; i < 10; i++) {
+                        const rad = i % 2 === 0 ? s * 1.15 : s * 0.52;
+                        const ang = (i * Math.PI) / 5 - Math.PI / 2;
+                        const px = Math.cos(ang) * rad;
+                        const py = Math.sin(ang) * rad;
+                        if (i === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = '900 8px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('2X', 0, 0.5);
+                } else if (isShield) {
+                    // 방패(Shield) 아이콘 렌더링
+                    ctx.fillStyle = '#0ea5e9';
+                    ctx.strokeStyle = '#0369a1';
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.moveTo(0, -s * 1.05);
+                    ctx.lineTo(s * 0.9, -s * 0.65);
+                    ctx.lineTo(s * 0.85, s * 0.15);
+                    ctx.quadraticCurveTo(s * 0.65, s * 0.85, 0, s * 1.15);
+                    ctx.quadraticCurveTo(-s * 0.65, s * 0.85, -s * 0.85, s * 0.15);
+                    ctx.lineTo(-s * 0.9, -s * 0.65);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // 방패 내부 하이라이트
+                    ctx.fillStyle = '#bae6fd';
+                    ctx.beginPath();
+                    ctx.moveTo(0, -s * 0.78);
+                    ctx.lineTo(s * 0.55, -s * 0.5);
+                    ctx.lineTo(0, s * 0.82);
+                    ctx.closePath();
+                    ctx.fill();
+                } else {
+                    // 자석(Magnet) 아이콘 렌더링
+                    ctx.lineWidth = 4.2;
+                    ctx.lineCap = 'butt';
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.arc(0, -s * 0.1, s * 0.75, 0, Math.PI, false);
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(-s * 0.75, -s * 0.1);
+                    ctx.lineTo(-s * 0.75, -s * 0.85);
+                    ctx.moveTo(s * 0.75, -s * 0.1);
+                    ctx.lineTo(s * 0.75, -s * 0.85);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.fillRect(-s * 0.75 - 2.2, -s * 0.95, 4.4, s * 0.35);
+                    ctx.fillRect(s * 0.75 - 2.2, -s * 0.95, 4.4, s * 0.35);
+                }
+
+                ctx.restore();
+            });
+        }
+
+        function drawStickman(theme) {
+            const scale = Math.max(0.75, Math.min(1.2, height / 420));
+            const baseHipX = width * 0.30;
+            const activeSkin = SKINS.find(s => s.id === shopData.equippedSkin) || SKINS[0];
+            const mainColor = activeSkin.main || theme.stickmanMain;
+            const backColor = activeSkin.back || theme.stickmanBack;
+            const scarfColor = activeSkin.scarf || theme.scarfColor;
+
+            const torsoLen = 52 * scale;
+            const headRadius = 14.5 * scale;
+            const thighLen = 35 * scale;
+            const shinLen = 35 * scale;
+            const upperArmLen = 27 * scale;
+            const foreArmLen = 25 * scale;
+
+            const spd = getEffectiveSpeed();
+            const phase = state.phase;
+            const sAmt = state.slideAmount;
+            const dAmt = state.dashAmount;
+
+            ctx.save();
+            if (state.isGameOver) {
+                const pivotX = baseHipX + state.crashOffsetX;
+                const pivotY = groundY - 35 * scale + state.crashOffsetY;
+                ctx.translate(pivotX, pivotY);
+                ctx.rotate(state.crashAngle);
+                ctx.translate(-baseHipX, -(groundY - 35 * scale));
+            }
+
+            const bounceAmp = (state.isGrounded && !state.isSliding && !state.isDashing) ? (6.2 * scale * Math.min(spd, 1.6)) : 0;
+            const verticalBob = -Math.abs(Math.sin(phase)) * bounceAmp;
+            const squashOffset = state.landingSquash * 13 * scale;
+
+            const standingHipY = groundY - (thighLen + shinLen - 5 * scale);
+            const slidingHipY = groundY - 14 * scale;
+            const dashingHipY = groundY - 46 * scale;
+
+            let hipX = baseHipX + sAmt * 8 * scale + dAmt * 18 * scale;
+            let hipY = lerp(standingHipY + verticalBob + squashOffset, slidingHipY, sAmt);
+            hipY = lerp(hipY, dashingHipY, dAmt) + state.jumpY;
+
+            const runLean = (0.14 + Math.min(spd * 0.14, 0.35)) + (state.landingSquash * 0.12);
+            const slideLean = -0.78;
+            const dashLean = 1.12;
+            const torsoAngle = lerp(lerp(runLean, slideLean, sAmt), dashLean, dAmt);
+
+            const shoulderX = hipX + Math.sin(torsoAngle) * torsoLen;
+            const shoulderY = hipY - Math.cos(torsoAngle) * torsoLen;
+
+            const neckLen = 9 * scale;
+            const headBob = (1 - sAmt) * (1 - dAmt) * Math.sin(phase * 2 - 0.5) * 2.0 * scale;
+            const headX = shoulderX + Math.sin(torsoAngle * 0.85) * (neckLen + headRadius) + 2 * scale;
+            const headY = shoulderY - Math.cos(torsoAngle * 0.85) * (neckLen + headRadius) + headBob;
+
+            const strideWidth = (31 + Math.min(spd * 17, 32)) * scale;
+            const stepHeight = (22 + Math.min(spd * 8, 16)) * scale;
+
+            function getFootTarget(legPhase, isLeadLeg) {
+                let runX, runY;
+                if (!state.isGrounded) {
+                    const isFront = Math.sin(legPhase) >= 0;
+                    runX = hipX + (isFront ? 24 : -20) * scale;
+                    runY = hipY + (isFront ? 42 : 54) * scale;
+                } else {
+                    const rawX = Math.sin(legPhase) * strideWidth;
+                    const lift = Math.cos(legPhase);
+                    let targetY = groundY;
+                    if (lift > 0) {
+                        targetY = groundY - Math.pow(lift, 0.85) * stepHeight;
+                    }
+                    runX = hipX + rawX;
+                    runY = Math.min(groundY, targetY);
+                }
+
+                const slideX = isLeadLeg ? (hipX + 58 * scale) : (hipX - 18 * scale);
+                const slideY = isLeadLeg ? (groundY - 4 * scale) : (groundY - 5 * scale);
+
+                const dashX = isLeadLeg ? (hipX + 12 * scale) : (hipX - 58 * scale);
+                const dashY = isLeadLeg ? (hipY + 26 * scale) : (hipY + 14 * scale);
+
+                const baseTargetX = lerp(runX, slideX, sAmt);
+                const baseTargetY = lerp(runY, slideY, sAmt);
+
+                return {
+                    x: lerp(baseTargetX, dashX, dAmt),
+                    y: lerp(baseTargetY, dashY, dAmt)
+                };
+            }
+
+            const leftFootTarget = getFootTarget(phase, false);
+            const rightFootTarget = getFootTarget(phase + Math.PI, true);
+
+            const leftLegIK = solveTwoBoneIK(hipX, hipY, leftFootTarget.x, leftFootTarget.y, thighLen, shinLen, 1);
+            const rightLegIK = solveTwoBoneIK(hipX, hipY, rightFootTarget.x, rightFootTarget.y, thighLen, shinLen, 1);
+
+            function getHandTarget(armPhase, isFrontArm) {
+                const swingAmp = (27 + Math.min(spd * 10, 18)) * scale;
+                const runX = shoulderX + Math.sin(armPhase) * swingAmp + 6 * scale;
+                const runY = shoulderY + 33 * scale - Math.max(0, Math.sin(armPhase)) * 17 * scale - Math.abs(Math.cos(armPhase)) * 6 * scale;
+
+                const slideX = isFrontArm ? (shoulderX + 18 * scale) : (shoulderX - 24 * scale);
+                const slideY = isFrontArm ? (shoulderY + 12 * scale) : (shoulderY + 24 * scale);
+
+                const dashX = isFrontArm ? (shoulderX + 48 * scale) : (shoulderX - 42 * scale);
+                const dashY = isFrontArm ? (shoulderY - 4 * scale) : (shoulderY + 10 * scale);
+
+                const baseTargetX = lerp(runX, slideX, sAmt);
+                const baseTargetY = lerp(runY, slideY, sAmt);
+
+                return {
+                    x: lerp(baseTargetX, dashX, dAmt),
+                    y: lerp(baseTargetY, dashY, dAmt)
+                };
+            }
+
+            const leftHandTarget = getHandTarget(phase + Math.PI, false);
+            const rightHandTarget = getHandTarget(phase, true);
+
+            const leftArmIK = solveTwoBoneIK(shoulderX, shoulderY, leftHandTarget.x, leftHandTarget.y, upperArmLen, foreArmLen, -1);
+            const rightArmIK = solveTwoBoneIK(shoulderX, shoulderY, rightHandTarget.x, rightHandTarget.y, upperArmLen, foreArmLen, -1);
+
+            if (state.isDashing && state.isPlaying && !state.isGameOver) {
+                state.afterimages.push({
+                    hipX, hipY, shoulderX, shoulderY, headX, headY, headRadius,
+                    leftArmIK, rightArmIK, leftLegIK, rightLegIK,
+                    alpha: 0.45
+                });
+                if (state.afterimages.length > 7) {
+                    state.afterimages.shift();
+                }
+            }
+
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            const limbWidth = 6.5 * scale;
+            const torsoWidth = 7.5 * scale;
+
+            state.afterimages.forEach(img => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, img.alpha);
+                const trailColor = activeSkin.trail || '#22d3ee';
+                ctx.strokeStyle = trailColor;
+                ctx.fillStyle = trailColor;
+                ctx.lineWidth = limbWidth * 0.9;
+
+                ctx.beginPath();
+                ctx.moveTo(img.hipX, img.hipY);
+                ctx.lineTo(img.shoulderX, img.shoulderY);
+                ctx.moveTo(img.shoulderX, img.shoulderY);
+                ctx.lineTo(img.rightArmIK.jointX, img.rightArmIK.jointY);
+                ctx.lineTo(img.rightArmIK.endX, img.rightArmIK.endY);
+                ctx.moveTo(img.hipX, img.hipY);
+                ctx.lineTo(img.leftLegIK.jointX, img.leftLegIK.jointY);
+                ctx.lineTo(img.leftLegIK.endX, img.leftLegIK.endY);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(img.headX, img.headY, img.headRadius * 0.95, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            if (!state.isGameOver) {
+                const heightAboveGround = Math.max(0, -state.jumpY);
+                const shadowScale = Math.max(0.3, 1 - heightAboveGround / 260);
+                const shadowWidth = lerp(lerp(30, 46, sAmt), 52, dAmt) * scale * shadowScale;
+                ctx.fillStyle = state.isDarkMode ? 'rgba(0, 0, 0, 0.45)' : 'rgba(15, 23, 42, 0.16)';
+                ctx.beginPath();
+                ctx.ellipse(hipX + lerp(lerp(4, 18, sAmt), 24, dAmt) * scale, groundY + 2, shadowWidth, 6 * scale * shadowScale, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            function drawLimb(startX, startY, jointX, jointY, endX, endY, color, lineWidth, isLeg = false) {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = lineWidth;
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(jointX, jointY);
+                ctx.lineTo(endX, endY);
+                if (isLeg) {
+                    ctx.lineTo(endX + 8 * scale, endY);
+                }
+                ctx.stroke();
+            }
+
+            drawLimb(shoulderX, shoulderY, leftArmIK.jointX, leftArmIK.jointY, leftArmIK.endX, leftArmIK.endY, backColor, limbWidth * 0.92, false);
+            drawLimb(hipX, hipY, leftLegIK.jointX, leftLegIK.jointY, leftLegIK.endX, leftLegIK.endY, backColor, limbWidth, true);
+
+            ctx.strokeStyle = mainColor;
+            ctx.lineWidth = torsoWidth;
+            ctx.beginPath();
+            ctx.moveTo(hipX, hipY);
+            ctx.lineTo(shoulderX, shoulderY);
+            ctx.stroke();
+
+            if (state.hasScarf) {
+                updateAndDrawScarf(shoulderX, shoulderY, scale, scarfColor);
+            }
+
+            ctx.fillStyle = mainColor;
+            ctx.beginPath();
+            ctx.arc(headX, headY, headRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (activeSkin.id === 'golden') {
+                ctx.save();
+                ctx.translate(headX, headY - headRadius - 2 * scale);
+                ctx.rotate(torsoAngle * 0.5);
+                ctx.fillStyle = '#facc15';
+                ctx.strokeStyle = '#b45309';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(-7 * scale, 0);
+                ctx.lineTo(-8 * scale, -8 * scale);
+                ctx.lineTo(-3 * scale, -4 * scale);
+                ctx.lineTo(0, -10 * scale);
+                ctx.lineTo(3 * scale, -4 * scale);
+                ctx.lineTo(8 * scale, -8 * scale);
+                ctx.lineTo(7 * scale, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            ctx.fillStyle = state.isDashing ? '#22d3ee' : (activeSkin.eye || (state.isDarkMode ? '#38bdf8' : '#ffffff'));
+            ctx.beginPath();
+            ctx.ellipse(headX + headRadius * 0.55, headY - headRadius * 0.1, 4.2 * scale, 2.5 * scale, torsoAngle * 0.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            drawLimb(hipX, hipY, rightLegIK.jointX, rightLegIK.jointY, rightLegIK.endX, rightLegIK.endY, mainColor, limbWidth, true);
+            drawLimb(shoulderX, shoulderY, rightArmIK.jointX, rightArmIK.jointY, rightArmIK.endX, rightArmIK.endY, mainColor, limbWidth * 0.95, false);
+
+            if (state.magnetTimer > 0 && !state.isGameOver) {
+                ctx.save();
+                const ringPulse = (state.phase * 12) % 36;
+                ctx.strokeStyle = `rgba(244, 63, 94, ${Math.max(0.1, 0.55 - ringPulse / 70)})`;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(hipX, hipY - 22 * scale, (26 + ringPulse) * scale, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            if (state.hasShield && !state.isGameOver) {
+                ctx.save();
+                const shieldCenterY = lerp(hipY - 24 * scale, hipY - 6 * scale, sAmt);
+                const shieldRadius = lerp(58, 44, sAmt) * scale;
+                const shieldPulse = 0.75 + Math.sin(state.phase * 1.8) * 0.25;
+
+                const shieldGrad = ctx.createRadialGradient(
+                    hipX, shieldCenterY, shieldRadius * 0.5,
+                    hipX, shieldCenterY, shieldRadius
+                );
+                shieldGrad.addColorStop(0, 'rgba(56, 189, 248, 0.04)');
+                shieldGrad.addColorStop(0.8, `rgba(14, 165, 233, ${0.22 * shieldPulse})`);
+                shieldGrad.addColorStop(1, `rgba(125, 211, 252, ${0.75 * shieldPulse})`);
+
+                ctx.fillStyle = shieldGrad;
+                ctx.strokeStyle = `rgba(56, 189, 248, ${0.85 * shieldPulse})`;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(hipX, shieldCenterY, shieldRadius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            ctx.restore();
+        }
+
+        function updateAndDrawScarf(neckX, neckY, scale, scarfColor) {
+            const nodes = state.scarfNodes;
+            if (nodes.length === 0) return;
+
+            nodes[0].x = neckX;
+            nodes[0].y = neckY - 2 * scale;
+
+            const segLen = 9 * scale;
+            const spd = getEffectiveSpeed();
+            const windSpeed = (5 + spd * 7) * scale;
+
+            if (state.isPlaying && !state.isGameOver) {
+                for (let i = 1; i < nodes.length; i++) {
+                    const prev = nodes[i - 1];
+                    const curr = nodes[i];
+
+                    const waveY = Math.sin(state.phase * 1.6 - i * 0.8) * (1.8 + spd * 1.2) * scale;
+                    curr.x -= windSpeed;
+                    curr.y += waveY * 0.35;
+
+                    const dx = curr.x - prev.x;
+                    const dy = curr.y - prev.y;
+                    const dist = Math.hypot(dx, dy) || 1;
+                    curr.x = prev.x + (dx / dist) * segLen;
+                    curr.y = prev.y + (dy / dist) * segLen;
+                }
+            }
+
+            ctx.save();
+            ctx.strokeStyle = scarfColor;
+            ctx.lineWidth = 6.5 * scale;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(nodes[0].x, nodes[0].y);
+            for (let i = 1; i < nodes.length; i++) {
+                ctx.lineTo(nodes[i].x, nodes[i].y);
+            }
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(neckX, neckY - 2 * scale, 5.5 * scale, 0, Math.PI * 2);
+            ctx.fillStyle = scarfColor;
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawEffects(theme) {
+            state.particles.forEach(p => {
+                if (p.color && p.color.startsWith('#')) {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.alpha);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                } else {
+                    const prefix = p.color || theme.dustColor;
+                    ctx.fillStyle = `${prefix}${p.alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            state.speedLines.forEach(line => {
+                ctx.strokeStyle = `${theme.speedLineColor}${line.alpha})`;
+                ctx.beginPath();
+                ctx.moveTo(line.x, line.y);
+                ctx.lineTo(line.x + line.length, line.y);
+                ctx.stroke();
+            });
+
+            state.floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.alpha);
+                ctx.font = 'bold 15px Inter, sans-serif';
+                ctx.fillStyle = ft.color;
+                ctx.textAlign = 'center';
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+        }
+
+        // ==========================================
+        // 9. 메인 애니메이션 루프
+        // ==========================================
+        let lastTime = 0;
+
+        function animate(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+            lastTime = timestamp;
+
+            const currentTheme = state.isDarkMode ? themes.dark : themes.light;
+
+            update(dt);
+
+            ctx.save();
+            if (state.screenShake > 0) {
+                const sx = (Math.random() - 0.5) * state.screenShake;
+                const sy = (Math.random() - 0.5) * state.screenShake;
+                ctx.translate(sx, sy);
+            }
+
+            ctx.clearRect(-20, -20, width + 40, height + 40);
+            drawBackground(currentTheme);
+            drawGround(currentTheme);
+            drawCollectibles();
+            drawObstacles(currentTheme);
+            drawStickman(currentTheme);
+            drawEffects(currentTheme);
+            ctx.restore();
+
+            requestAnimationFrame(animate);
+        }
+
+        // ==========================================
+        // 10. UI 업데이트 및 상점, 인터랙션 이벤트 핸들러
+        // ==========================================
+        function updateSpeedBadge() {
+            const val = getEffectiveSpeed();
+            let label = '조깅';
+            if (state.isDashing) label = '슈퍼 대쉬 ⚡';
+            else if (val <= 0.75) label = '걷기';
+            else if (val <= 1.25) label = '조깅';
+            else if (val <= 1.75) label = '빠른 달리기';
+            else if (val <= 2.15) label = '전력 질주 🔥';
+            else label = '초고속 한계돌파 🚀';
+
+            speedStatusText.textContent = `SPEED ${val.toFixed(2)}x (${label})`;
+        }
+
+        function updateDashUI() {
+            const ratio = Math.max(0, Math.min(1, 1 - (state.dashCooldown / state.dashMaxCooldown)));
+            const percent = Math.round(ratio * 100);
+
+            dashHudFill.style.width = `${percent}%`;
+            dashBtnProgress.style.transform = `scaleX(${ratio})`;
+
+            if (state.isDashing) {
+                dashHudStatus.textContent = 'ACTIVE!';
+                dashHudStatus.className = 'font-extrabold text-[11px] text-cyan-500 min-w-[44px] text-right animate-pulse';
+                dashBtnText.textContent = '돌파 중! ⚡';
+                dashBtn.classList.add('ring-2', 'ring-cyan-300', 'from-cyan-400', 'to-blue-500');
+                dashBtn.classList.remove('from-slate-500', 'to-slate-600', 'opacity-80');
+            } else if (state.dashCooldown > 0) {
+                dashHudStatus.textContent = `${state.dashCooldown.toFixed(1)}s`;
+                dashHudStatus.className = 'font-bold text-[11px] text-slate-400 min-w-[44px] text-right';
+                dashBtnText.textContent = `대쉬 (${state.dashCooldown.toFixed(1)}s)`;
+                dashBtn.classList.remove('ring-2', 'ring-cyan-300', 'from-cyan-500', 'to-sky-600', 'from-cyan-400', 'to-blue-500');
+                dashBtn.classList.add('from-slate-500', 'to-slate-600', 'opacity-80');
+            } else {
+                dashHudStatus.textContent = 'READY!';
+                dashHudStatus.className = 'font-extrabold text-[11px] text-emerald-500 min-w-[44px] text-right';
+                dashBtnText.textContent = '대쉬 READY';
+                dashBtn.classList.remove('from-slate-500', 'to-slate-600', 'opacity-80', 'from-cyan-400', 'to-blue-500');
+                dashBtn.classList.add('from-cyan-500', 'to-sky-600', 'ring-2', 'ring-cyan-300/60');
+            }
+        }
+
+        function updateComboUI() {
+            if (state.combo >= 2) {
+                comboBadge.classList.remove('hidden');
+                comboCount.textContent = state.combo;
+                comboBadge.classList.add('scale-110');
+                setTimeout(() => comboBadge.classList.remove('scale-110'), 150);
+            } else {
+                comboBadge.classList.add('hidden');
+            }
+        }
+
+        function updateCoinUI() {
+            const formatted = shopData.coins.toLocaleString();
+            coinDisplay.textContent = formatted;
+            headerCoinBadge.textContent = formatted;
+            shopCoinBalance.textContent = formatted;
+        }
+
+        function updateMagnetUI() {
+            if (state.magnetTimer > 0) {
+                magnetHudPanel.classList.remove('hidden');
+                const pct = Math.max(0, Math.min(100, (state.magnetTimer / state.magnetMaxDuration) * 100));
+                magnetHudFill.style.width = `${pct}%`;
+                magnetHudStatus.textContent = `${state.magnetTimer.toFixed(1)}s`;
+            } else {
+                magnetHudPanel.classList.add('hidden');
+            }
+        }
+
+        function updateShieldUI() {
+            if (state.hasShield) {
+                shieldHudPanel.classList.remove('hidden');
+            } else {
+                shieldHudPanel.classList.add('hidden');
+            }
+        }
+
+        function updateDoubleXpUI() {
+            if (state.doubleXpTimer > 0) {
+                doubleXpHudPanel.classList.remove('hidden');
+                const pct = Math.max(0, Math.min(100, (state.doubleXpTimer / state.doubleXpMaxDuration) * 100));
+                doubleXpHudFill.style.width = `${pct}%`;
+                doubleXpHudStatus.textContent = `${state.doubleXpTimer.toFixed(1)}s`;
+            } else {
+                doubleXpHudPanel.classList.add('hidden');
+            }
+        }
+
+        function updateDoubleCoinUI() {
+            if (state.doubleCoinTimer > 0) {
+                doubleCoinHudPanel.classList.remove('hidden');
+                const pct = Math.max(0, Math.min(100, (state.doubleCoinTimer / state.doubleCoinMaxDuration) * 100));
+                doubleCoinHudFill.style.width = `${pct}%`;
+                doubleCoinHudStatus.textContent = `${state.doubleCoinTimer.toFixed(1)}s`;
+            } else {
+                doubleCoinHudPanel.classList.add('hidden');
+            }
+        }
+
+        let wasPlayingBeforeShop = true;
+
+        function openShop() {
+            wasPlayingBeforeShop = state.isPlaying;
+            if (state.isPlaying && !state.isGameOver) {
+                state.isPlaying = false;
+                playPauseIcon.textContent = '▶️';
+                playPauseText.textContent = '계속 뛰기';
+            }
+            renderShopItems();
+            shopModalOverlay.classList.remove('hidden');
+        }
+
+        function closeShop() {
+            shopModalOverlay.classList.add('hidden');
+            if (wasPlayingBeforeShop && !state.isGameOver && !state.isPlaying) {
+                state.isPlaying = true;
+                playPauseIcon.textContent = '⏸️';
+                playPauseText.textContent = '일시정지';
+            }
+        }
+
+        function renderShopItems() {
+            updateCoinUI();
+
+            const upgrades = [
+                {
+                    id: 'dashCooldown',
+                    icon: '⚡',
+                    title: '대쉬 쿨타임 감소',
+                    desc: `현재: ${state.dashMaxCooldown.toFixed(1)}초 (레벨당 -0.4초)`,
+                    level: shopData.dashCooldownLevel,
+                    maxLevel: 5,
+                    price: 50 + shopData.dashCooldownLevel * 45
+                },
+                {
+                    id: 'extraJump',
+                    icon: '🦘',
+                    title: '최대 점프 횟수 증가',
+                    desc: `현재: 최대 ${state.maxJumps}단 점프 가능`,
+                    level: shopData.extraJumpLevel,
+                    maxLevel: 2,
+                    price: 100 + shopData.extraJumpLevel * 120
+                },
+                {
+                    id: 'magnetDuration',
+                    icon: '🧲',
+                    title: '자석 지속시간 증가',
+                    desc: `현재: ${state.magnetMaxDuration.toFixed(0)}초 (레벨당 +2초)`,
+                    level: shopData.magnetDurationLevel,
+                    maxLevel: 4,
+                    price: 45 + shopData.magnetDurationLevel * 40
+                }
+            ];
+
+            shopUpgradesContainer.innerHTML = upgrades.map(upg => {
+                const isMax = upg.level >= upg.maxLevel;
+                const canAfford = !isMax && shopData.coins >= upg.price;
+                return `
+                    <div class="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 flex flex-col justify-between gap-2.5">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xl">${upg.icon}</span>
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300">
+                                    Lv.${upg.level} / ${upg.maxLevel}
+                                </span>
+                            </div>
+                            <div class="font-bold text-sm">${upg.title}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${upg.desc}</div>
+                        </div>
+                        <button
+                            onclick="buyUpgrade('${upg.id}')"
+                            ${isMax || !canAfford ? 'disabled' : ''}
+                            class="btn-interactive w-full py-2 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1 ${
+                                isMax
+                                    ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 cursor-default'
+                                    : canAfford
+                                        ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm'
+                                        : 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
+                            }">
+                            ${isMax ? '✨ MAX 달성' : `🪙 ${upg.price} 강화`}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            shopSkinsContainer.innerHTML = SKINS.map(skin => {
+                const isUnlocked = shopData.unlockedSkins.includes(skin.id);
+                const isEquipped = shopData.equippedSkin === skin.id;
+                const canAfford = !isUnlocked && shopData.coins >= skin.price;
+
+                return `
+                    <div class="p-3 rounded-2xl border ${isEquipped ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-200 dark:border-slate-700'} bg-slate-50 dark:bg-slate-900/60 flex flex-col items-center text-center justify-between gap-2">
+                        <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shadow-inner" style="background-color: ${skin.main ? skin.main + '22' : '#e2e8f0'}">
+                            ${skin.icon}
+                        </div>
+                        <div>
+                            <div class="font-bold text-xs sm:text-sm">${skin.name}</div>
+                            <div class="flex items-center justify-center gap-1 mt-1">
+                                <span class="w-3 h-3 rounded-full border border-white/50" style="background-color: ${skin.main || '#0f172a'}"></span>
+                                <span class="w-3 h-3 rounded-full border border-white/50" style="background-color: ${skin.scarf}"></span>
+                            </div>
+                        </div>
+                        <button
+                            onclick="handleSkinAction('${skin.id}')"
+                            ${!isUnlocked && !canAfford ? 'disabled' : ''}
+                            class="btn-interactive w-full py-1.5 px-2.5 rounded-xl font-bold text-xs ${
+                                isEquipped
+                                    ? 'bg-blue-600 text-white'
+                                    : isUnlocked
+                                        ? 'bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200'
+                                        : canAfford
+                                            ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                                            : 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
+                            }">
+                            ${isEquipped ? '✓ 장착됨' : isUnlocked ? '장착하기' : `🪙 ${skin.price}`}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.buyUpgrade = function(type) {
+            if (type === 'dashCooldown') {
+                const price = 50 + shopData.dashCooldownLevel * 45;
+                if (shopData.dashCooldownLevel < 5 && shopData.coins >= price) {
+                    shopData.coins -= price;
+                    shopData.dashCooldownLevel += 1;
+                    state.dashMaxCooldown = Math.max(1.5, 3.5 - shopData.dashCooldownLevel * 0.4);
+                    state.dashCooldown = Math.min(state.dashCooldown, state.dashMaxCooldown);
+                    updateDashUI();
+                }
+            } else if (type === 'extraJump') {
+                const price = 100 + shopData.extraJumpLevel * 120;
+                if (shopData.extraJumpLevel < 2 && shopData.coins >= price) {
+                    shopData.coins -= price;
+                    shopData.extraJumpLevel += 1;
+                    state.maxJumps = 2 + shopData.extraJumpLevel;
+                }
+            } else if (type === 'magnetDuration') {
+                const price = 45 + shopData.magnetDurationLevel * 40;
+                if (shopData.magnetDurationLevel < 4 && shopData.coins >= price) {
+                    shopData.coins -= price;
+                    shopData.magnetDurationLevel += 1;
+                    state.magnetMaxDuration = 8.0 + shopData.magnetDurationLevel * 2.0;
+                }
+            }
+            renderShopItems();
+        };
+
+        window.handleSkinAction = function(skinId) {
+            const skin = SKINS.find(s => s.id === skinId);
+            if (!skin) return;
+
+            if (shopData.unlockedSkins.includes(skinId)) {
+                shopData.equippedSkin = skinId;
+            } else if (shopData.coins >= skin.price) {
+                shopData.coins -= skin.price;
+                shopData.unlockedSkins.push(skinId);
+                shopData.equippedSkin = skinId;
+            }
+            renderShopItems();
+        };
+
+        function togglePlayPause() {
+            if (!shopModalOverlay.classList.contains('hidden')) return;
+            if (state.isGameOver) {
+                resetGame();
+                return;
+            }
+            state.isPlaying = !state.isPlaying;
+            if (state.isPlaying) {
+                playPauseIcon.textContent = '⏸️';
+                playPauseText.textContent = '일시정지';
+                statusDot.classList.add('animate-pulse', 'bg-blue-500');
+                statusDot.classList.remove('bg-amber-500');
+            } else {
+                playPauseIcon.textContent = '▶️';
+                playPauseText.textContent = '계속 뛰기';
+                statusDot.classList.remove('animate-pulse', 'bg-blue-500');
+                statusDot.classList.add('bg-amber-500');
+            }
+        }
+
+        function toggleObstacles() {
+            state.obstaclesEnabled = !state.obstaclesEnabled;
+            if (state.obstaclesEnabled) {
+                obstacleToggleText.textContent = '장애물 ON';
+                obstacleToggleBtn.classList.replace('bg-slate-100', 'bg-amber-50');
+                obstacleToggleBtn.classList.replace('text-slate-500', 'text-amber-700');
+                obstacleToggleBtn.classList.replace('border-slate-200', 'border-amber-200');
+                state.nextObstacleDist = 220;
+            } else {
+                obstacleToggleText.textContent = '장애물 OFF';
+                obstacleToggleBtn.classList.replace('bg-amber-50', 'bg-slate-100');
+                obstacleToggleBtn.classList.replace('text-amber-700', 'text-slate-500');
+                obstacleToggleBtn.classList.replace('border-amber-200', 'border-slate-200');
+                state.obstacles = [];
+                state.falconWarnings = [];
+                if (state.isGameOver) resetGame();
+            }
+        }
+
+        function toggleAutoAccelerate() {
+            state.autoAccelerate = !state.autoAccelerate;
+            if (state.autoAccelerate) {
+                autoAccelText.textContent = '자동 가속 ON';
+                autoAccelToggleBtn.classList.replace('bg-slate-100', 'bg-purple-50');
+                autoAccelToggleBtn.classList.replace('text-slate-500', 'text-purple-700');
+                autoAccelToggleBtn.classList.replace('border-slate-200', 'border-purple-200');
+            } else {
+                autoAccelText.textContent = '자동 가속 OFF';
+                autoAccelToggleBtn.classList.replace('bg-purple-50', 'bg-slate-100');
+                autoAccelToggleBtn.classList.replace('text-purple-700', 'text-slate-500');
+                autoAccelToggleBtn.classList.replace('border-purple-200', 'border-slate-200');
+                state.dynamicSpeedBonus = 0;
+            }
+            updateSpeedBadge();
+        }
+
+        function toggleAutoPlay() {
+            state.autoPlay = !state.autoPlay;
+            if (state.autoPlay) {
+                autoPlayText.textContent = '자동 회피 ON';
+                autoPlayToggleBtn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-300');
+                autoPlayToggleBtn.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
+                if (state.isGameOver) resetGame();
+            } else {
+                autoPlayText.textContent = '자동 회피 OFF';
+                autoPlayToggleBtn.classList.remove('bg-emerald-50', 'text-emerald-700', 'border-emerald-300');
+                autoPlayToggleBtn.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
+            }
+        }
+
+        function toggleTheme() {
+            state.isDarkMode = !state.isDarkMode;
+            const body = document.getElementById('appBody');
+            const canvasContainer = document.getElementById('canvasContainer');
+            const controlPanel = document.getElementById('controlPanel');
+            const sliderBox = document.getElementById('sliderBox');
+            const headerSubtitle = document.getElementById('headerSubtitle');
+            const sliderLabel = document.getElementById('sliderLabel');
+            const hudPanel = document.getElementById('hudPanel');
+            const dashHudPanel = document.getElementById('dashHudPanel');
+            const dashHudTrack = document.getElementById('dashHudTrack');
+            const hintBadge = document.getElementById('hintBadge');
+
+            if (state.isDarkMode) {
+                body.classList.replace('bg-slate-50', 'bg-slate-950');
+                body.classList.replace('text-slate-800', 'text-slate-100');
+                canvasContainer.classList.replace('bg-white', 'bg-slate-900');
+                canvasContainer.classList.replace('border-slate-200/80', 'border-slate-800');
+                controlPanel.classList.replace('bg-white', 'bg-slate-900');
+                controlPanel.classList.replace('border-slate-200/80', 'border-slate-800');
+                sliderBox.classList.replace('bg-slate-50', 'bg-slate-800/70');
+                sliderBox.classList.replace('border-slate-200/60', 'border-slate-700');
+                headerSubtitle.classList.replace('text-slate-500', 'text-slate-400');
+                sliderLabel.classList.replace('text-slate-700', 'text-slate-200');
+
+                themeToggleBtn.classList.replace('bg-white', 'bg-slate-800');
+                themeToggleBtn.classList.replace('border-slate-200', 'border-slate-700');
+                themeToggleBtn.classList.replace('text-slate-700', 'text-slate-200');
+
+                hudPanel.classList.replace('bg-white/80', 'bg-slate-900/80');
+                hudPanel.classList.replace('text-slate-700', 'text-slate-200');
+                hudPanel.classList.replace('border-slate-200/60', 'border-slate-700/60');
+
+                dashHudPanel.classList.replace('bg-white/80', 'bg-slate-900/80');
+                dashHudPanel.classList.replace('border-slate-200/60', 'border-slate-700/60');
+                dashHudTrack.classList.replace('bg-slate-200/80', 'bg-slate-700');
+
+                hintBadge.classList.replace('bg-white/75', 'bg-slate-900/75');
+                hintBadge.classList.replace('text-slate-500', 'text-slate-400');
+                hintBadge.classList.replace('border-slate-200/50', 'border-slate-700/60');
+
+                themeIcon.textContent = '☀️';
+                themeText.textContent = '라이트 모드';
+            } else {
+                body.classList.replace('bg-slate-950', 'bg-slate-50');
+                body.classList.replace('text-slate-100', 'text-slate-800');
+                canvasContainer.classList.replace('bg-slate-900', 'bg-white');
+                canvasContainer.classList.replace('border-slate-800', 'border-slate-200/80');
+                controlPanel.classList.replace('bg-slate-900', 'bg-white');
+                controlPanel.classList.replace('border-slate-800', 'border-slate-200/80');
+                sliderBox.classList.replace('bg-slate-800/70', 'bg-slate-50');
+                sliderBox.classList.replace('border-slate-700', 'border-slate-200/60');
+                headerSubtitle.classList.replace('text-slate-400', 'text-slate-500');
+                sliderLabel.classList.replace('text-slate-200', 'text-slate-700');
+
+                themeToggleBtn.classList.replace('bg-slate-800', 'bg-white');
+                themeToggleBtn.classList.replace('border-slate-700', 'border-slate-200');
+                themeToggleBtn.classList.replace('text-slate-200', 'text-slate-700');
+
+                hudPanel.classList.replace('bg-slate-900/80', 'bg-white/80');
+                hudPanel.classList.replace('text-slate-200', 'text-slate-700');
+                hudPanel.classList.replace('border-slate-700/60', 'border-slate-200/60');
+
+                dashHudPanel.classList.replace('bg-slate-900/80', 'bg-white/80');
+                dashHudPanel.classList.replace('border-slate-700/60', 'border-slate-200/60');
+                dashHudTrack.classList.replace('bg-slate-700', 'bg-slate-200/80');
+
+                hintBadge.classList.replace('bg-slate-900/75', 'bg-white/75');
+                hintBadge.classList.replace('text-slate-400', 'text-slate-500');
+                hintBadge.classList.replace('border-slate-700/60', 'border-slate-200/50');
+
+                themeIcon.textContent = '🌙';
+                themeText.textContent = '다크 모드';
+            }
+        }
+
+        // 이벤트 리스너 등록
+        window.addEventListener('resize', resizeCanvas);
+
+        shopOpenBtn.addEventListener('click', openShop);
+        gameOverShopBtn.addEventListener('click', openShop);
+        shopCloseBtn.addEventListener('click', closeShop);
+        shopBottomCloseBtn.addEventListener('click', closeShop);
+        shopModalOverlay.addEventListener('click', (e) => {
+            if (e.target === shopModalOverlay) closeShop();
+        });
+        shopModalOverlay.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            if (e.target === shopModalOverlay) closeShop();
+        });
+
+        playPauseBtn.addEventListener('click', togglePlayPause);
+        jumpBtn.addEventListener('click', triggerJump);
+        dashBtn.addEventListener('click', triggerDash);
+        restartBtn.addEventListener('click', resetGame);
+        obstacleToggleBtn.addEventListener('click', toggleObstacles);
+        autoAccelToggleBtn.addEventListener('click', toggleAutoAccelerate);
+        autoPlayToggleBtn.addEventListener('click', toggleAutoPlay);
+        themeToggleBtn.addEventListener('click', toggleTheme);
+
+        slideBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            state.isSlideKeyHeld = true;
+            triggerSlide(0.55);
+        });
+        window.addEventListener('pointerup', () => {
+            state.isSlideKeyHeld = false;
+        });
+
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (state.isGameOver) {
+                resetGame();
+                return;
+            }
+            const rect = canvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            if (clickX < rect.width * 0.33) {
+                state.isSlideKeyHeld = true;
+                triggerSlide(0.55);
+            } else if (clickX > rect.width * 0.68) {
+                triggerDash();
+            } else {
+                triggerJump();
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (!shopModalOverlay.classList.contains('hidden')) {
+                if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
+                    e.preventDefault();
+                    closeShop();
+                }
+                return;
+            }
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                e.preventDefault();
+                triggerJump();
+            } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                e.preventDefault();
+                state.isSlideKeyHeld = true;
+                triggerSlide(0.5);
+            } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyD' || e.code === 'ArrowRight') {
+                e.preventDefault();
+                triggerDash();
+            } else if (e.code === 'KeyP') {
+                togglePlayPause();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                state.isSlideKeyHeld = false;
+            }
+        });
+
+        speedSlider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            state.baseSpeedMultiplier = val;
+            updateSpeedBadge();
+        });
+
+        presetButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const spd = parseFloat(btn.dataset.speed);
+                speedSlider.value = spd;
+                state.baseSpeedMultiplier = spd;
+                updateSpeedBadge();
+            });
+        });
+
+        scarfToggleBtn.addEventListener('click', () => {
+            state.hasScarf = !state.hasScarf;
+            scarfToggleBtn.classList.toggle('opacity-50', !state.hasScarf);
+        });
+
+        // 초기 실행 및 애니메이션 시작
+        bestScoreDisplay.textContent = state.bestScore.toLocaleString();
+        updateCoinUI();
+        resizeCanvas();
+        updateDashUI();
+        updateSpeedBadge();
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>

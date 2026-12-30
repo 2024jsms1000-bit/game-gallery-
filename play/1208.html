@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FC 온라인 2D - 웹 축구 게임</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        body {
+            background-color: #070b14;
+            color: #f8fafc;
+            margin: 0;
+            overflow: hidden;
+        }
+        /* FC Online Neon Accents & Glassmorphism */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+        .neon-btn {
+            background: linear-gradient(135deg, #00e676 0%, #00b0ff 100%);
+            color: #04101d;
+            font-weight: 900;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 20px rgba(0, 230, 118, 0.35);
+        }
+        .neon-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 28px rgba(0, 230, 118, 0.6);
+            filter: brightness(1.08);
+        }
+        .neon-btn:active {
+            transform: translateY(1px);
+        }
+        .neon-outline-btn {
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(0, 230, 118, 0.5);
+            color: #00e676;
+            transition: all 0.2s ease;
+        }
+        .neon-outline-btn:hover {
+            background: rgba(0, 230, 118, 0.15);
+            box-shadow: 0 0 15px rgba(0, 230, 118, 0.3);
+        }
+        /* Player Card Styles */
+        .player-card {
+            position: relative;
+            border-radius: 10px;
+            overflow: hidden;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .player-card:hover {
+            transform: translateY(-4px) scale(1.04);
+            z-index: 10;
+        }
+        .tier-icon {
+            background: linear-gradient(145deg, #fef08a 0%, #d97706 45%, #78350f 100%);
+            border: 2px solid #fde047;
+            box-shadow: 0 0 20px rgba(250, 204, 21, 0.45);
+            color: #1c1917;
+        }
+        .tier-world {
+            background: linear-gradient(145deg, #e0f2fe 0%, #0284c7 45%, #0c4a6e 100%);
+            border: 2px solid #38bdf8;
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.4);
+            color: #f8fafc;
+        }
+        .tier-pro {
+            background: linear-gradient(145deg, #dcfce7 0%, #16a34a 50%, #14532d 100%);
+            border: 2px solid #4ade80;
+            color: #f8fafc;
+        }
+        .tier-normal {
+            background: linear-gradient(145deg, #334155 0%, #1e293b 50%, #0f172a 100%);
+            border: 2px solid #64748b;
+            color: #f1f5f9;
+        }
+        /* Animations */
+        @keyframes cardReveal {
+            0% { transform: scale(0.3) rotateY(180deg); opacity: 0; filter: brightness(2.5); }
+            60% { transform: scale(1.1) rotateY(0deg); opacity: 1; filter: brightness(1.4); }
+            100% { transform: scale(1) rotateY(0deg); opacity: 1; filter: brightness(1); }
+        }
+        .animate-reveal {
+            animation: cardReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes goalPop {
+            0% { transform: scale(0.4); opacity: 0; }
+            20% { transform: scale(1.15); opacity: 1; }
+            80% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.3); opacity: 0; }
+        }
+        .animate-goal {
+            animation: goalPop 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 12px rgba(0, 230, 118, 0.4); }
+            50% { box-shadow: 0 0 28px rgba(0, 230, 118, 0.85); }
+        }
+        .pitch-bg {
+            background: linear-gradient(180deg, #0b3b24 0%, #0e4a2d 50%, #0b3b24 100%);
+        }
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00e676; }
+        canvas {
+            display: block;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen overflow-hidden bg-[#070b14]">
+
+    <!-- Top Navigation Bar (Visible in Lobby Screens) -->
+    <header id="top-nav" class="fixed top-0 left-0 right-0 h-16 glass-panel z-40 px-4 md:px-8 flex items-center justify-between border-b border-cyan-500/20">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="switchScreen('lobby')">
+            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/30">
+                <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 3v4m0 10v4M3 12h4m10 0h4M7.5 7.5l2.5 2.5m4 4l2.5 2.5m0-9l-2.5 2.5m-4 4l-2.5 2.5"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-lg md:text-xl font-black tracking-tight bg-gradient-to-r from-emerald-300 via-cyan-300 to-white bg-clip-text text-transparent">
+                    FC 온라인 2D
+                </h1>
+                <p class="text-[10px] text-cyan-300/80 font-bold tracking-widest -mt-1">LIVE ARENA</p>
+            </div>
+        </div>
+
+        <nav class="hidden sm:flex items-center gap-2">
+            <button onclick="switchScreen('lobby')" data-nav="lobby" class="nav-btn px-4 py-2 rounded-lg text-sm font-bold text-white bg-white/10 hover:bg-white/20 transition">메인 로비</button>
+            <button onclick="switchScreen('squad')" data-nav="squad" class="nav-btn px-4 py-2 rounded-lg text-sm font-bold text-slate-300 hover:bg-white/10 transition">스쿼드 관리</button>
+            <button onclick="switchScreen('pack')" data-nav="pack" class="nav-btn px-4 py-2 rounded-lg text-sm font-bold text-slate-300 hover:bg-white/10 transition">선수팩 개봉</button>
+        </nav>
+
+        <div class="flex items-center gap-3">
+            <!-- BP Balance -->
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 border border-amber-400/40 shadow-inner">
+                <span class="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 text-slate-950 font-black text-[10px] flex items-center justify-center">BP</span>
+                <span id="bp-display" class="text-amber-300 font-black text-sm tracking-wide">50,000</span>
+            </div>
+            <!-- Audio Toggle -->
+            <button id="mute-btn" onclick="toggleMute()" title="소리 켜기/끄기" class="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-cyan-300 border border-cyan-500/20 transition">
+                <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                </svg>
+                <svg id="icon-sound-off" class="w-5 h-5 hidden text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Mobile Bottom Nav (Lobby) -->
+    <div id="mobile-nav" class="sm:hidden fixed bottom-0 left-0 right-0 h-14 glass-panel z-40 flex items-center justify-around border-t border-cyan-500/20">
+        <button onclick="switchScreen('lobby')" class="text-xs font-bold text-emerald-400 px-3 py-2">로비</button>
+        <button onclick="switchScreen('squad')" class="text-xs font-bold text-slate-300 px-3 py-2">스쿼드</button>
+        <button onclick="switchScreen('pack')" class="text-xs font-bold text-slate-300 px-3 py-2">선수팩</button>
+    </div>
+
+    <!-- SCREEN 1: MAIN LOBBY -->
+    <main id="screen-lobby" class="w-full h-full pt-20 pb-16 sm:pb-6 px-4 md:px-10 overflow-y-auto flex flex-col items-center justify-center relative">
+        <!-- Subtle background decoration -->
+        <div class="absolute inset-0 overflow-hidden pointer-events-none">
+            <div class="absolute -top-40 -right-40 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl"></div>
+            <div class="absolute -bottom-40 -left-40 w-96 h-96 bg-cyan-500/15 rounded-full blur-3xl"></div>
+        </div>
+
+        <div class="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-6 z-10">
+            <!-- Left Hero: Club Overview & Quick Start -->
+            <div class="lg:col-span-7 glass-panel rounded-2xl p-6 md:p-8 flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute top-0 right-0 px-4 py-1.5 bg-gradient-to-l from-emerald-500/30 to-transparent text-emerald-300 text-xs font-bold">
+                    2026 시즌 공식 리그
+                </div>
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 text-xs font-bold mb-4">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        FC 코리아 유나이티드
+                    </div>
+                    <h2 class="text-3xl md:text-5xl font-black tracking-tight leading-tight mb-3">
+                        그라운드의<br>
+                        <span class="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">전설이 되어라</span>
+                    </h2>
+                    <p class="text-slate-300 text-sm md:text-base mb-6 max-w-md">
+                        나만의 드림 스쿼드를 구성하고 선수팩을 개봉하여 전설적인 선수를 영입하세요. 실시간 2D 탑다운 경기에서 AI 상대를 제압하고 BP를 획득할 수 있습니다!
+                    </p>
+                </div>
+
+                <!-- Difficulty Selection -->
+                <div class="mb-6">
+                    <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">경기 난이도 선택</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setDifficulty('amateur')" id="diff-amateur" class="diff-btn py-2.5 rounded-xl text-xs md:text-sm font-bold border border-slate-600 bg-slate-800/70 text-slate-300 transition">
+                            아마추어
+                            <span class="block text-[10px] text-amber-300/80 font-normal">승리 +10,000 BP</span>
+                        </button>
+                        <button onclick="setDifficulty('pro')" id="diff-pro" class="diff-btn py-2.5 rounded-xl text-xs md:text-sm font-bold border-2 border-emerald-400 bg-emerald-500/20 text-emerald-300 transition">
+                            프로
+                            <span class="block text-[10px] text-amber-300 font-normal">승리 +25,000 BP</span>
+                        </button>
+                        <button onclick="setDifficulty('world')" id="diff-world" class="diff-btn py-2.5 rounded-xl text-xs md:text-sm font-bold border border-slate-600 bg-slate-800/70 text-slate-300 transition">
+                            월드클래스
+                            <span class="block text-[10px] text-amber-300/80 font-normal">승리 +50,000 BP</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button onclick="startMatch()" class="neon-btn flex-1 py-4 rounded-xl text-lg tracking-wide flex items-center justify-center gap-2">
+                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        공식 경기 시작
+                    </button>
+                    <button onclick="switchScreen('squad')" class="neon-outline-btn px-6 py-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2">
+                        스쿼드 확인
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Side: Team Rating & Controls Guide -->
+            <div class="lg:col-span-5 flex flex-col gap-5">
+                <!-- Team OVR Card -->
+                <div class="glass-panel rounded-2xl p-5 flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-bold text-slate-400">팀 평균 능력치 (OVR)</div>
+                        <div id="lobby-team-ovr" class="text-4xl font-black text-emerald-400 mt-1">88</div>
+                        <div class="text-xs text-cyan-300 mt-1">포메이션: <span class="font-bold">4-3-3</span></div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xs text-slate-400">보유 선수</div>
+                        <div id="lobby-club-count" class="text-2xl font-black text-white">11명</div>
+                        <button onclick="switchScreen('pack')" class="mt-2 px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold hover:bg-amber-500/30 transition">
+                            선수팩 개봉하기 →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Controls Card -->
+                <div class="glass-panel rounded-2xl p-5 flex-1">
+                    <h3 class="text-sm font-bold text-cyan-300 mb-3 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h4m-2-2v4m7-2h.01M18 10h.01"/>
+                        </svg>
+                        경기 조작법
+                    </h3>
+                    <div class="space-y-2.5 text-xs">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-300">이동</span>
+                            <span class="px-2 py-1 rounded bg-slate-800 border border-slate-600 font-mono text-emerald-300">W A S D / 방향키</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-300">슛 (길게 눌러 파워 게이지)</span>
+                            <span class="px-2 py-1 rounded bg-slate-800 border border-slate-600 font-mono text-amber-300">Space</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-300">전력 질주 (스태미나 소모)</span>
+                            <span class="px-2 py-1 rounded bg-slate-800 border border-slate-600 font-mono text-cyan-300">E / Shift</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-300">짧은 패스 / 수비 선수 변경</span>
+                            <span class="px-2 py-1 rounded bg-slate-800 border border-slate-600 font-mono text-emerald-300">S / X</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-300">태클 / 공 뺏기</span>
+                            <span class="px-2 py-1 rounded bg-slate-800 border border-slate-600 font-mono text-rose-300">D / Z</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- SCREEN 2: SQUAD MANAGEMENT -->
+    <section id="screen-squad" class="hidden w-full h-full pt-20 pb-20 sm:pb-6 px-4 md:px-8 overflow-y-auto">
+        <div class="max-w-6xl mx-auto">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <div>
+                    <h2 class="text-2xl font-black text-white">스쿼드 관리 <span class="text-emerald-400 text-lg ml-1">4-3-3</span></h2>
+                    <p class="text-xs text-slate-400">보유한 선수를 클릭하여 선발 라인업(Starting XI)과 교체할 수 있습니다.</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="px-3 py-1.5 rounded-lg glass-panel text-xs">
+                        팀 OVR: <span id="squad-ovr" class="text-emerald-400 font-black text-base ml-1">88</span>
+                    </div>
+                    <button onclick="autoBestSquad()" class="px-3 py-2 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-bold hover:bg-cyan-500/30 transition">
+                        최고 OVR 자동 배치
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Pitch Formation View -->
+                <div class="lg:col-span-8 glass-panel rounded-2xl p-4 pitch-bg relative min-h-[480px] flex flex-col justify-between border-2 border-emerald-500/30">
+                    <!-- Pitch Lines Overlay -->
+                    <div class="absolute inset-3 border-2 border-white/20 rounded-lg pointer-events-none">
+                        <div class="absolute top-1/2 left-0 right-0 h-0.5 bg-white/20"></div>
+                        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 rounded-full border-2 border-white/20"></div>
+                        <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-44 h-20 border-2 border-b-0 border-white/20"></div>
+                        <div class="absolute top-0 left-1/2 -translate-x-1/2 w-44 h-20 border-2 border-t-0 border-white/20"></div>
+                    </div>
+
+                    <!-- FW Line -->
+                    <div id="formation-fw" class="relative z-10 flex justify-around items-center pt-4"></div>
+                    <!-- MF Line -->
+                    <div id="formation-mf" class="relative z-10 flex justify-around items-center"></div>
+                    <!-- DF Line -->
+                    <div id="formation-df" class="relative z-10 flex justify-around items-center"></div>
+                    <!-- GK Line -->
+                    <div id="formation-gk" class="relative z-10 flex justify-center items-center pb-2"></div>
+                </div>
+
+                <!-- Club Reserve List -->
+                <div class="lg:col-span-4 glass-panel rounded-2xl p-4 flex flex-col max-h-[540px]">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-bold text-white">구단 보유 선수 목록</h3>
+                        <span id="club-reserve-count" class="text-xs text-cyan-300 font-bold">0명</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mb-3">선발 교체 방법: 포메이션의 선수를 먼저 클릭한 뒤, 아래 후보 선수를 클릭하세요.</p>
+                    <div id="reserve-list" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SCREEN 3: PLAYER PACK OPENING -->
+    <section id="screen-pack" class="hidden w-full h-full pt-20 pb-20 sm:pb-6 px-4 md:px-8 overflow-y-auto">
+        <div class="max-w-5xl mx-auto flex flex-col items-center">
+            <h2 class="text-2xl md:text-3xl font-black text-white mb-1">선수팩 개봉</h2>
+            <p class="text-xs md:text-sm text-slate-400 mb-6">경기를 통해 획득한 BP로 전설적인 선수를 영입하세요!</p>
+
+            <!-- Pack Choices -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 w-full mb-8">
+                <!-- Pack 1 -->
+                <div class="glass-panel rounded-2xl p-5 flex flex-col items-center text-center border border-emerald-500/30 hover:border-emerald-400 transition">
+                    <div class="w-28 h-36 rounded-xl bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 border-2 border-emerald-400 shadow-lg shadow-emerald-500/20 flex flex-col items-center justify-center mb-4">
+                        <span class="text-[10px] font-bold text-emerald-200 tracking-widest">PRO</span>
+                        <span class="text-2xl font-black text-white mt-1">80+</span>
+                        <span class="text-[10px] text-emerald-100 mt-1">스페셜 팩</span>
+                    </div>
+                    <h3 class="font-bold text-base text-white">프로 스페셜 선수팩</h3>
+                    <p class="text-xs text-slate-400 mt-1 mb-4">OVR 80 ~ 90 선수 1명 획득</p>
+                    <button onclick="openPack('pro', 10000)" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm transition">
+                        10,000 BP 개봉
+                    </button>
+                </div>
+
+                <!-- Pack 2 -->
+                <div class="glass-panel rounded-2xl p-5 flex flex-col items-center text-center border border-cyan-500/40 hover:border-cyan-300 transition">
+                    <div class="w-28 h-36 rounded-xl bg-gradient-to-br from-cyan-500 via-blue-700 to-slate-950 border-2 border-cyan-300 shadow-lg shadow-cyan-500/30 flex flex-col items-center justify-center mb-4">
+                        <span class="text-[10px] font-bold text-cyan-200 tracking-widest">WORLD</span>
+                        <span class="text-2xl font-black text-white mt-1">86+</span>
+                        <span class="text-[10px] text-cyan-100 mt-1">베스트 팩</span>
+                    </div>
+                    <h3 class="font-bold text-base text-white">월드 베스트 선수팩</h3>
+                    <p class="text-xs text-slate-400 mt-1 mb-4">OVR 86 ~ 95 선수 1명 획득</p>
+                    <button onclick="openPack('world', 25000)" class="w-full py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-sm transition">
+                        25,000 BP 개봉
+                    </button>
+                </div>
+
+                <!-- Pack 3 -->
+                <div class="glass-panel rounded-2xl p-5 flex flex-col items-center text-center border border-amber-400/50 hover:border-amber-300 transition">
+                    <div class="w-28 h-36 rounded-xl bg-gradient-to-br from-amber-300 via-yellow-600 to-amber-950 border-2 border-yellow-200 shadow-lg shadow-amber-500/40 flex flex-col items-center justify-center mb-4">
+                        <span class="text-[10px] font-bold text-amber-100 tracking-widest">ICON</span>
+                        <span class="text-2xl font-black text-slate-950 mt-1">92+</span>
+                        <span class="text-[10px] text-amber-950 font-bold mt-1">전설의 아이콘</span>
+                    </div>
+                    <h3 class="font-bold text-base text-amber-300">아이콘(ICON) 확정 팩</h3>
+                    <p class="text-xs text-slate-400 mt-1 mb-4">OVR 92 ~ 99 전설 선수 1명</p>
+                    <button onclick="openPack('icon', 50000)" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:brightness-110 text-slate-950 font-black text-sm transition">
+                        50,000 BP 개봉
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pack Reveal Stage -->
+            <div id="pack-reveal-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-4">
+                <div id="reveal-glow" class="text-sm font-black tracking-widest text-amber-300 mb-4 animate-pulse">
+                    새로운 선수가 구단에 합류했습니다!
+                </div>
+                <div id="reveal-card-container" class="mb-6"></div>
+                <div class="flex gap-3">
+                    <button onclick="closeRevealModal()" class="neon-btn px-8 py-3 rounded-xl text-sm">확인</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SCREEN 4: REAL-TIME GAMEPLAY -->
+    <section id="screen-game" class="hidden w-full h-full relative bg-[#070b14] overflow-hidden">
+        <!-- Main Game Canvas -->
+        <canvas id="game-canvas" class="w-full h-full"></canvas>
+
+        <!-- Dynamic HUD: Top Left Scoreboard -->
+        <div class="fixed top-3 left-3 md:top-4 md:left-4 z-30 flex items-center rounded-xl overflow-hidden shadow-2xl border border-white/15 bg-slate-950/85 backdrop-blur-md">
+            <div class="px-3 py-1.5 bg-emerald-600 text-white font-black text-xs md:text-sm tracking-wide">
+                KOR
+            </div>
+            <div class="px-3 py-1.5 text-white font-black text-sm md:text-lg tracking-widest flex items-center gap-2">
+                <span id="hud-score-home">0</span>
+                <span class="text-slate-400 text-xs">-</span>
+                <span id="hud-score-away">0</span>
+            </div>
+            <div class="px-3 py-1.5 bg-rose-600 text-white font-black text-xs md:text-sm tracking-wide">
+                AI
+            </div>
+            <div class="px-3 py-1.5 bg-slate-900 text-emerald-300 font-mono font-bold text-xs md:text-sm border-l border-white/10 min-w-[54px] text-center" id="hud-timer">
+                00:00
+            </div>
+        </div>
+
+        <!-- Top Right Controls in Game -->
+        <div class="fixed top-3 right-3 md:top-4 md:right-4 z-30 flex items-center gap-2">
+            <button onclick="toggleMute()" class="px-3 py-1.5 rounded-lg bg-slate-900/80 border border-white/15 text-xs font-bold text-cyan-300 hover:bg-slate-800">
+                소리
+            </button>
+            <button onclick="quitMatch()" class="px-3 py-1.5 rounded-lg bg-rose-900/80 border border-rose-500/40 text-xs font-bold text-rose-200 hover:bg-rose-800">
+                경기 종료
+            </button>
+        </div>
+
+        <!-- Bottom Left: Active Player & Stamina / Shot Power -->
+        <div class="fixed bottom-3 left-3 md:bottom-4 md:left-4 z-30 glass-panel rounded-xl px-3.5 py-2.5 min-w-[170px] border border-emerald-500/30">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <span id="hud-player-pos" class="text-[10px] font-black text-emerald-400">ST</span>
+                    <span id="hud-player-name" class="text-xs md:text-sm font-black text-white ml-1">손흥진</span>
+                </div>
+                <span id="hud-player-ovr" class="text-xs font-black text-amber-300">91</span>
+            </div>
+            <!-- Stamina Bar -->
+            <div class="mt-2">
+                <div class="flex justify-between text-[9px] text-slate-400 mb-0.5">
+                    <span>스태미나</span>
+                    <span id="hud-stamina-text">100%</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="hud-stamina-bar" class="h-full bg-emerald-400 transition-all duration-75" style="width: 100%;"></div>
+                </div>
+            </div>
+            <!-- Shot Power Bar -->
+            <div id="hud-power-wrap" class="mt-1.5 hidden">
+                <div class="flex justify-between text-[9px] text-amber-300 mb-0.5">
+                    <span>슈팅 파워</span>
+                </div>
+                <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="hud-power-bar" class="h-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500" style="width: 0%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Center: Mini Radar -->
+        <div class="hidden sm:block fixed bottom-3 left-1/2 -translate-x-1/2 z-30 rounded-lg overflow-hidden border border-white/25 shadow-2xl bg-[#0a3622]/90">
+            <canvas id="radar-canvas" width="180" height="104"></canvas>
+        </div>
+
+        <!-- Bottom Right: Touch Controls / Key Hints -->
+        <div class="fixed bottom-3 right-3 md:bottom-4 md:right-4 z-30 flex flex-col items-end gap-1.5">
+            <div class="hidden md:flex gap-1.5 text-[10px] font-bold text-slate-300 bg-slate-950/75 px-2.5 py-1 rounded-lg border border-white/10">
+                <span><b class="text-emerald-300">S/X</b> 패스</span>
+                <span><b class="text-amber-300">Space</b> 슛</span>
+                <span><b class="text-rose-300">D/Z</b> 태클</span>
+                <span><b class="text-cyan-300">E/Shift</b> 질주</span>
+            </div>
+            <!-- Mobile Action Buttons -->
+            <div class="flex md:hidden gap-2">
+                <button id="btn-pass" class="w-12 h-12 rounded-full bg-emerald-500/85 text-slate-950 font-black text-xs shadow-lg active:scale-90">패스</button>
+                <button id="btn-tackle" class="w-12 h-12 rounded-full bg-rose-500/85 text-white font-black text-xs shadow-lg active:scale-90">태클</button>
+                <button id="btn-shoot" class="w-14 h-14 rounded-full bg-amber-400/90 text-slate-950 font-black text-sm shadow-lg active:scale-90">슛</button>
+            </div>
+        </div>
+
+        <!-- Goal Celebration Overlay -->
+        <div id="goal-overlay" class="hidden fixed inset-0 z-40 pointer-events-none flex flex-col items-center justify-center">
+            <div id="goal-text" class="text-6xl md:text-8xl font-black italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-amber-400 to-orange-500 drop-shadow-[0_10px_25px_rgba(0,0,0,0.9)]">
+                골!! GOAL!
+            </div>
+            <div id="goal-scorer" class="mt-2 px-5 py-1.5 rounded-full bg-slate-950/85 border border-amber-400/50 text-white font-bold text-lg shadow-xl">
+                득점: 손흥진
+            </div>
+        </div>
+    </section>
+
+    <!-- SCREEN 5: POST-MATCH RESULTS -->
+    <section id="screen-result" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl p-6 md:p-8 max-w-md w-full text-center border border-cyan-500/30">
+            <div id="result-badge" class="inline-block px-4 py-1 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs font-black tracking-widest mb-3">
+                경기 종료 • 승리!
+            </div>
+            <div class="flex items-center justify-center gap-6 my-4">
+                <div class="text-center">
+                    <div class="text-xs font-bold text-emerald-400">KOR (내 팀)</div>
+                    <div id="res-score-home" class="text-5xl font-black text-white mt-1">3</div>
+                </div>
+                <div class="text-2xl font-black text-slate-500">:</div>
+                <div class="text-center">
+                    <div class="text-xs font-bold text-rose-400">AI 상대</div>
+                    <div id="res-score-away" class="text-5xl font-black text-white mt-1">1</div>
+                </div>
+            </div>
+
+            <!-- Match Stats -->
+            <div class="bg-slate-900/80 rounded-2xl p-4 my-5 space-y-3 text-xs">
+                <div class="flex items-center justify-between">
+                    <span id="stat-shot-home" class="font-bold text-emerald-300 w-10 text-left">5</span>
+                    <span class="text-slate-400">슈팅</span>
+                    <span id="stat-shot-away" class="font-bold text-rose-300 w-10 text-right">2</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span id="stat-poss-home" class="font-bold text-emerald-300 w-10 text-left">58%</span>
+                    <span class="text-slate-400">점유율</span>
+                    <span id="stat-poss-away" class="font-bold text-rose-300 w-10 text-right">42%</span>
+                </div>
+                <div class="border-t border-slate-700 pt-3 flex items-center justify-between">
+                    <span class="text-amber-300 font-bold">획득 보상</span>
+                    <span id="stat-bp-reward" class="text-amber-300 font-black text-base">+25,000 BP</span>
+                </div>
+            </div>
+
+            <div class="flex gap-3">
+                <button onclick="switchScreen('pack')" class="neon-outline-btn flex-1 py-3 rounded-xl text-sm font-bold">선수팩 개봉</button>
+                <button onclick="switchScreen('lobby')" class="neon-btn flex-1 py-3 rounded-xl text-sm">로비로 돌아가기</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-xl bg-slate-900 border border-emerald-400/60 text-white text-xs md:text-sm font-bold shadow-2xl opacity-0 pointer-events-none transition-all duration-300"></div>
+
+    <script>
+        /* =====================================================================
+           1. AUDIO SYSTEM (Web Audio API - No external audio files)
+           ===================================================================== */
+        let audioCtx = null;
+        let isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            const on = document.getElementById('icon-sound-on');
+            const off = document.getElementById('icon-sound-off');
+            if (on && off) {
+                on.classList.toggle('hidden', isMuted);
+                off.classList.toggle('hidden', !isMuted);
+            }
+            showToast(isMuted ? '효과음이 꺼졌습니다.' : '효과음이 켜졌습니다.');
+        }
+
+        function playSound(type) {
+            if (isMuted) return;
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+                if (type === 'kick' || type === 'pass') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(type === 'kick' ? 170 : 210, now);
+                    osc.frequency.exponentialRampToValueAtTime(45, now + 0.09);
+                    gain.gain.setValueAtTime(type === 'kick' ? 0.35 : 0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } else if (type === 'whistle') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(2800, now);
+                    osc.frequency.setValueAtTime(2650, now + 0.12);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.38);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                } else if (type === 'goal') {
+                    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.11);
+                        gain.gain.setValueAtTime(0.12, now + i * 0.11);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.11 + 0.45);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + i * 0.11);
+                        osc.stop(now + i * 0.11 + 0.46);
+                    });
+                } else if (type === 'pack') {
+                    [440, 554, 659, 880].forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.08);
+                        gain.gain.setValueAtTime(0.15, now + i * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.08 + 0.3);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + i * 0.08);
+                        osc.stop(now + i * 0.08 + 0.31);
+                    });
+                }
+            } catch (e) {}
+        }
+
+        /* =====================================================================
+           2. GAME DATA: CLUB, PLAYERS, PACK POOL
+           ===================================================================== */
+        const state = {
+            bp: 50000,
+            difficulty: 'pro', // 'amateur' | 'pro' | 'world'
+            selectedStartingIndex: null,
+            club: [
+                // Starting XI (4-3-3)
+                { id: 'p1', name: '손흥진', pos: 'LW', ovr: 91, spd: 93, sho: 90, tier: 'world' },
+                { id: 'p2', name: '조규성빈', pos: 'ST', ovr: 86, spd: 83, sho: 88, tier: 'pro' },
+                { id: 'p3', name: '이강인호', pos: 'RW', ovr: 88, spd: 87, sho: 85, tier: 'world' },
+                { id: 'p4', name: '황희찬우', pos: 'CM', ovr: 85, spd: 90, sho: 82, tier: 'pro' },
+                { id: 'p5', name: '김진수현', pos: 'CM', ovr: 83, spd: 82, sho: 76, tier: 'normal' },
+                { id: 'p6', name: '이재성민', pos: 'CM', ovr: 84, spd: 81, sho: 79, tier: 'pro' },
+                { id: 'p7', name: '홍철민', pos: 'LB', ovr: 81, spd: 84, sho: 70, tier: 'normal' },
+                { id: 'p8', name: '김민재혁', pos: 'CB', ovr: 90, spd: 86, sho: 72, tier: 'world' },
+                { id: 'p9', name: '김영권우', pos: 'CB', ovr: 84, spd: 76, sho: 68, tier: 'pro' },
+                { id: 'p10', name: '설영우진', pos: 'RB', ovr: 82, spd: 85, sho: 70, tier: 'normal' },
+                { id: 'p11', name: '조현우성', pos: 'GK', ovr: 86, spd: 70, sho: 60, tier: 'pro' }
+            ],
+            startingXI: ['p1','p2','p3','p4','p5','p6','p7','p8','p9','p10','p11']
+        };
+
+        const PACK_POOL = {
+            pro: [
+                { name: '정우영진', pos: 'RW', ovr: 82, spd: 86, sho: 80, tier: 'pro' },
+                { name: '황인범준', pos: 'CM', ovr: 85, spd: 82, sho: 81, tier: 'pro' },
+                { name: '백승호진', pos: 'CM', ovr: 83, spd: 81, sho: 79, tier: 'pro' },
+                { name: '주민규호', pos: 'ST', ovr: 84, spd: 78, sho: 86, tier: 'pro' },
+                { name: '송민규원', pos: 'LW', ovr: 81, spd: 84, sho: 78, tier: 'normal' },
+                { name: '김승규진', pos: 'GK', ovr: 84, spd: 68, sho: 58, tier: 'pro' },
+                { name: '권경원석', pos: 'CB', ovr: 82, spd: 75, sho: 65, tier: 'normal' }
+            ],
+            world: [
+                { name: '음바페르', pos: 'ST', ovr: 94, spd: 97, sho: 92, tier: 'world' },
+                { name: '벨링엄진', pos: 'CM', ovr: 92, spd: 86, sho: 88, tier: 'world' },
+                { name: '홀란도르', pos: 'ST', ovr: 93, spd: 90, sho: 95, tier: 'world' },
+                { name: '비니시우', pos: 'LW', ovr: 91, spd: 95, sho: 87, tier: 'world' },
+                { name: '덕배형님', pos: 'CM', ovr: 91, spd: 80, sho: 89, tier: 'world' },
+                { name: '판다이크', pos: 'CB', ovr: 91, spd: 83, sho: 72, tier: 'world' },
+                { name: '쿠르투아', pos: 'GK', ovr: 90, spd: 68, sho: 55, tier: 'world' }
+            ],
+            icon: [
+                { name: '차범근 MAX', pos: 'ST', ovr: 97, spd: 96, sho: 98, tier: 'icon' },
+                { name: '박지성 ICON', pos: 'CM', ovr: 96, spd: 95, sho: 90, tier: 'icon' },
+                { name: '호나우두 R9', pos: 'ST', ovr: 98, spd: 97, sho: 98, tier: 'icon' },
+                { name: '지네딘 지단', pos: 'CM', ovr: 97, spd: 88, sho: 94, tier: 'icon' },
+                { name: '파올로 말디니', pos: 'CB', ovr: 96, spd: 88, sho: 75, tier: 'icon' },
+                { name: '티에리 앙리', pos: 'LW', ovr: 95, spd: 96, sho: 95, tier: 'icon' },
+                { name: '리오넬 메신', pos: 'RW', ovr: 99, spd: 94, sho: 99, tier: 'icon' }
+            ]
+        };
+
+        /* =====================================================================
+           3. UI & NAVIGATION HELPERS
+           ===================================================================== */
+        function formatBP(n) {
+            return n.toLocaleString('ko-KR');
+        }
+
+        function updateBPUI() {
+            document.getElementById('bp-display').textContent = formatBP(state.bp);
+        }
+
+        function getPlayerById(id) {
+            return state.club.find(p => p.id === id);
+        }
+
+        function getTeamOVR() {
+            const list = state.startingXI.map(id => getPlayerById(id)).filter(Boolean);
+            if (!list.length) return 80;
+            const sum = list.reduce((a, b) => a + b.ovr, 0);
+            return Math.round(sum / list.length);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 2200);
+        }
+
+        function switchScreen(screenName) {
+            const screens = ['lobby', 'squad', 'pack', 'game', 'result'];
+            screens.forEach(s => {
+                const el = document.getElementById('screen-' + s);
+                if (el) el.classList.toggle('hidden', s !== screenName);
+            });
+            const isGame = screenName === 'game';
+            document.getElementById('top-nav').classList.toggle('hidden', isGame);
+            document.getElementById('mobile-nav').classList.toggle('hidden', isGame);
+
+            // Highlight active nav
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const active = btn.dataset.nav === screenName;
+                btn.classList.toggle('bg-white/15', active);
+                btn.classList.toggle('text-white', active);
+                btn.classList.toggle('text-slate-300', !active);
+            });
+
+            if (screenName === 'lobby') {
+                document.getElementById('lobby-team-ovr').textContent = getTeamOVR();
+                document.getElementById('lobby-club-count').textContent = state.club.length + '명';
+            } else if (screenName === 'squad') {
+                renderSquadScreen();
+            }
+            updateBPUI();
+        }
+
+        function setDifficulty(diff) {
+            state.difficulty = diff;
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                btn.classList.remove('border-2', 'border-emerald-400', 'bg-emerald-500/20', 'text-emerald-300');
+                btn.classList.add('border', 'border-slate-600', 'bg-slate-800/70', 'text-slate-300');
+            });
+            const active = document.getElementById('diff-' + diff);
+            if (active) {
+                active.classList.remove('border', 'border-slate-600', 'bg-slate-800/70', 'text-slate-300');
+                active.classList.add('border-2', 'border-emerald-400', 'bg-emerald-500/20', 'text-emerald-300');
+            }
+        }
+
+        function renderCardHTML(player, size = 'sm', extraClass = '') {
+            const tierClass = 'tier-' + (player.tier || 'normal');
+            const sizeCls = size === 'lg' ? 'w-52 h-72 p-4' : size === 'md' ? 'w-28 h-36 p-2' : 'w-[74px] h-[96px] sm:w-[88px] sm:h-[112px] p-1.5';
+            const ovrSize = size === 'lg' ? 'text-4xl' : 'text-lg sm:text-xl';
+            const nameSize = size === 'lg' ? 'text-lg' : 'text-[10px] sm:text-xs';
+            return `
+                <div class="player-card ${tierClass} ${sizeCls} ${extraClass} flex flex-col justify-between cursor-pointer select-none shadow-lg">
+                    <div class="flex justify-between items-start leading-none">
+                        <div>
+                            <div class="${ovrSize} font-black">${player.ovr}</div>
+                            <div class="text-[9px] font-extrabold opacity-85">${player.pos}</div>
+                        </div>
+                        <div class="text-[9px] font-black px-1 rounded bg-black/25">${player.tier.toUpperCase()}</div>
+                    </div>
+                    <div class="flex items-center justify-center flex-1">
+                        <div class="${size === 'lg' ? 'w-20 h-20' : 'w-8 h-8 sm:w-10 sm:h-10'} rounded-full bg-black/25 border border-white/25 flex items-center justify-center font-black ${size === 'lg' ? 'text-3xl' : 'text-sm'}">
+                            ${player.name.charAt(0)}
+                        </div>
+                    </div>
+                    <div class="text-center border-t border-black/15 pt-1">
+                        <div class="${nameSize} font-black truncate">${player.name}</div>
+                        ${size === 'lg' ? `<div class="flex justify-around text-xs font-bold mt-2 opacity-90"><span>속도 ${player.spd}</span><span>슈팅 ${player.sho}</span></div>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSquadScreen() {
+            document.getElementById('squad-ovr').textContent = getTeamOVR();
+            const fw = document.getElementById('formation-fw');
+            const mf = document.getElementById('formation-mf');
+            const df = document.getElementById('formation-df');
+            const gk = document.getElementById('formation-gk');
+
+            fw.innerHTML = ''; mf.innerHTML = ''; df.innerHTML = ''; gk.innerHTML = '';
+
+            state.startingXI.forEach((pid, idx) => {
+                const p = getPlayerById(pid);
+                if (!p) return;
+                const isSel = state.selectedStartingIndex === idx;
+                const wrap = document.createElement('div');
+                wrap.innerHTML = renderCardHTML(p, 'sm', isSel ? 'ring-4 ring-amber-400 scale-105' : '');
+                wrap.onclick = () => {
+                    state.selectedStartingIndex = (state.selectedStartingIndex === idx) ? null : idx;
+                    renderSquadScreen();
+                };
+                if (idx < 3) fw.appendChild(wrap);
+                else if (idx < 6) mf.appendChild(wrap);
+                else if (idx < 10) df.appendChild(wrap);
+                else gk.appendChild(wrap);
+            });
+
+            // Reserves
+            const reserves = state.club.filter(p => !state.startingXI.includes(p.id));
+            document.getElementById('club-reserve-count').textContent = reserves.length + '명';
+            const listEl = document.getElementById('reserve-list');
+            listEl.innerHTML = '';
+            if (reserves.length === 0) {
+                listEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-8">후보 선수가 없습니다.<br>선수팩을 개봉하여 새로운 선수를 영입하세요!</div>`;
+            } else {
+                reserves.sort((a, b) => b.ovr - a.ovr).forEach(p => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 hover:border-emerald-400 cursor-pointer transition';
+                    row.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <span class="w-9 h-9 rounded-lg bg-slate-900 flex items-center justify-center font-black text-emerald-400 text-sm">${p.ovr}</span>
+                            <div>
+                                <div class="text-sm font-bold text-white">${p.name}</div>
+                                <div class="text-[10px] text-slate-400">${p.pos} • 속도 ${p.spd} / 슈팅 ${p.sho}</div>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-bold px-2 py-1 rounded bg-emerald-500/20 text-emerald-300">교체 투입</span>
+                    `;
+                    row.onclick = () => {
+                        if (state.selectedStartingIndex === null) {
+                            showToast('먼저 왼쪽 포메이션에서 교체할 선수를 클릭하세요!');
+                            return;
+                        }
+                        state.startingXI[state.selectedStartingIndex] = p.id;
+                        state.selectedStartingIndex = null;
+                        showToast(`${p.name} 선수가 선발 라인업에 합류했습니다!`);
+                        renderSquadScreen();
+                    };
+                    listEl.appendChild(row);
+                });
+            }
+        }
+
+        function autoBestSquad() {
+            const sorted = [...state.club].sort((a, b) => b.ovr - a.ovr);
+            state.startingXI = sorted.slice(0, 11).map(p => p.id);
+            state.selectedStartingIndex = null;
+            renderSquadScreen();
+            showToast('최고 OVR 기준으로 베스트 XI를 자동 배치했습니다!');
+        }
+
+        function openPack(packType, cost) {
+            if (state.bp < cost) {
+                showToast('BP가 부족합니다! 경기를 플레이하여 BP를 획득하세요.');
+                return;
+            }
+            state.bp -= cost;
+            updateBPUI();
+            const pool = PACK_POOL[packType];
+            const template = pool[Math.floor(Math.random() * pool.length)];
+            const newPlayer = {
+                ...template,
+                id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 1000)
+            };
+            state.club.push(newPlayer);
+            playSound('pack');
+
+            const modal = document.getElementById('pack-reveal-modal');
+            const container = document.getElementById('reveal-card-container');
+            container.innerHTML = renderCardHTML(newPlayer, 'lg', 'animate-reveal');
+            modal.classList.remove('hidden');
+        }
+
+        function closeRevealModal() {
+            document.getElementById('pack-reveal-modal').classList.add('hidden');
+        }
+
+        /* =====================================================================
+           4. REAL-TIME 2D TOP-DOWN FOOTBALL ENGINE
+           ===================================================================== */
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const radarCanvas = document.getElementById('radar-canvas');
+        const rCtx = radarCanvas.getContext('2d');
+
+        // Logical pitch coordinates (aspect 16:9.5)
+        const PITCH_W = 1200;
+        const PITCH_H = 720;
+        const GOAL_H = 148;
+        const GOAL_TOP = (PITCH_H - GOAL_H) / 2;
+        const GOAL_BOTTOM = GOAL_TOP + GOAL_H;
+
+        let animId = null;
+        let lastTime = 0;
+        let gameActive = false;
+        let isGoalPaused = false;
+        let matchTimeSec = 0; // 0 to 90 real seconds (= 90 simulated minutes)
+        const MATCH_DURATION = 90;
+
+        let scoreHome = 0;
+        let scoreAway = 0;
+        let shotsHome = 0;
+        let shotsAway = 0;
+        let possHomeTime = 0;
+        let possAwayTime = 0;
+
+        // Input state
+        const keys = {};
+        let shotCharge = 0;
+        let isChargingShot = false;
+
+        // Entities
+        let ball = { x: PITCH_W/2, y: PITCH_H/2, vx: 0, vy: 0, r: 9, owner: null, lastTouchTeam: 'home' };
+        let homePlayers = [];
+        let awayPlayers = [];
+        let activePlayer = null;
+
+        function createMatchEntities() {
+            // Pick 5 key players from Starting XI for crisp, responsive 5v5 top-down play
+            const xi = state.startingXI.map(id => getPlayerById(id)).filter(Boolean);
+            const st = xi[1] || { name: '공격수', pos: 'ST', ovr: 86, spd: 85, sho: 86 };
+            const lw = xi[0] || { name: '윙어', pos: 'LW', ovr: 86, spd: 88, sho: 84 };
+            const cm = xi[3] || { name: '미드필더', pos: 'CM', ovr: 84, spd: 82, sho: 79 };
+            const cb = xi[7] || { name: '수비수', pos: 'CB', ovr: 86, spd: 80, sho: 70 };
+            const gk = xi[10] || { name: '골키퍼', pos: 'GK', ovr: 85, spd: 70, sho: 60 };
+
+            homePlayers = [
+                { team: 'home', role: 'GK', name: gk.name, pos: 'GK', ovr: gk.ovr, spd: 210, x: 75, y: PITCH_H/2, hx: 75, hy: PITCH_H/2, stamina: 100, r: 15, tackleCD: 0 },
+                { team: 'home', role: 'DF', name: cb.name, pos: 'CB', ovr: cb.ovr, spd: 225, x: 280, y: PITCH_H/2, hx: 270, hy: PITCH_H/2, stamina: 100, r: 15, tackleCD: 0 },
+                { team: 'home', role: 'MF', name: cm.name, pos: 'CM', ovr: cm.ovr, spd: 235, x: 430, y: PITCH_H*0.32, hx: 440, hy: PITCH_H*0.32, stamina: 100, r: 15, tackleCD: 0 },
+                { team: 'home', role: 'MF', name: lw.name, pos: 'LW', ovr: lw.ovr, spd: 255, x: 430, y: PITCH_H*0.68, hx: 450, hy: PITCH_H*0.68, stamina: 100, r: 15, tackleCD: 0 },
+                { team: 'home', role: 'FW', name: st.name, pos: 'ST', ovr: st.ovr, spd: 250, x: 560, y: PITCH_H/2, hx: 640, hy: PITCH_H/2, stamina: 100, r: 15, tackleCD: 0 }
+            ];
+
+            const diffMult = state.difficulty === 'world' ? 1.12 : state.difficulty === 'pro' ? 0.96 : 0.78;
+            awayPlayers = [
+                { team: 'away', role: 'GK', name: 'AI 키퍼', pos: 'GK', ovr: 84, spd: 195 * diffMult, x: PITCH_W-75, y: PITCH_H/2, hx: PITCH_W-75, hy: PITCH_H/2, stamina: 100, r: 15, tackleCD: 0 },
+                { team: 'away', role: 'DF', name: 'AI 수비', pos: 'CB', ovr: 84, spd: 205 * diffMult, x: PITCH_W-280, y: PITCH_H/2, hx: PITCH_W-270, hy: PITCH_H/2, stamina: 100, r: 15, tackleCD: 0 },
+                { team: 'away', role: 'MF', name: 'AI 미드1', pos: 'CM', ovr: 84, spd: 215 * diffMult, x: PITCH_W-430, y: PITCH_H*0.32, hx: PITCH_W-440, hy: PITCH_H*0.32, stamina: 100, r: 15, tackleCD: 0 },
+                { team: 'away', role: 'MF', name: 'AI 미드2', pos: 'CM', ovr: 84, spd: 215 * diffMult, x: PITCH_W-430, y: PITCH_H*0.68, hx: PITCH_W-440, hy: PITCH_H*0.68, stamina: 100, r: 15, tackleCD: 0 },
+                { team: 'away', role: 'FW', name: 'AI 공격', pos: 'ST', ovr: 85, spd: 225 * diffMult, x: PITCH_W-560, y: PITCH_H/2, hx: PITCH_W-640, hy: PITCH_H/2, stamina: 100, r: 15, tackleCD: 0 }
+            ];
+
+            activePlayer = homePlayers[4]; // Start controlling striker
+            resetKickoffPositions();
+        }
+
+        function resetKickoffPositions() {
+            ball.x = PITCH_W / 2;
+            ball.y = PITCH_H / 2;
+            ball.vx = 0;
+            ball.vy = 0;
+            ball.owner = null;
+            shotCharge = 0;
+            isChargingShot = false;
+
+            const hPos = [[75, PITCH_H/2], [280, PITCH_H/2], [430, PITCH_H*0.32], [430, PITCH_H*0.68], [560, PITCH_H/2]];
+            const aPos = [[PITCH_W-75, PITCH_H/2], [PITCH_W-280, PITCH_H/2], [PITCH_W-430, PITCH_H*0.32], [PITCH_W-430, PITCH_H*0.68], [PITCH_W-560, PITCH_H/2]];
+            homePlayers.forEach((p, i) => { p.x = hPos[i][0]; p.y = hPos[i][1]; p.tackleCD = 0; });
+            awayPlayers.forEach((p, i) => { p.x = aPos[i][0]; p.y = aPos[i][1]; p.tackleCD = 0; });
+            activePlayer = homePlayers[4];
+        }
+
+        function startMatch() {
+            initAudio();
+            switchScreen('game');
+            resizeCanvas();
+            scoreHome = 0; scoreAway = 0;
+            shotsHome = 0; shotsAway = 0;
+            possHomeTime = 0; possAwayTime = 0;
+            matchTimeSec = 0;
+            isGoalPaused = false;
+            gameActive = true;
+            createMatchEntities();
+            playSound('whistle');
+            lastTime = performance.now();
+            if (animId) cancelAnimationFrame(animId);
+            animId = requestAnimationFrame(gameLoop);
+        }
+
+        function quitMatch() {
+            gameActive = false;
+            if (animId) cancelAnimationFrame(animId);
+            switchScreen('lobby');
+        }
+
+        function endMatch() {
+            gameActive = false;
+            if (animId) cancelAnimationFrame(animId);
+            playSound('whistle');
+
+            const isWin = scoreHome > scoreAway;
+            const isDraw = scoreHome === scoreAway;
+            let baseReward = state.difficulty === 'world' ? 50000 : state.difficulty === 'pro' ? 25000 : 10000;
+            const reward = isWin ? baseReward : isDraw ? Math.round(baseReward * 0.5) : Math.round(baseReward * 0.2);
+            state.bp += reward;
+            updateBPUI();
+
+            const badge = document.getElementById('result-badge');
+            badge.textContent = isWin ? '경기 종료 • 승리!' : isDraw ? '경기 종료 • 무승부' : '경기 종료 • 패배';
+            badge.className = isWin
+                ? 'inline-block px-4 py-1 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs font-black tracking-widest mb-3'
+                : 'inline-block px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-black tracking-widest mb-3';
+
+            document.getElementById('res-score-home').textContent = scoreHome;
+            document.getElementById('res-score-away').textContent = scoreAway;
+            document.getElementById('stat-shot-home').textContent = shotsHome;
+            document.getElementById('stat-shot-away').textContent = shotsAway;
+
+            const totalPoss = possHomeTime + possAwayTime || 1;
+            const homePct = Math.round((possHomeTime / totalPoss) * 100);
+            document.getElementById('stat-poss-home').textContent = homePct + '%';
+            document.getElementById('stat-poss-away').textContent = (100 - homePct) + '%';
+            document.getElementById('stat-bp-reward').textContent = '+' + formatBP(reward) + ' BP';
+
+            document.getElementById('screen-result').classList.remove('hidden');
+        }
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        /* Input Listeners */
+        window.addEventListener('keydown', e => {
+            if (!gameActive) return;
+            const code = e.code;
+            if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(code)) {
+                e.preventDefault();
+            }
+            keys[code] = true;
+
+            if (code === 'Space' && !isChargingShot && ball.owner === activePlayer) {
+                isChargingShot = true;
+                shotCharge = 0.25;
+            } else if (code === 'KeyS' || code === 'KeyX') {
+                handlePassOrSwitch();
+            } else if (code === 'KeyD' || code === 'KeyZ') {
+                handleTackle();
+            }
+        });
+
+        window.addEventListener('keyup', e => {
+            keys[e.code] = false;
+            if (e.code === 'Space' && isChargingShot) {
+                executeShot(activePlayer, shotCharge);
+                isChargingShot = false;
+                shotCharge = 0;
+            }
+        });
+
+        // Mobile Buttons
+        document.getElementById('btn-pass').addEventListener('click', () => { if (gameActive) handlePassOrSwitch(); });
+        document.getElementById('btn-tackle').addEventListener('click', () => { if (gameActive) handleTackle(); });
+        document.getElementById('btn-shoot').addEventListener('click', () => {
+            if (gameActive && ball.owner === activePlayer) executeShot(activePlayer, 0.85);
+        });
+
+        function handlePassOrSwitch() {
+            if (ball.owner === activePlayer) {
+                // Short pass to nearest forward/open teammate
+                let best = null, bestDist = Infinity;
+                homePlayers.forEach(p => {
+                    if (p === activePlayer) return;
+                    const d = Math.hypot(p.x - activePlayer.x, p.y - activePlayer.y);
+                    if (d < bestDist) { bestDist = d; best = p; }
+                });
+                if (best) {
+                    const ang = Math.atan2(best.y - ball.y, best.x - ball.x);
+                    const power = Math.min(640, 320 + bestDist * 0.75);
+                    ball.owner = null;
+                    ball.vx = Math.cos(ang) * power;
+                    ball.vy = Math.sin(ang) * power;
+                    ball.lastTouchTeam = 'home';
+                    activePlayer = best;
+                    playSound('pass');
+                }
+            } else {
+                // Switch to nearest home player to the ball
+                let nearest = activePlayer, minD = Infinity;
+                homePlayers.forEach(p => {
+                    if (p.role === 'GK') return;
+                    const d = Math.hypot(p.x - ball.x, p.y - ball.y);
+                    if (d < minD) { minD = d; nearest = p; }
+                });
+                activePlayer = nearest;
+            }
+        }
+
+        function handleTackle() {
+            if (!activePlayer || activePlayer.tackleCD > 0) return;
+            activePlayer.tackleCD = 0.65;
+            const dBall = Math.hypot(ball.x - activePlayer.x, ball.y - activePlayer.y);
+            if (dBall < 62 && (!ball.owner || ball.owner.team === 'away')) {
+                ball.owner = activePlayer;
+                ball.lastTouchTeam = 'home';
+                playSound('kick');
+            }
+        }
+
+        function executeShot(player, charge) {
+            if (!player || ball.owner !== player) return;
+            const targetX = player.team === 'home' ? PITCH_W : 0;
+            // Aim slightly toward top/bottom corner or player input direction
+            let dy = 0;
+            if (keys['ArrowUp'] || keys['KeyW']) dy = -48;
+            if (keys['ArrowDown'] || keys['KeyS']) dy = 48;
+            const targetY = PITCH_H / 2 + dy;
+            const ang = Math.atan2(targetY - ball.y, targetX - ball.x);
+            const power = 520 + charge * 480;
+            ball.owner = null;
+            ball.vx = Math.cos(ang) * power;
+            ball.vy = Math.sin(ang) * power;
+            ball.lastTouchTeam = player.team;
+            if (player.team === 'home') shotsHome++;
+            else shotsAway++;
+            playSound('kick');
+        }
+
+        function triggerGoal(scoringTeam) {
+            if (isGoalPaused) return;
+            isGoalPaused = true;
+            if (scoringTeam === 'home') scoreHome++;
+            else scoreAway++;
+
+            const overlay = document.getElementById('goal-overlay');
+            const scorer = document.getElementById('goal-scorer');
+            document.getElementById('goal-text').textContent = scoringTeam === 'home' ? '골!! GOAL!' : '실점!';
+            scorer.textContent = scoringTeam === 'home' ? `득점: ${activePlayer ? activePlayer.name : 'KOR'}` : '상대팀 득점';
+            overlay.classList.remove('hidden');
+            overlay.classList.remove('animate-goal');
+            void overlay.offsetWidth;
+            overlay.classList.add('animate-goal');
+            playSound('goal');
+
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                resetKickoffPositions();
+                isGoalPaused = false;
+            }, 2000);
+        }
+
+        function gameLoop(now) {
+            if (!gameActive) return;
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (!isGoalPaused) {
+                updateGame(dt);
+            }
+            renderGame();
+            renderRadar();
+            updateHUD();
+
+            animId = requestAnimationFrame(gameLoop);
+        }
+
+        function updateGame(dt) {
+            matchTimeSec += dt;
+            if (matchTimeSec >= MATCH_DURATION) {
+                endMatch();
+                return;
+            }
+
+            // Track possession
+            if (ball.owner) {
+                if (ball.owner.team === 'home') possHomeTime += dt;
+                else possAwayTime += dt;
+            }
+
+            // Shot charging
+            if (isChargingShot) {
+                shotCharge = Math.min(1, shotCharge + dt * 1.4);
+            }
+
+            // Update active player movement
+            let mx = 0, my = 0;
+            if (keys['ArrowLeft'] || keys['KeyA']) mx -= 1;
+            if (keys['ArrowRight'] || keys['KeyD']) mx += 1;
+            if (keys['ArrowUp'] || keys['KeyW']) my -= 1;
+            if (keys['ArrowDown'] || keys['KeyS']) my += 1;
+
+            const sprinting = (keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyE']) && activePlayer.stamina > 5;
+            const len = Math.hypot(mx, my);
+            if (len > 0) {
+                mx /= len; my /= len;
+                const spdMult = sprinting ? 1.38 : 1.0;
+                activePlayer.x += mx * activePlayer.spd * spdMult * dt;
+                activePlayer.y += my * activePlayer.spd * spdMult * dt;
+                if (sprinting) activePlayer.stamina = Math.max(0, activePlayer.stamina - 32 * dt);
+            } else {
+                activePlayer.stamina = Math.min(100, activePlayer.stamina + 18 * dt);
+            }
+            if (!sprinting) activePlayer.stamina = Math.min(100, activePlayer.stamina + 14 * dt);
+
+            clampToPitch(activePlayer);
+
+            // Cooldowns
+            [...homePlayers, ...awayPlayers].forEach(p => { if (p.tackleCD > 0) p.tackleCD -= dt; });
+
+            // Update Home AI Teammates
+            homePlayers.forEach(p => {
+                if (p === activePlayer) return;
+                if (p.role === 'GK') {
+                    const targetY = Math.max(GOAL_TOP + 18, Math.min(GOAL_BOTTOM - 18, ball.y));
+                    moveToward(p, 75, targetY, p.spd * 0.9, dt);
+                } else {
+                    const offX = (ball.x - PITCH_W/2) * 0.35;
+                    moveToward(p, p.hx + offX, p.hy + (ball.y - PITCH_H/2) * 0.25, p.spd * 0.78, dt);
+                }
+                clampToPitch(p);
+            });
+
+            // Update Away AI
+            const chaser = awayPlayers.reduce((best, p) => {
+                if (p.role === 'GK') return best;
+                const d = Math.hypot(p.x - ball.x, p.y - ball.y);
+                return (!best || d < Math.hypot(best.x - ball.x, best.y - ball.y)) ? p : best;
+            }, null);
+
+            awayPlayers.forEach(p => {
+                if (p.role === 'GK') {
+                    const targetY = Math.max(GOAL_TOP + 18, Math.min(GOAL_BOTTOM - 18, ball.y));
+                    moveToward(p, PITCH_W - 75, targetY, p.spd * 0.9, dt);
+                } else if (ball.owner === p) {
+                    // Dribble toward home goal
+                    moveToward(p, 95, PITCH_H / 2, p.spd * 0.88, dt);
+                    if (p.x < 340 && Math.random() < 0.04) {
+                        executeShot(p, 0.65);
+                    }
+                } else if (p === chaser) {
+                    moveToward(p, ball.x, ball.y, p.spd * 0.88, dt);
+                } else {
+                    const offX = (ball.x - PITCH_W/2) * 0.35;
+                    moveToward(p, p.hx + offX, p.hy + (ball.y - PITCH_H/2) * 0.2, p.spd * 0.72, dt);
+                }
+                clampToPitch(p);
+            });
+
+            // Ball Physics & Possession
+            if (ball.owner) {
+                ball.x = ball.owner.x + (ball.owner.team === 'home' ? 18 : -18);
+                ball.y = ball.owner.y + 4;
+                ball.vx = 0; ball.vy = 0;
+            } else {
+                ball.x += ball.vx * dt;
+                ball.y += ball.vy * dt;
+                ball.vx *= Math.pow(0.28, dt);
+                ball.vy *= Math.pow(0.28, dt);
+
+                // Pick up loose ball
+                const all = [...homePlayers, ...awayPlayers];
+                for (const p of all) {
+                    const d = Math.hypot(p.x - ball.x, p.y - ball.y);
+                    if (d < p.r + ball.r + 5) {
+                        ball.owner = p;
+                        ball.lastTouchTeam = p.team;
+                        if (p.team === 'home' && p.role !== 'GK') activePlayer = p;
+                        break;
+                    }
+                }
+            }
+
+            // Stealing on contact (AI vs Home)
+            if (ball.owner && ball.owner.team === 'home') {
+                for (const a of awayPlayers) {
+                    if (a.tackleCD <= 0 && Math.hypot(a.x - ball.owner.x, a.y - ball.owner.y) < 26) {
+                        if (Math.random() < (state.difficulty === 'world' ? 0.08 : 0.035)) {
+                            ball.owner = a;
+                            a.tackleCD = 1.2;
+                            playSound('kick');
+                        }
+                    }
+                }
+            }
+
+            // Goal & Wall Collisions
+            if (ball.y < 14) { ball.y = 14; ball.vy = Math.abs(ball.vy) * 0.75; }
+            if (ball.y > PITCH_H - 14) { ball.y = PITCH_H - 14; ball.vy = -Math.abs(ball.vy) * 0.75; }
+
+            if (ball.x < 14) {
+                if (ball.y > GOAL_TOP && ball.y < GOAL_BOTTOM) {
+                    triggerGoal('away');
+                } else {
+                    ball.x = 14; ball.vx = Math.abs(ball.vx) * 0.75;
+                }
+            } else if (ball.x > PITCH_W - 14) {
+                if (ball.y > GOAL_TOP && ball.y < GOAL_BOTTOM) {
+                    triggerGoal('home');
+                } else {
+                    ball.x = PITCH_W - 14; ball.vx = -Math.abs(ball.vx) * 0.75;
+                }
+            }
+        }
+
+        function moveToward(p, tx, ty, speed, dt) {
+            const dx = tx - p.x, dy = ty - p.y;
+            const d = Math.hypot(dx, dy);
+            if (d > 4) {
+                p.x += (dx / d) * speed * dt;
+                p.y += (dy / d) * speed * dt;
+            }
+        }
+
+        function clampToPitch(p) {
+            p.x = Math.max(24, Math.min(PITCH_W - 24, p.x));
+            p.y = Math.max(24, Math.min(PITCH_H - 24, p.y));
+        }
+
+        function renderGame() {
+            const cw = canvas.width, ch = canvas.height;
+            ctx.fillStyle = '#070b14';
+            ctx.fillRect(0, 0, cw, ch);
+
+            // Fit pitch centered
+            const scale = Math.min(cw / (PITCH_W + 60), ch / (PITCH_H + 60));
+            const offX = (cw - PITCH_W * scale) / 2;
+            const offY = (ch - PITCH_H * scale) / 2;
+
+            ctx.save();
+            ctx.translate(offX, offY);
+            ctx.scale(scale, scale);
+
+            // Stadium Grass Stripes
+            const stripes = 12;
+            const sw = PITCH_W / stripes;
+            for (let i = 0; i < stripes; i++) {
+                ctx.fillStyle = i % 2 === 0 ? '#116337' : '#0f5630';
+                ctx.fillRect(i * sw, 0, sw + 1, PITCH_H);
+            }
+
+            // Pitch Lines
+            ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(0, 0, PITCH_W, PITCH_H);
+            // Halfway line
+            ctx.beginPath();
+            ctx.moveTo(PITCH_W/2, 0); ctx.lineTo(PITCH_W/2, PITCH_H);
+            ctx.stroke();
+            // Center Circle
+            ctx.beginPath();
+            ctx.arc(PITCH_W/2, PITCH_H/2, 85, 0, Math.PI * 2);
+            ctx.stroke();
+            // Penalty Boxes
+            ctx.strokeRect(0, PITCH_H/2 - 170, 180, 340);
+            ctx.strokeRect(PITCH_W - 180, PITCH_H/2 - 170, 180, 340);
+
+            // Goals
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.fillRect(-28, GOAL_TOP, 28, GOAL_H);
+            ctx.fillRect(PITCH_W, GOAL_TOP, 28, GOAL_H);
+            ctx.strokeStyle = '#fff';
+            ctx.strokeRect(-28, GOAL_TOP, 28, GOAL_H);
+            ctx.strokeRect(PITCH_W, GOAL_TOP, 28, GOAL_H);
+
+            // Draw Players
+            const drawPlayer = (p) => {
+                // Active indicator ring
+                if (p === activePlayer) {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r + 10, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#00e676';
+                    ctx.lineWidth = 3.5;
+                    ctx.stroke();
+                    // Triangle marker above
+                    ctx.fillStyle = '#00e676';
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y - 24);
+                    ctx.lineTo(p.x - 7, p.y - 35);
+                    ctx.lineTo(p.x + 7, p.y - 35);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.35)';
+                ctx.beginPath();
+                ctx.ellipse(p.x, p.y + 8, p.r, p.r * 0.55, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Body
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fillStyle = p.team === 'home' ? (p.role === 'GK' ? '#facc15' : '#00e676') : (p.role === 'GK' ? '#a855f7' : '#f43f5e');
+                ctx.fill();
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                // Role / Pos text
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(p.pos, p.x, p.y);
+            };
+
+            homePlayers.forEach(drawPlayer);
+            awayPlayers.forEach(drawPlayer);
+
+            // Draw Ball
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.beginPath();
+            ctx.arc(ball.x + 2, ball.y + 4, ball.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function renderRadar() {
+            const rw = radarCanvas.width, rh = radarCanvas.height;
+            rCtx.clearRect(0, 0, rw, rh);
+            rCtx.strokeStyle = 'rgba(255,255,255,0.25)';
+            rCtx.strokeRect(2, 2, rw - 4, rh - 4);
+            rCtx.beginPath();
+            rCtx.moveTo(rw/2, 2); rCtx.lineTo(rw/2, rh - 2);
+            rCtx.stroke();
+
+            const sx = rw / PITCH_W, sy = rh / PITCH_H;
+            homePlayers.forEach(p => {
+                rCtx.fillStyle = p === activePlayer ? '#fde047' : '#00e676';
+                rCtx.beginPath();
+                rCtx.arc(p.x * sx, p.y * sy, 3.2, 0, Math.PI * 2);
+                rCtx.fill();
+            });
+            awayPlayers.forEach(p => {
+                rCtx.fillStyle = '#f43f5e';
+                rCtx.beginPath();
+                rCtx.arc(p.x * sx, p.y * sy, 3.2, 0, Math.PI * 2);
+                rCtx.fill();
+            });
+            rCtx.fillStyle = '#fff';
+            rCtx.beginPath();
+            rCtx.arc(ball.x * sx, ball.y * sy, 2.5, 0, Math.PI * 2);
+            rCtx.fill();
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-score-home').textContent = scoreHome;
+            document.getElementById('hud-score-away').textContent = scoreAway;
+            const simMin = Math.min(90, Math.floor(matchTimeSec));
+            const simSec = Math.floor((matchTimeSec % 1) * 60);
+            document.getElementById('hud-timer').textContent =
+                String(simMin).padStart(2, '0') + ':' + String(simSec).padStart(2, '0');
+
+            if (activePlayer) {
+                document.getElementById('hud-player-pos').textContent = activePlayer.pos;
+                document.getElementById('hud-player-name').textContent = activePlayer.name;
+                document.getElementById('hud-player-ovr').textContent = activePlayer.ovr;
+                const stam = Math.round(activePlayer.stamina);
+                document.getElementById('hud-stamina-text').textContent = stam + '%';
+                document.getElementById('hud-stamina-bar').style.width = stam + '%';
+            }
+
+            const powerWrap = document.getElementById('hud-power-wrap');
+            if (isChargingShot) {
+                powerWrap.classList.remove('hidden');
+                document.getElementById('hud-power-bar').style.width = Math.round(shotCharge * 100) + '%';
+            } else {
+                powerWrap.classList.add('hidden');
+            }
+        }
+
+        // Initial Boot
+        window.onload = () => {
+            updateBPUI();
+            switchScreen('lobby');
+        };
+    </script>
+</body>
+</html>

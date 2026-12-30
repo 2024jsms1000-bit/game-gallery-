@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>용사의 전설: 픽셀 크로니클</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
+      color: #f8fafc;
+      margin: 0;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    .pixel-font { font-family: 'Press Start 2P', 'Noto Sans KR', monospace; }
+    canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    /* 레트로 RPG 윈도우 박스 스타일 */
+    .rpg-box {
+      background: linear-gradient(180deg, #172554 0%, #0f172a 100%);
+      border: 3px solid #e2e8f0;
+      box-shadow: inset 0 0 0 2px #3b82f6, 0 8px 20px rgba(0,0,0,0.65);
+      border-radius: 10px;
+    }
+    .rpg-btn {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border: 2px solid #94a3b8;
+      border-radius: 8px;
+      color: #f8fafc;
+      transition: all 0.1s ease;
+      box-shadow: 0 3px 0 #0f172a;
+    }
+    .rpg-btn:hover:not(:disabled) {
+      background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+      border-color: #fde047;
+      transform: translateY(-1px);
+    }
+    .rpg-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0f172a;
+    }
+    .rpg-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    /* 화면 흔들림 애니메이션 */
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-6px, 3px); }
+      40% { transform: translate(6px, -4px); }
+      60% { transform: translate(-4px, -2px); }
+      80% { transform: translate(4px, 3px); }
+    }
+    .shake { animation: shake 0.28s ease-in-out; }
+    /* 데미지 팝업 */
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -48px) scale(0.95); }
+    }
+    .dmg-popup {
+      position: absolute;
+      font-weight: 900;
+      text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+      pointer-events: none;
+      animation: floatUp 0.9s ease-out forwards;
+      z-index: 50;
+    }
+    /* 가상 패드 버튼 */
+    .dpad-btn {
+      width: 52px; height: 52px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: bold;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.6);
+    }
+    .dpad-btn:active {
+      background: #2563eb;
+      transform: translateY(2px);
+    }
+    /* 스크롤바 커스텀 */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-between p-2 sm:p-4">
+
+  <!-- 상단 타이틀 & 유틸리티 바 -->
+  <header class="w-full max-w-5xl flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-amber-500 border-2 border-yellow-200 flex items-center justify-center text-lg shadow">⚔️</div>
+      <div>
+        <h1 class="text-base sm:text-xl font-black tracking-wide text-yellow-300 drop-shadow">용사의 전설: 픽셀 크로니클</h1>
+        <p class="text-[11px] text-slate-300">방향키/WASD 이동 · Space/Z 대화 & 조사</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="btn-sound" class="rpg-btn px-3 py-1.5 text-xs font-bold flex items-center gap-1">🔊 소리 켜짐</button>
+      <button id="btn-quest-toggle" class="rpg-btn px-3 py-1.5 text-xs font-bold">📜 퀘스트</button>
+      <button id="btn-inv-toggle" class="rpg-btn px-3 py-1.5 text-xs font-bold">🎒 가방</button>
+    </div>
+  </header>
+
+  <!-- 메인 게임 영역 -->
+  <main class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+
+    <!-- 좌측: 메인 게임 화면 (필드 / 전투 전환) -->
+    <section class="lg:col-span-8 w-full flex flex-col gap-2">
+      <div id="screen-container" class="rpg-box relative w-full overflow-hidden aspect-[4/3] bg-slate-950 flex items-center justify-center">
+        <!-- 월드 탐험 캔버스 -->
+        <canvas id="gameCanvas" class="w-full h-full block"></canvas>
+
+        <!-- 구역 이름 표시 배지 -->
+        <div id="zone-badge" class="absolute top-2 left-2 px-2.5 py-1 rounded bg-slate-900/80 border border-slate-400 text-xs font-bold text-yellow-300 pointer-events-none">
+          🌿 시작의 마을 인근
+        </div>
+
+        <!-- NPC 상호작용 안내 툴팁 -->
+        <div id="interact-hint" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-amber-500 text-slate-950 text-xs font-black border-2 border-white shadow-lg animate-bounce pointer-events-none">
+          [Space] 상호작용하기
+        </div>
+
+        <!-- 전투 화면 오버레이 -->
+        <div id="battle-screen" class="hidden absolute inset-0 bg-slate-950 flex flex-col justify-between p-2 sm:p-4 z-20">
+          <!-- 전투 배경 및 몬스터 -->
+          <div class="relative flex-1 rounded-lg border-2 border-slate-500 overflow-hidden bg-gradient-to-b from-indigo-950 via-slate-900 to-emerald-950 flex flex-col items-center justify-center p-2">
+            <!-- 몬스터 정보 상단 -->
+            <div class="absolute top-2 left-2 right-2 flex items-center justify-between bg-slate-900/85 border border-slate-400 rounded-lg px-3 py-1.5">
+              <div>
+                <span id="enemy-name" class="text-sm sm:text-base font-black text-rose-300">슬라임</span>
+                <span id="enemy-lv" class="text-xs text-slate-300 ml-1">Lv.1</span>
+              </div>
+              <div class="w-32 sm:w-44">
+                <div class="flex justify-between text-[10px] text-slate-300 mb-0.5">
+                  <span>HP</span>
+                  <span id="enemy-hp-text">20/20</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-700 rounded-full overflow-hidden border border-slate-900">
+                  <div id="enemy-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-300" style="width: 100%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 몬스터 픽셀 캔버스 -->
+            <div id="enemy-sprite-wrap" class="relative mt-8 flex items-center justify-center">
+              <canvas id="enemyCanvas" width="128" height="128" class="w-28 h-28 sm:w-36 sm:h-36"></canvas>
+            </div>
+
+            <!-- 전투 로그 메시지 -->
+            <div id="battle-log" class="mt-2 w-full max-w-md bg-slate-950/85 border border-slate-500 rounded-lg px-3 py-2 text-center text-xs sm:text-sm font-bold text-amber-200 min-h-[40px] flex items-center justify-center">
+              야생의 몬스터가 나타났다!
+            </div>
+          </div>
+
+          <!-- 전투 커맨드 버튼 -->
+          <div id="battle-commands" class="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button data-cmd="attack" class="rpg-btn py-2.5 px-2 text-xs sm:text-sm font-black text-rose-200">⚔️ 공격</button>
+            <button data-cmd="skill" class="rpg-btn py-2.5 px-2 text-xs sm:text-sm font-black text-sky-200">✨ 화염구 (MP 8)</button>
+            <button data-cmd="item" class="rpg-btn py-2.5 px-2 text-xs sm:text-sm font-black text-emerald-200">🧪 포션 (<span id="battle-potion-cnt">2</span>)</button>
+            <button data-cmd="run" class="rpg-btn py-2.5 px-2 text-xs sm:text-sm font-black text-slate-200">💨 도망치기</button>
+          </div>
+        </div>
+
+        <!-- 대화창 / 상점 / 여관 모달 오버레이 -->
+        <div id="dialog-overlay" class="hidden absolute inset-x-2 bottom-2 z-30 rpg-box p-3 sm:p-4">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2">
+              <span id="dialog-icon" class="text-xl">🧙</span>
+              <span id="dialog-speaker" class="font-black text-yellow-300 text-sm sm:text-base">촌장</span>
+            </div>
+            <button id="dialog-close" class="text-xs px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200">닫기</button>
+          </div>
+          <p id="dialog-text" class="text-xs sm:text-sm leading-relaxed text-slate-100 whitespace-pre-line mb-3"></p>
+          <div id="dialog-actions" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+
+      <!-- 모바일/터치용 가상 패드 & 액션 버튼 -->
+      <div class="flex lg:hidden items-center justify-between px-4 py-1">
+        <div class="grid grid-cols-3 gap-1.5">
+          <div></div>
+          <button class="dpad-btn" data-dir="up">▲</button>
+          <div></div>
+          <button class="dpad-btn" data-dir="left">◀</button>
+          <button class="dpad-btn" data-dir="down">▼</button>
+          <button class="dpad-btn" data-dir="right">▶</button>
+        </div>
+        <div class="flex flex-col gap-2">
+          <button id="mobile-action-btn" class="w-20 h-20 rounded-full bg-amber-500 border-4 border-yellow-200 text-slate-950 font-black text-sm shadow-lg active:scale-95">
+            대화/조사
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 우측: 상태창, 미니맵, 인벤토리/퀘스트 요약 -->
+    <aside class="lg:col-span-4 w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+      <!-- 캐릭터 상태창 -->
+      <div class="rpg-box p-3">
+        <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-600">
+          <div class="flex items-center gap-2">
+            <span class="text-lg">🛡️</span>
+            <span class="font-black text-yellow-300 text-sm">용사 아서</span>
+          </div>
+          <span id="stat-lv" class="pixel-font text-[10px] bg-blue-600 px-2 py-1 rounded text-white">LV 1</span>
+        </div>
+
+        <div class="space-y-2 text-xs">
+          <!-- HP -->
+          <div>
+            <div class="flex justify-between mb-0.5 font-bold">
+              <span class="text-rose-300">HP</span>
+              <span id="stat-hp">60 / 60</span>
+            </div>
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+              <div id="bar-hp" class="h-full bg-gradient-to-r from-rose-600 to-emerald-400 transition-all duration-300" style="width:100%"></div>
+            </div>
+          </div>
+          <!-- MP -->
+          <div>
+            <div class="flex justify-between mb-0.5 font-bold">
+              <span class="text-sky-300">MP</span>
+              <span id="stat-mp">24 / 24</span>
+            </div>
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+              <div id="bar-mp" class="h-full bg-gradient-to-r from-blue-600 to-cyan-300 transition-all duration-300" style="width:100%"></div>
+            </div>
+          </div>
+          <!-- EXP -->
+          <div>
+            <div class="flex justify-between mb-0.5 font-bold">
+              <span class="text-amber-300">EXP</span>
+              <span id="stat-exp">0 / 30</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+              <div id="bar-exp" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-300" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
+            <div class="bg-slate-900/70 rounded p-1.5 border border-slate-700 flex justify-between">
+              <span class="text-slate-400">골드</span>
+              <span id="stat-gold" class="font-bold text-yellow-300">50 G</span>
+            </div>
+            <div class="bg-slate-900/70 rounded p-1.5 border border-slate-700 flex justify-between">
+              <span class="text-slate-400">공격/방어</span>
+              <span id="stat-atkdef" class="font-bold text-slate-100">12 / 5</span>
+            </div>
+            <div class="bg-slate-900/70 rounded p-1.5 border border-slate-700 col-span-2 flex justify-between">
+              <span class="text-slate-400">장비</span>
+              <span id="stat-equip" class="font-bold text-sky-200">목검 · 천옷</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 미니맵 -->
+      <div class="rpg-box p-3 flex flex-col items-center">
+        <div class="w-full flex items-center justify-between mb-2">
+          <span class="text-xs font-black text-yellow-300">🗺️ 월드 미니맵</span>
+          <span id="player-coords" class="text-[10px] text-slate-300">(4, 5)</span>
+        </div>
+        <canvas id="minimapCanvas" width="160" height="120" class="w-full max-w-[200px] rounded border-2 border-slate-500 bg-slate-900"></canvas>
+        <div class="w-full flex flex-wrap justify-center gap-x-3 gap-y-1 mt-2 text-[10px] text-slate-300">
+          <span><b class="inline-block w-2 h-2 bg-yellow-300 mr-1"></b>나</span>
+          <span><b class="inline-block w-2 h-2 bg-amber-500 mr-1"></b>마을</span>
+          <span><b class="inline-block w-2 h-2 bg-purple-400 mr-1"></b>성/던전</span>
+          <span><b class="inline-block w-2 h-2 bg-blue-500 mr-1"></b>강</span>
+        </div>
+      </div>
+
+      <!-- 진행 중인 퀘스트 요약 -->
+      <div class="rpg-box p-3 sm:col-span-2 lg:col-span-1">
+        <h3 class="text-xs font-black text-yellow-300 mb-1.5">📜 현재 목표</h3>
+        <div id="quest-summary" class="text-xs text-slate-200 leading-relaxed">
+          마을의 촌장님께 말을 걸어 첫 번째 퀘스트를 받아보세요.
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 인벤토리 / 퀘스트 상세 모달 -->
+  <div id="side-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="rpg-box w-full max-w-md p-4">
+      <div class="flex items-center justify-between border-b border-slate-600 pb-2 mb-3">
+        <h2 id="side-modal-title" class="font-black text-yellow-300 text-base">가방</h2>
+        <button id="side-modal-close" class="rpg-btn px-2.5 py-1 text-xs font-bold">닫기</button>
+      </div>
+      <div id="side-modal-body" class="space-y-2 text-xs sm:text-sm max-h-[60vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- 게임 오버 / 엔딩 알림 모달 -->
+  <div id="end-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="rpg-box w-full max-w-sm p-6 text-center">
+      <div id="end-icon" class="text-5xl mb-3">👑</div>
+      <h2 id="end-title" class="text-xl font-black text-yellow-300 mb-2">게임 클리어!</h2>
+      <p id="end-desc" class="text-sm text-slate-200 mb-4"></p>
+      <button id="end-restart-btn" class="rpg-btn w-full py-2.5 font-black text-sm text-yellow-200">다시 시작하기</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Web Audio API 레트로 8비트 사운드 엔진
+    // =========================================================================
+    const Sound = (() => {
+      let ctx = null;
+      let muted = false;
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+      }
+
+      function playTone(freq, duration = 0.08, type = 'square', gainVal = 0.06, slideTo = null) {
+        if (muted) return;
+        ensureCtx();
+        if (!ctx) return;
+        try {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + duration);
+          gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      return {
+        toggle() { muted = !muted; return !muted; },
+        step() { playTone(160, 0.04, 'triangle', 0.03, 110); },
+        talk() { playTone(520, 0.07, 'square', 0.04, 620); },
+        hit() { playTone(210, 0.12, 'sawtooth', 0.08, 60); },
+        magic() {
+          playTone(440, 0.1, 'square', 0.06, 880);
+          setTimeout(() => playTone(660, 0.14, 'triangle', 0.07, 1200), 80);
+        },
+        heal() {
+          playTone(392, 0.1, 'sine', 0.08);
+          setTimeout(() => playTone(523, 0.12, 'sine', 0.08), 90);
+          setTimeout(() => playTone(659, 0.18, 'sine', 0.08), 180);
+        },
+        levelUp() {
+          [523, 659, 784, 1046].forEach((f, i) => {
+            setTimeout(() => playTone(f, 0.14, 'square', 0.06), i * 100);
+          });
+        },
+        victory() {
+          [523, 659, 784, 659, 1046].forEach((f, i) => {
+            setTimeout(() => playTone(f, 0.15, 'square', 0.06), i * 110);
+          });
+        },
+        defeat() {
+          [330, 294, 247, 196].forEach((f, i) => {
+            setTimeout(() => playTone(f, 0.2, 'sawtooth', 0.06), i * 140);
+          });
+        }
+      };
+    })();
+
+    // =========================================================================
+    // 2. 맵 데이터 정의 (20 x 15 타일)
+    // 0: 풀밭, 1: 숲(나무), 2: 강(물), 3: 마을 바닥/길, 4: 집(장식),
+    // 5: 다리, 6: 던전 바닥(위험), 7: 마왕성 입구, 8: 산(벽), 9: 꽃밭
+    // =========================================================================
+    const MAP_W = 20;
+    const MAP_H = 15;
+    const WORLD_MAP = [
+      [8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8],
+      [8,1,1,0,0,0,0,0,2,2,0,0,1,1,6,6,7,6,1,8],
+      [8,1,0,9,0,0,0,0,2,2,0,0,0,6,6,6,6,6,1,8],
+      [8,0,3,3,3,3,3,0,2,2,0,0,0,0,6,6,6,0,0,8],
+      [8,0,3,4,3,4,3,0,2,2,0,0,1,0,0,0,0,0,1,8],
+      [8,0,3,3,3,3,3,3,5,5,3,3,3,0,0,9,0,0,1,8],
+      [8,0,3,4,3,4,3,0,2,2,0,0,3,0,0,0,0,0,0,8],
+      [8,0,3,3,3,3,3,0,2,2,0,0,3,3,0,0,1,0,0,8],
+      [8,1,0,0,0,9,0,0,2,2,0,0,0,3,0,0,1,1,0,8],
+      [8,1,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,8],
+      [8,0,0,1,1,0,0,0,2,2,0,1,1,0,0,9,0,0,1,8],
+      [8,0,0,0,0,0,0,0,2,2,0,1,0,0,0,0,0,1,1,8],
+      [8,9,0,0,0,0,1,0,2,2,0,0,0,0,6,6,0,0,1,8],
+      [8,0,0,0,1,1,1,0,2,2,0,0,0,6,6,6,6,0,1,8],
+      [8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8]
+    ];
+
+    const SOLID_TILES = new Set([1, 2, 4, 8]);
+
+    // NPC 목록
+    const NPCS = [
+      { id: 'elder', name: '촌장님', icon: '🧙', x: 4, y: 3, color: '#a855f7', role: 'quest' },
+      { id: 'shop', name: '상인 미나', icon: '💰', x: 2, y: 5, color: '#f59e0b', role: 'shop' },
+      { id: 'inn', name: '여관 주인', icon: '🛏️', x: 6, y: 5, color: '#10b981', role: 'inn' }
+    ];
+
+    // 상점 판매 아이템
+    const SHOP_ITEMS = [
+      { id: 'potion', name: '회복 포션', desc: 'HP 35 회복', price: 20, type: 'item', icon: '🧪' },
+      { id: 'iron_sword', name: '강철 검', desc: '공격력 +7', price: 65, type: 'weapon', atk: 7, icon: '⚔️' },
+      { id: 'hero_sword', name: '용사의 성검', desc: '공격력 +16', price: 150, type: 'weapon', atk: 16, icon: '🗡️' },
+      { id: 'leather_armor', name: '가죽 갑옷', desc: '방어력 +4', price: 55, type: 'armor', def: 4, icon: '🥋' },
+      { id: 'plate_armor', name: '기사단 갑옷', desc: '방어력 +10', price: 140, type: 'armor', def: 10, icon: '🛡️' }
+    ];
+
+    // 몬스터 데이터
+    const MONSTERS = {
+      slime: { id: 'slime', name: '슬라임', lv: 1, hp: 28, atk: 8, def: 2, exp: 16, gold: 18, color: '#38bdf8' },
+      goblin: { id: 'goblin', name: '고블린', lv: 2, hp: 46, atk: 13, def: 4, exp: 28, gold: 32, color: '#84cc16' },
+      orc: { id: 'orc', name: '오크 전사', lv: 3, hp: 72, atk: 19, def: 7, exp: 48, gold: 55, color: '#f97316' },
+      dragon: { id: 'dragon', name: '마왕 드래곤', lv: 5, hp: 160, atk: 28, def: 11, exp: 150, gold: 300, color: '#ef4444', boss: true }
+    };
+
+    // =========================================================================
+    // 3. 게임 상태
+    // =========================================================================
+    let state = {
+      mode: 'field', // field | battle | dialog | end
+      player: {
+        x: 4, y: 5, dir: 'down',
+        lv: 1, hp: 60, maxHp: 60, mp: 24, maxMp: 24,
+        atk: 12, def: 5, exp: 0, nextExp: 30, gold: 50,
+        potions: 2,
+        weapon: { name: '목검', atk: 0 },
+        armor: { name: '천옷', def: 0 }
+      },
+      quests: {
+        slimeStarted: false,
+        slimeCount: 0,
+        slimeDone: false,
+        bossStarted: false,
+        bossDefeated: false
+      },
+      ownedGear: [],
+      battle: null,
+      stepCount: 0
+    };
+
+    function resetGame() {
+      state = {
+        mode: 'field',
+        player: {
+          x: 4, y: 5, dir: 'down',
+          lv: 1, hp: 60, maxHp: 60, mp: 24, maxMp: 24,
+          atk: 12, def: 5, exp: 0, nextExp: 30, gold: 50,
+          potions: 2,
+          weapon: { name: '목검', atk: 0 },
+          armor: { name: '천옷', def: 0 }
+        },
+        quests: { slimeStarted: false, slimeCount: 0, slimeDone: false, bossStarted: false, bossDefeated: false },
+        ownedGear: [],
+        battle: null,
+        stepCount: 0
+      };
+      document.getElementById('end-modal').classList.add('hidden');
+      document.getElementById('battle-screen').classList.add('hidden');
+      document.getElementById('dialog-overlay').classList.add('hidden');
+      updateUI();
+      drawAll();
+    }
+
+    // =========================================================================
+    // 4. DOM 참조 및 캔버스 설정
+    // =========================================================================
+    const gameCanvas = document.getElementById('gameCanvas');
+    const ctx = gameCanvas.getContext('2d');
+    const minimapCanvas = document.getElementById('minimapCanvas');
+    const mctx = minimapCanvas.getContext('2d');
+    const enemyCanvas = document.getElementById('enemyCanvas');
+    const ectx = enemyCanvas.getContext('2d');
+
+    function resizeCanvas() {
+      const wrap = gameCanvas.parentElement;
+      gameCanvas.width = wrap.clientWidth;
+      gameCanvas.height = wrap.clientHeight;
+      drawAll();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // =========================================================================
+    // 5. 픽셀 아트 렌더링 (타일, 캐릭터, NPC, 몬스터)
+    // =========================================================================
+    function drawTile(tx, ty, px, py, size) {
+      const t = WORLD_MAP[ty][tx];
+      // 기본 풀밭
+      ctx.fillStyle = ((tx + ty) % 2 === 0) ? '#22c55e' : '#16a34a';
+      ctx.fillRect(px, py, size + 1, size + 1);
+
+      if (t === 0) {
+        // 잔디 디테일
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(px + size * 0.2, py + size * 0.3, 3, 5);
+        ctx.fillRect(px + size * 0.7, py + size * 0.6, 3, 5);
+      } else if (t === 9) {
+        // 꽃밭
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(px + size * 0.25, py + size * 0.3, 5, 5);
+        ctx.fillStyle = '#fb7185';
+        ctx.fillRect(px + size * 0.6, py + size * 0.55, 5, 5);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(px + size * 0.45, py + size * 0.2, 4, 4);
+      } else if (t === 1) {
+        // 나무
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(px + size * 0.4, py + size * 0.6, size * 0.2, size * 0.35);
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(px + size * 0.15, py + size * 0.18, size * 0.7, size * 0.48);
+        ctx.fillStyle = '#166534';
+        ctx.fillRect(px + size * 0.22, py + size * 0.08, size * 0.56, size * 0.4);
+      } else if (t === 2) {
+        // 강
+        ctx.fillStyle = ((tx + ty + Math.floor(Date.now() / 600)) % 2 === 0) ? '#2563eb' : '#1d4ed8';
+        ctx.fillRect(px, py, size + 1, size + 1);
+        ctx.fillStyle = '#93c5fd';
+        ctx.fillRect(px + size * 0.2, py + size * 0.35, size * 0.4, 3);
+      } else if (t === 3) {
+        // 마을 흙길
+        ctx.fillStyle = '#d6b482';
+        ctx.fillRect(px, py, size + 1, size + 1);
+        ctx.fillStyle = '#b48a54';
+        ctx.fillRect(px + size * 0.15, py + size * 0.2, 4, 4);
+        ctx.fillRect(px + size * 0.65, py + size * 0.7, 5, 4);
+      } else if (t === 4) {
+        // 마을 집
+        ctx.fillStyle = '#d6b482';
+        ctx.fillRect(px, py, size + 1, size + 1);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(px + size * 0.1, py + size * 0.45, size * 0.8, size * 0.5);
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(px + size * 0.04, py + size * 0.12, size * 0.92, size * 0.38);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(px + size * 0.4, py + size * 0.62, size * 0.2, size * 0.33);
+      } else if (t === 5) {
+        // 다리
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(px, py, size + 1, size + 1);
+        ctx.fillStyle = '#b45309';
+        for (let i = 0; i < 4; i++) {
+          ctx.fillRect(px + i * (size / 4) + 2, py + 2, size / 4 - 4, size - 4);
+        }
+      } else if (t === 6) {
+        // 어두운 던전/성 앞 바닥
+        ctx.fillStyle = ((tx + ty) % 2 === 0) ? '#334155' : '#1e293b';
+        ctx.fillRect(px, py, size + 1, size + 1);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(px + size * 0.2, py + size * 0.2, 4, 4);
+      } else if (t === 7) {
+        // 마왕성 입구
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(px, py, size + 1, size + 1);
+        ctx.fillStyle = '#581c87';
+        ctx.fillRect(px + size * 0.08, py + size * 0.08, size * 0.84, size * 0.88);
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(px + size * 0.28, py + size * 0.45, size * 0.44, size * 0.51);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(px + size * 0.44, py + size * 0.16, size * 0.12, size * 0.12);
+      } else if (t === 8) {
+        // 산/바위벽
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(px, py, size + 1, size + 1);
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(px + size * 0.15, py + size * 0.15, size * 0.7, size * 0.45);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(px + size * 0.25, py + size * 0.18, size * 0.4, size * 0.18);
+      }
+    }
+
+    function drawCharacter(px, py, size, bodyColor, hairColor, isHero = false) {
+      // 그림자
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(px + size * 0.5, py + size * 0.86, size * 0.28, size * 0.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 몸통
+      ctx.fillStyle = bodyColor;
+      ctx.fillRect(px + size * 0.26, py + size * 0.48, size * 0.48, size * 0.34);
+      // 머리
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(px + size * 0.28, py + size * 0.18, size * 0.44, size * 0.32);
+      // 머리카락 / 투구
+      ctx.fillStyle = hairColor;
+      ctx.fillRect(px + size * 0.24, py + size * 0.1, size * 0.52, size * 0.18);
+      // 눈
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(px + size * 0.36, py + size * 0.32, 4, 5);
+      ctx.fillRect(px + size * 0.56, py + size * 0.32, 4, 5);
+
+      if (isHero) {
+        // 검 포인트
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(px + size * 0.76, py + size * 0.3, size * 0.1, size * 0.42);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(px + size * 0.71, py + size * 0.56, size * 0.2, size * 0.08);
+      }
+    }
+
+    function drawWorld() {
+      const cols = 12;
+      const rows = 9;
+      const tileSize = Math.min(gameCanvas.width / cols, gameCanvas.height / rows);
+      const offsetX = (gameCanvas.width - cols * tileSize) / 2;
+      const offsetY = (gameCanvas.height - rows * tileSize) / 2;
+
+      // 카메라 중심을 플레이어에 맞춤
+      let camX = state.player.x - Math.floor(cols / 2);
+      let camY = state.player.y - Math.floor(rows / 2);
+      camX = Math.max(0, Math.min(MAP_W - cols, camX));
+      camY = Math.max(0, Math.min(MAP_H - rows, camY));
+
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const tx = camX + c;
+          const ty = camY + r;
+          drawTile(tx, ty, offsetX + c * tileSize, offsetY + r * tileSize, tileSize);
+        }
+      }
+
+      // NPC 그리기
+      NPCS.forEach(npc => {
+        if (npc.x >= camX && npc.x < camX + cols && npc.y >= camY && npc.y < camY + rows) {
+          const px = offsetX + (npc.x - camX) * tileSize;
+          const py = offsetY + (npc.y - camY) * tileSize;
+          drawCharacter(px, py, tileSize, npc.color, '#f8fafc', false);
+          // 퀘스트 느낌표
+          if (npc.id === 'elder' && (!state.quests.slimeStarted || (state.quests.slimeDone && !state.quests.bossStarted))) {
+            ctx.fillStyle = '#facc15';
+            ctx.font = `bold ${Math.floor(tileSize * 0.45)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('!', px + tileSize / 2, py + 4);
+          }
+        }
+      });
+
+      // 플레이어 그리기
+      const ppx = offsetX + (state.player.x - camX) * tileSize;
+      const ppy = offsetY + (state.player.y - camY) * tileSize;
+      drawCharacter(ppx, ppy, tileSize, '#2563eb', '#f59e0b', true);
+    }
+
+    function drawMinimap() {
+      const tw = minimapCanvas.width / MAP_W;
+      const th = minimapCanvas.height / MAP_H;
+      for (let y = 0; y < MAP_H; y++) {
+        for (let x = 0; x < MAP_W; x++) {
+          const t = WORLD_MAP[y][x];
+          if (t === 0 || t === 9) mctx.fillStyle = '#22c55e';
+          else if (t === 1) mctx.fillStyle = '#14532d';
+          else if (t === 2) mctx.fillStyle = '#2563eb';
+          else if (t === 3 || t === 4) mctx.fillStyle = '#f59e0b';
+          else if (t === 5) mctx.fillStyle = '#92400e';
+          else if (t === 6) mctx.fillStyle = '#475569';
+          else if (t === 7) mctx.fillStyle = '#a855f7';
+          else mctx.fillStyle = '#334155';
+          mctx.fillRect(x * tw, y * th, tw + 0.5, th + 0.5);
+        }
+      }
+      // 플레이어 위치
+      mctx.fillStyle = '#fde047';
+      mctx.fillRect(state.player.x * tw, state.player.y * th, tw, th);
+    }
+
+    function drawEnemySprite(monsterId) {
+      ectx.clearRect(0, 0, 128, 128);
+      if (monsterId === 'slime') {
+        ectx.fillStyle = '#38bdf8';
+        ectx.fillRect(28, 52, 72, 48);
+        ectx.fillRect(40, 38, 48, 18);
+        ectx.fillStyle = '#bae6fd';
+        ectx.fillRect(44, 46, 16, 12);
+        ectx.fillStyle = '#0f172a';
+        ectx.fillRect(46, 68, 10, 12);
+        ectx.fillRect(72, 68, 10, 12);
+      } else if (monsterId === 'goblin') {
+        ectx.fillStyle = '#65a30d';
+        ectx.fillRect(36, 36, 56, 44);
+        ectx.fillRect(20, 46, 18, 14); // 귀
+        ectx.fillRect(90, 46, 18, 14);
+        ectx.fillStyle = '#78350f';
+        ectx.fillRect(40, 80, 48, 32);
+        ectx.fillStyle = '#ef4444';
+        ectx.fillRect(46, 50, 10, 8);
+        ectx.fillRect(72, 50, 10, 8);
+      } else if (monsterId === 'orc') {
+        ectx.fillStyle = '#ea580c';
+        ectx.fillRect(24, 28, 80, 68);
+        ectx.fillStyle = '#334155';
+        ectx.fillRect(28, 76, 72, 34);
+        ectx.fillStyle = '#facc15';
+        ectx.fillRect(40, 46, 12, 10);
+        ectx.fillRect(76, 46, 12, 10);
+        ectx.fillStyle = '#f8fafc';
+        ectx.fillRect(46, 72, 8, 12); // 어금니
+        ectx.fillRect(74, 72, 8, 12);
+      } else if (monsterId === 'dragon') {
+        // 마왕 드래곤
+        ectx.fillStyle = '#7f1d1d'; // 날개
+        ectx.fillRect(8, 22, 32, 48);
+        ectx.fillRect(88, 22, 32, 48);
+        ectx.fillStyle = '#ef4444'; // 몸통
+        ectx.fillRect(34, 24, 60, 76);
+        ectx.fillStyle = '#facc15'; // 뿔 & 눈
+        ectx.fillRect(34, 8, 12, 18);
+        ectx.fillRect(82, 8, 12, 18);
+        ectx.fillRect(46, 42, 12, 10);
+        ectx.fillRect(70, 42, 12, 10);
+        ectx.fillStyle = '#fca5a5'; // 배
+        ectx.fillRect(48, 72, 32, 26);
+      }
+    }
+
+    function drawAll() {
+      drawWorld();
+      drawMinimap();
+    }
+
+    // =========================================================================
+    // 6. UI 업데이트
+    // =========================================================================
+    function getTotalAtk() { return state.player.atk + state.player.weapon.atk; }
+    function getTotalDef() { return state.player.def + state.player.armor.def; }
+
+    function updateUI() {
+      const p = state.player;
+      document.getElementById('stat-lv').textContent = `LV ${p.lv}`;
+      document.getElementById('stat-hp').textContent = `${p.hp} / ${p.maxHp}`;
+      document.getElementById('stat-mp').textContent = `${p.mp} / ${p.maxMp}`;
+      document.getElementById('stat-exp').textContent = `${p.exp} / ${p.nextExp}`;
+      document.getElementById('bar-hp').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+      document.getElementById('bar-mp').style.width = `${Math.max(0, (p.mp / p.maxMp) * 100)}%`;
+      document.getElementById('bar-exp').style.width = `${Math.min(100, (p.exp / p.nextExp) * 100)}%`;
+      document.getElementById('stat-gold').textContent = `${p.gold} G`;
+      document.getElementById('stat-atkdef').textContent = `${getTotalAtk()} / ${getTotalDef()}`;
+      document.getElementById('stat-equip').textContent = `${p.weapon.name} · ${p.armor.name}`;
+      document.getElementById('player-coords').textContent = `(${p.x}, ${p.y})`;
+      document.getElementById('battle-potion-cnt').textContent = p.potions;
+
+      // 구역 이름
+      const tile = WORLD_MAP[p.y][p.x];
+      const zoneBadge = document.getElementById('zone-badge');
+      if (tile === 3 || tile === 5) zoneBadge.textContent = '🏘️ 시작의 마을 (안전 구역)';
+      else if (tile === 6 || tile === 7) zoneBadge.textContent = '🏰 마왕의 성 인근 (위험)';
+      else zoneBadge.textContent = '🌿 초원 필드 (몬스터 출몰)';
+
+      // 퀘스트 요약
+      const qs = document.getElementById('quest-summary');
+      if (state.quests.bossDefeated) {
+        qs.innerHTML = `<span class="text-emerald-300 font-bold">✅ 모든 퀘스트 완료! 평화를 되찾았습니다.</span>`;
+      } else if (state.quests.bossStarted) {
+        qs.innerHTML = `🔥 <b>최종 임무:</b> 북동쪽 마왕의 성 입구(16,1)에서 <b>마왕 드래곤</b>을 처치하세요!`;
+      } else if (state.quests.slimeDone) {
+        qs.innerHTML = `⭐ <b>촌장님께 보고하세요!</b> 슬라임 3마리 처치 완료!`;
+      } else if (state.quests.slimeStarted) {
+        qs.innerHTML = `⚔️ <b>초원 토벌:</b> 슬라임 처치 (${state.quests.slimeCount} / 3)`;
+      } else {
+        qs.innerHTML = `💬 마을의 <b>촌장님(4,3)</b>께 말을 걸어 첫 번째 퀘스트를 받아보세요.`;
+      }
+
+      // 근처 NPC 힌트 표시
+      const nearNpc = getNearbyNpc();
+      const hint = document.getElementById('interact-hint');
+      if (state.mode === 'field' && (nearNpc || WORLD_MAP[p.y][p.x] === 7)) {
+        hint.textContent = nearNpc ? `[Space] ${nearNpc.name}와 대화` : `[Space] 마왕의 성 입장 (보스전)`;
+        hint.classList.remove('hidden');
+      } else {
+        hint.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 7. 필드 이동 & 상호작용
+    // =========================================================================
+    function getNearbyNpc() {
+      return NPCS.find(n => Math.abs(n.x - state.player.x) + Math.abs(n.y - state.player.y) <= 1);
+    }
+
+    function movePlayer(dx, dy) {
+      if (state.mode !== 'field') return;
+      const nx = state.player.x + dx;
+      const ny = state.player.y + dy;
+      if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) return;
+      if (SOLID_TILES.has(WORLD_MAP[ny][nx])) return;
+      if (NPCS.some(n => n.x === nx && n.y === ny)) return;
+
+      state.player.x = nx;
+      state.player.y = ny;
+      state.stepCount++;
+      Sound.step();
+      updateUI();
+      drawAll();
+
+      // 마왕성 입구에 밟으면 보스전 제안
+      const tile = WORLD_MAP[ny][nx];
+      if (tile === 7 && !state.quests.bossDefeated) {
+        startBattle('dragon');
+        return;
+      }
+
+      // 랜덤 인카운터 (풀밭=0, 꽃밭=9, 던전바닥=6)
+      if ((tile === 0 || tile === 9 || tile === 6) && state.stepCount >= 2) {
+        const rate = (tile === 6) ? 0.28 : 0.17;
+        if (Math.random() < rate) {
+          state.stepCount = 0;
+          if (tile === 6) {
+            startBattle(Math.random() < 0.5 ? 'orc' : 'goblin');
+          } else {
+            const roll = Math.random();
+            if (roll < 0.65) startBattle('slime');
+            else if (roll < 0.92) startBattle('goblin');
+            else startBattle('orc');
+          }
+        }
+      }
+    }
+
+    function handleInteract() {
+      if (state.mode === 'dialog') {
+        closeDialog();
+        return;
+      }
+      if (state.mode !== 'field') return;
+
+      if (WORLD_MAP[state.player.y][state.player.x] === 7 && !state.quests.bossDefeated) {
+        startBattle('dragon');
+        return;
+      }
+
+      const npc = getNearbyNpc();
+      if (!npc) return;
+      Sound.talk();
+
+      if (npc.role === 'quest') openQuestDialog();
+      else if (npc.role === 'shop') openShopDialog();
+      else if (npc.role === 'inn') openInnDialog();
+    }
+
+    // =========================================================================
+    // 8. NPC 대화 / 상점 / 여관
+    // =========================================================================
+    function openDialog(icon, speaker, text, actions = []) {
+      state.mode = 'dialog';
+      document.getElementById('dialog-icon').textContent = icon;
+      document.getElementById('dialog-speaker').textContent = speaker;
+      document.getElementById('dialog-text').textContent = text;
+      const actWrap = document.getElementById('dialog-actions');
+      actWrap.innerHTML = '';
+      actions.forEach(a => {
+        const btn = document.createElement('button');
+        btn.className = 'rpg-btn px-3 py-1.5 text-xs font-bold';
+        btn.textContent = a.label;
+        btn.disabled = !!a.disabled;
+        btn.onclick = a.onClick;
+        actWrap.appendChild(btn);
+      });
+      document.getElementById('dialog-overlay').classList.remove('hidden');
+      updateUI();
+    }
+
+    function closeDialog() {
+      document.getElementById('dialog-overlay').classList.add('hidden');
+      if (state.mode === 'dialog') state.mode = 'field';
+      updateUI();
+    }
+
+    function openQuestDialog() {
+      const q = state.quests;
+      if (q.bossDefeated) {
+        openDialog('🧙', '촌장님', '고맙네 용사여! 자네 덕분에 우리 왕국에 다시 평화가 찾아왔다네.');
+      } else if (q.bossStarted) {
+        openDialog('🧙', '촌장님', '북동쪽 마왕의 성 입구(16,1)에 마왕 드래곤이 기다리고 있네. 충분히 레벨을 올리고 장비를 갖춘 뒤 도전하게!');
+      } else if (q.slimeDone) {
+        openDialog('🧙', '촌장님', '훌륭하군! 슬라임을 모두 처치해 주었구나!\n보상으로 60 G와 회복 포션 2개를 주겠네.\n이제 북동쪽의 마왕 드래곤을 물리쳐 주게!', [
+          {
+            label: '보상 받기 & 다음 임무 수락',
+            onClick: () => {
+              state.player.gold += 60;
+              state.player.potions += 2;
+              q.bossStarted = true;
+              Sound.levelUp();
+              closeDialog();
+            }
+          }
+        ]);
+      } else if (q.slimeStarted) {
+        openDialog('🧙', '촌장님', `마을 밖 풀밭에서 슬라임을 3마리 처치해 주게. (현재: ${q.slimeCount}/3)`);
+      } else {
+        openDialog('🧙', '촌장님', '어서 오게, 용사 아서! 요즘 마을 주변에 슬라임이 많아져 주민들이 걱정이라네.\n슬라임 3마리를 처치해 주지 않겠나?', [
+          {
+            label: '퀘스트 수락하기',
+            onClick: () => {
+              q.slimeStarted = true;
+              Sound.heal();
+              closeDialog();
+            }
+          }
+        ]);
+      }
+    }
+
+    function openShopDialog() {
+      const actions = SHOP_ITEMS.map(item => {
+        const alreadyOwned = item.type !== 'item' && state.ownedGear.includes(item.id);
+        return {
+          label: alreadyOwned ? `${item.name} (보유중)` : `${item.icon} ${item.name} (${item.price}G)`,
+          disabled: alreadyOwned || state.player.gold < item.price,
+          onClick: () => {
+            if (state.player.gold < item.price) return;
+            state.player.gold -= item.price;
+            if (item.type === 'item') {
+              state.player.potions++;
+            } else if (item.type === 'weapon') {
+              state.ownedGear.push(item.id);
+              state.player.weapon = { name: item.name, atk: item.atk };
+            } else if (item.type === 'armor') {
+              state.ownedGear.push(item.id);
+              state.player.armor = { name: item.name, def: item.def };
+            }
+            Sound.heal();
+            updateUI();
+            openShopDialog();
+          }
+        };
+      });
+      openDialog('💰', '상인 미나', `어서 오세요! 필요한 물건이 있나요?\n(보유 골드: ${state.player.gold} G)`, actions);
+    }
+
+    function openInnDialog() {
+      openDialog('🛏️', '여관 주인', '편히 쉬고 가시겠어요? 15 G로 HP와 MP를 완전히 회복해 드립니다.', [
+        {
+          label: '숙박하기 (15 G)',
+          disabled: state.player.gold < 15,
+          onClick: () => {
+            state.player.gold -= 15;
+            state.player.hp = state.player.maxHp;
+            state.player.mp = state.player.maxMp;
+            Sound.heal();
+            openDialog('🛏️', '여관 주인', '푹 쉬셨나요? 체력과 마나가 모두 회복되었습니다!');
+          }
+        }
+      ]);
+    }
+
+    // =========================================================================
+    // 9. 턴제 전투 시스템
+    // =========================================================================
+    function showDamagePopup(text, color = '#f8fafc') {
+      const wrap = document.getElementById('enemy-sprite-wrap');
+      const el = document.createElement('div');
+      el.className = 'dmg-popup text-2xl sm:text-3xl';
+      el.style.color = color;
+      el.style.left = '50%';
+      el.style.top = '40%';
+      el.textContent = text;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 900);
+    }
+
+    function triggerShake() {
+      const box = document.getElementById('screen-container');
+      box.classList.remove('shake');
+      void box.offsetWidth;
+      box.classList.add('shake');
+    }
+
+    function setBattleButtonsEnabled(enabled) {
+      document.querySelectorAll('#battle-commands button').forEach(btn => {
+        btn.disabled = !enabled;
+      });
+    }
+
+    function startBattle(monsterId) {
+      const base = MONSTERS[monsterId];
+      state.mode = 'battle';
+      state.battle = {
+        ...base,
+        curHp: base.hp
+      };
+      document.getElementById('enemy-name').textContent = base.name;
+      document.getElementById('enemy-lv').textContent = `Lv.${base.lv}`;
+      document.getElementById('battle-log').textContent = `${base.name}이(가) 나타났다!`;
+      updateBattleUI();
+      drawEnemySprite(monsterId);
+      document.getElementById('battle-screen').classList.remove('hidden');
+      setBattleButtonsEnabled(true);
+      updateUI();
+      Sound.hit();
+    }
+
+    function updateBattleUI() {
+      if (!state.battle) return;
+      document.getElementById('enemy-hp-text').textContent = `${Math.max(0, state.battle.curHp)}/${state.battle.hp}`;
+      document.getElementById('enemy-hp-bar').style.width = `${Math.max(0, (state.battle.curHp / state.battle.hp) * 100)}%`;
+      document.getElementById('battle-potion-cnt').textContent = state.player.potions;
+    }
+
+    function playerTurn(cmd) {
+      if (state.mode !== 'battle' || !state.battle) return;
+      const b = state.battle;
+      const p = state.player;
+      const log = document.getElementById('battle-log');
+      setBattleButtonsEnabled(false);
+
+      if (cmd === 'attack') {
+        const dmg = Math.max(2, getTotalAtk() - Math.floor(b.def * 0.6) + Math.floor(Math.random() * 5));
+        b.curHp -= dmg;
+        Sound.hit();
+        triggerShake();
+        showDamagePopup(`-${dmg}`, '#fde047');
+        log.textContent = `용사의 공격! ${b.name}에게 ${dmg}의 데미지!`;
+      } else if (cmd === 'skill') {
+        if (p.mp < 8) {
+          log.textContent = 'MP가 부족합니다!';
+          setBattleButtonsEnabled(true);
+          return;
+        }
+        p.mp -= 8;
+        const dmg = Math.max(10, Math.floor(getTotalAtk() * 1.8) + Math.floor(Math.random() * 6));
+        b.curHp -= dmg;
+        Sound.magic();
+        triggerShake();
+        showDamagePopup(`🔥-${dmg}`, '#38bdf8');
+        log.textContent = `화염구 발동! ${b.name}에게 ${dmg}의 강력한 마법 데미지!`;
+      } else if (cmd === 'item') {
+        if (p.potions <= 0) {
+          log.textContent = '사용할 포션이 없습니다!';
+          setBattleButtonsEnabled(true);
+          return;
+        }
+        p.potions--;
+        const heal = 35;
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        Sound.heal();
+        showDamagePopup(`+${heal}`, '#4ade80');
+        log.textContent = `회복 포션을 사용했다! HP가 ${heal} 회복되었다.`;
+      } else if (cmd === 'run') {
+        if (b.boss) {
+          log.textContent = '보스전에서는 도망칠 수 없습니다!';
+          setBattleButtonsEnabled(true);
+          return;
+        }
+        if (Math.random() < 0.7) {
+          log.textContent = '무사히 도망쳤다!';
+          setTimeout(endBattle, 650);
+          return;
+        } else {
+          log.textContent = '도망치는 데 실패했다!';
+        }
+      }
+
+      updateBattleUI();
+      updateUI();
+
+      // 적 처치 확인
+      if (b.curHp <= 0) {
+        setTimeout(() => winBattle(b), 750);
+        return;
+      }
+
+      // 적 턴
+      setTimeout(() => {
+        const edmg = Math.max(1, b.atk - Math.floor(getTotalDef() * 0.7) + Math.floor(Math.random() * 4));
+        p.hp = Math.max(0, p.hp - edmg);
+        Sound.hit();
+        triggerShake();
+        log.textContent = `${b.name}의 반격! ${edmg}의 데미지를 입었다.`;
+        updateUI();
+
+        if (p.hp <= 0) {
+          Sound.defeat();
+          setTimeout(() => {
+            showEndModal('💀', '전투에서 패배...', '용사가 쓰러졌습니다. 다시 도전하여 왕국을 구해주세요!');
+          }, 600);
+        } else {
+          setBattleButtonsEnabled(true);
+        }
+      }, 750);
+    }
+
+    function winBattle(b) {
+      const p = state.player;
+      p.exp += b.exp;
+      p.gold += b.gold;
+      let msg = `${b.name} 처치! +${b.exp} EXP, +${b.gold} G 획득!`;
+
+      // 퀘스트 카운트
+      if (b.id === 'slime' && state.quests.slimeStarted && !state.quests.slimeDone) {
+        state.quests.slimeCount++;
+        if (state.quests.slimeCount >= 3) {
+          state.quests.slimeDone = true;
+          msg += ' (슬라임 토벌 완료!)';
+        }
+      }
+
+      // 레벨업 체크
+      let leveled = false;
+      while (p.exp >= p.nextExp) {
+        p.exp -= p.nextExp;
+        p.lv++;
+        p.nextExp = Math.floor(p.nextExp * 1.45);
+        p.maxHp += 18;
+        p.maxMp += 6;
+        p.atk += 4;
+        p.def += 2;
+        p.hp = p.maxHp;
+        p.mp = p.maxMp;
+        leveled = true;
+      }
+
+      if (leveled) {
+        Sound.levelUp();
+        msg += ` 🎉 레벨업! LV ${p.lv}!`;
+      } else {
+        Sound.victory();
+      }
+
+      document.getElementById('battle-log').textContent = msg;
+      updateUI();
+
+      if (b.boss) {
+        state.quests.bossDefeated = true;
+        setTimeout(() => {
+          showEndModal('👑', '전설의 용사!', `마왕 드래곤을 물리치고 왕국에 평화를 되찾았습니다!\n최종 레벨: LV ${p.lv}`);
+        }, 1200);
+      } else {
+        setTimeout(endBattle, 1100);
+      }
+    }
+
+    function endBattle() {
+      state.battle = null;
+      state.mode = 'field';
+      document.getElementById('battle-screen').classList.add('hidden');
+      updateUI();
+      drawAll();
+    }
+
+    function showEndModal(icon, title, desc) {
+      state.mode = 'end';
+      document.getElementById('end-icon').textContent = icon;
+      document.getElementById('end-title').textContent = title;
+      document.getElementById('end-desc').textContent = desc;
+      document.getElementById('end-modal').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 10. 이벤트 리스너 등록
+    // =========================================================================
+    document.querySelectorAll('#battle-commands button').forEach(btn => {
+      btn.addEventListener('click', () => playerTurn(btn.dataset.cmd));
+    });
+
+    document.getElementById('dialog-close').addEventListener('click', closeDialog);
+    document.getElementById('end-restart-btn').addEventListener('click', resetGame);
+
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      const on = Sound.toggle();
+      e.target.textContent = on ? '🔊 소리 켜짐' : '🔇 음소거';
+    });
+
+    // 가방 / 퀘스트 모달
+    const sideModal = document.getElementById('side-modal');
+    document.getElementById('side-modal-close').addEventListener('click', () => sideModal.classList.add('hidden'));
+
+    document.getElementById('btn-inv-toggle').addEventListener('click', () => {
+      document.getElementById('side-modal-title').textContent = '🎒 가방 & 장비';
+      document.getElementById('side-modal-body').innerHTML = `
+        <div class="p-2.5 rounded bg-slate-900/80 border border-slate-700 flex justify-between items-center">
+          <div><b>🧪 회복 포션</b><p class="text-[11px] text-slate-400">HP 35 회복</p></div>
+          <span class="font-black text-emerald-300">${state.player.potions}개</span>
+        </div>
+        <div class="p-2.5 rounded bg-slate-900/80 border border-slate-700 flex justify-between items-center">
+          <div><b>⚔️ 장착 무기</b><p class="text-[11px] text-slate-400">공격력 +${state.player.weapon.atk}</p></div>
+          <span class="font-bold text-yellow-300">${state.player.weapon.name}</span>
+        </div>
+        <div class="p-2.5 rounded bg-slate-900/80 border border-slate-700 flex justify-between items-center">
+          <div><b>🛡️ 장착 방어구</b><p class="text-[11px] text-slate-400">방어력 +${state.player.armor.def}</p></div>
+          <span class="font-bold text-sky-300">${state.player.armor.name}</span>
+        </div>
+      `;
+      sideModal.classList.remove('hidden');
+    });
+
+    document.getElementById('btn-quest-toggle').addEventListener('click', () => {
+      document.getElementById('side-modal-title').textContent = '📜 퀘스트 목록';
+      const q = state.quests;
+      document.getElementById('side-modal-body').innerHTML = `
+        <div class="p-2.5 rounded bg-slate-900/80 border border-slate-700">
+          <div class="font-bold text-yellow-300 mb-1">1. 초원의 슬라임 토벌</div>
+          <p class="text-slate-300 text-xs">${q.slimeDone ? '✅ 완료' : q.slimeStarted ? `진행 중 (${q.slimeCount}/3)` : '마을 촌장님께 수락 가능'}</p>
+        </div>
+        <div class="p-2.5 rounded bg-slate-900/80 border border-slate-700">
+          <div class="font-bold text-rose-300 mb-1">2. 마왕 드래곤 처치</div>
+          <p class="text-slate-300 text-xs">${q.bossDefeated ? '✅ 완료' : q.bossStarted ? '진행 중 - 북동쪽 마왕의 성 입구(16,1)' : '1번 퀘스트 완료 후 개방'}</p>
+        </div>
+      `;
+      sideModal.classList.remove('hidden');
+    });
+
+    // 키보드 조작
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+      if (k === 'arrowup' || k === 'w') movePlayer(0, -1);
+      else if (k === 'arrowdown' || k === 's') movePlayer(0, 1);
+      else if (k === 'arrowleft' || k === 'a') movePlayer(-1, 0);
+      else if (k === 'arrowright' || k === 'd') movePlayer(1, 0);
+      else if (k === ' ' || k === 'z' || k === 'enter') handleInteract();
+    });
+
+    // 모바일 가상 패드 조작
+    document.querySelectorAll('.dpad-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const d = btn.dataset.dir;
+        if (d === 'up') movePlayer(0, -1);
+        if (d === 'down') movePlayer(0, 1);
+        if (d === 'left') movePlayer(-1, 0);
+        if (d === 'right') movePlayer(1, 0);
+      });
+    });
+    document.getElementById('mobile-action-btn').addEventListener('click', handleInteract);
+
+    // 초기화 및 애니메이션 루프 (물결 효과)
+    window.onload = () => {
+      resizeCanvas();
+      updateUI();
+      setInterval(() => {
+        if (state.mode === 'field') drawWorld();
+      }, 600);
+    };
+  </script>
+</body>
+</html>

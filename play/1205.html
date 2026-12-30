@@ -1,0 +1,2237 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FC ONLINE WEB ARCADE - 2D 축구 게임</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --fc-navy: #0a0f1d;
+            --fc-dark: #111827;
+            --fc-green: #00ff87;
+            --fc-gold: #fbbf24;
+            --fc-blue: #38bdf8;
+        }
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: var(--fc-navy);
+            color: #ffffff;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-sport {
+            font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
+        }
+        /* 네온 글로우 및 카드 디자인 */
+        .neon-border-green {
+            box-shadow: 0 0 15px rgba(0, 255, 135, 0.35), inset 0 0 10px rgba(0, 255, 135, 0.15);
+            border: 1px solid rgba(0, 255, 135, 0.6);
+        }
+        .neon-border-gold {
+            box-shadow: 0 0 18px rgba(251, 191, 36, 0.45), inset 0 0 12px rgba(251, 191, 36, 0.2);
+            border: 1px solid rgba(251, 191, 36, 0.8);
+        }
+        .fc-card {
+            background: linear-gradient(145deg, #1e293b 0%, #0f172a 60%, #172033 100%);
+            clip-path: polygon(12% 0, 88% 0, 100% 10%, 100% 88%, 50% 100%, 0 88%, 0 10%);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .fc-card:hover {
+            transform: translateY(-4px) scale(1.02);
+        }
+        /* 강화 등급 뱃지 컬러 */
+        .grade-1 { background: linear-gradient(135deg, #52525b, #27272a); color: #e4e4e7; border: 1px solid #71717a; }
+        .grade-2 { background: linear-gradient(135deg, #b45309, #78350f); color: #fef3c7; border: 1px solid #d97706; }
+        .grade-3 { background: linear-gradient(135deg, #94a3b8, #475569); color: #f8fafc; border: 1px solid #cbd5e1; }
+        .grade-4 { background: linear-gradient(135deg, #eab308, #a16207); color: #fef08a; border: 1px solid #fde047; box-shadow: 0 0 10px rgba(234,179,8,0.6); }
+        .grade-5 { background: linear-gradient(135deg, #00ff87, #0284c7, #fbbf24); color: #090d16; font-weight: 900; border: 1px solid #ffffff; box-shadow: 0 0 14px rgba(0,255,135,0.85); }
+
+        /* 강화 게이지 애니메이션 */
+        @keyframes pulseGlow {
+            0%, 100% { filter: drop-shadow(0 0 6px rgba(0, 255, 135, 0.7)); }
+            50% { filter: drop-shadow(0 0 18px rgba(0, 255, 135, 1)); }
+        }
+        .animate-pulse-glow {
+            animation: pulseGlow 1.8s infinite;
+        }
+
+        @keyframes goalBannerAnim {
+            0% { transform: scale(0.3) rotate(-6deg); opacity: 0; }
+            20% { transform: scale(1.15) rotate(2deg); opacity: 1; }
+            30% { transform: scale(1) rotate(0deg); opacity: 1; }
+            85% { transform: scale(1) opacity: 1; }
+            100% { transform: scale(1.3); opacity: 0; }
+        }
+        .goal-banner-active {
+            animation: goalBannerAnim 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 캔버스 반응형 컨테이너 */
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+            background: #14532d;
+            touch-action: none;
+        }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00ff87; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-gradient-to-br from-[#070b14] via-[#0d1528] to-[#08121e]">
+
+    <!-- 상단 글로벌 네비게이션 바 -->
+    <header class="w-full bg-[#0a0f1d]/90 backdrop-blur-md border-b border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-40">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="switchScreen('lobby')">
+            <div class="w-9 h-9 rounded-lg bg-gradient-to-tr from-[#00ff87] to-emerald-500 flex items-center justify-center text-slate-950 font-black font-sport text-lg shadow-lg shadow-emerald-500/30">
+                FC
+            </div>
+            <div>
+                <h1 class="font-sport font-black text-base sm:text-xl tracking-wider text-white leading-none">
+                    FC ONLINE <span class="text-[#00ff87]">ARCADE</span>
+                </h1>
+                <p class="text-[10px] text-slate-400 tracking-widest uppercase">Next-Gen 2D Web Football</p>
+            </div>
+        </div>
+
+        <!-- 재화(BP) & 사운드 토글 -->
+        <div class="flex items-center gap-2 sm:gap-4">
+            <div class="flex items-center gap-2 bg-slate-900/90 border border-amber-500/40 px-3 py-1.5 rounded-full">
+                <span class="w-5 h-5 rounded-full bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center">BP</span>
+                <span id="bpDisplay" class="font-sport font-bold text-amber-400 text-sm sm:text-base">50,000</span>
+            </div>
+
+            <button id="soundToggleBtn" onclick="toggleSound()" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition" title="효과음 켜기/끄기">
+                <span id="soundIcon">🔊</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 알림 토스트 메시지 (alert() 대체) -->
+    <div id="toastContainer" class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- =====================================================================
+         1. 메인 로비 / 구단 선택 & 스쿼드 미리보기 화면
+    ====================================================================== -->
+    <main id="lobbyScreen" class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 flex flex-col gap-5">
+        
+        <!-- 상단 배너 & 모드 버튼 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <!-- 구단 선택 패널 -->
+            <div class="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xl">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-[#00ff87] bg-[#00ff87]/10 px-2.5 py-1 rounded-md border border-[#00ff87]/30">1. 구단 선택 (CLUB SELECT)</span>
+                        <span class="text-xs text-slate-400">5 vs 5 아케이드 풋살/축구</span>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-black text-white mb-4">플레이할 대표 팀을 선택하세요</h2>
+                    
+                    <!-- 팀 그리드 -->
+                    <div id="teamSelectorGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <!-- JS로 팀 카드 렌더링 -->
+                    </div>
+                </div>
+
+                <!-- 난이도 선택 & 경기 시작 -->
+                <div class="mt-5 pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div class="flex flex-col gap-1">
+                        <span class="text-[11px] text-slate-400 font-bold">AI 난이도 설정</span>
+                        <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800" id="difficultySelector">
+                            <button onclick="setDifficulty('easy')" data-diff="easy" class="diff-btn flex-1 px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">쉬움</button>
+                            <button onclick="setDifficulty('normal')" data-diff="normal" class="diff-btn flex-1 px-3 py-1.5 rounded-lg text-xs font-bold transition bg-[#00ff87] text-slate-950 shadow">보통</button>
+                            <button onclick="setDifficulty('hard')" data-diff="hard" class="diff-btn flex-1 px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">어려움</button>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button onclick="switchScreen('enhance')" class="flex-1 sm:flex-initial px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg">
+                            <span>⚡ 선수 강화</span>
+                        </button>
+                        <button onclick="startMatch()" class="flex-1 sm:flex-initial px-6 py-3 rounded-xl bg-gradient-to-r from-[#00ff87] to-emerald-400 hover:from-emerald-300 hover:to-[#00ff87] text-slate-950 font-black text-sm sm:text-base flex items-center justify-center gap-2 transition shadow-lg shadow-[#00ff87]/25 animate-pulse-glow">
+                            <span>⚽ 경기 시작 (KICK OFF)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 선택된 구단 정보 & 조작법 가이드 -->
+            <div class="lg:col-span-5 bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xl">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-md border border-amber-400/30">CLUB OVERVIEW</span>
+                        <span id="selectedTeamOVR" class="font-sport font-black text-lg text-[#00ff87]">OVR 88</span>
+                    </div>
+                    <div class="flex items-center gap-3 mb-4 bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
+                        <div id="selectedTeamBadge" class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl font-black shadow-inner">🇰🇷</div>
+                        <div>
+                            <h3 id="selectedTeamName" class="text-lg font-black text-white">대한민국 국가대표</h3>
+                            <p id="selectedTeamDesc" class="text-xs text-slate-400">빠른 역습과 투지 넘치는 압박 축구</p>
+                        </div>
+                    </div>
+
+                    <!-- 키보드 조작법 요약 -->
+                    <div class="bg-slate-950/80 rounded-xl p-3 border border-slate-800">
+                        <h4 class="text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                            <span>🎮</span> 경기 조작 가이드 (키보드 / 모바일 터치 지원)
+                        </h4>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div class="flex items-center justify-between bg-slate-900 px-2.5 py-1.5 rounded-lg">
+                                <span class="text-slate-400">이동</span>
+                                <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-600 rounded text-[#00ff87] font-mono text-[11px]">방향키 / WASD</kbd>
+                            </div>
+                            <div class="flex items-center justify-between bg-slate-900 px-2.5 py-1.5 rounded-lg">
+                                <span class="text-slate-400">패스 / 태클</span>
+                                <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-600 rounded text-sky-400 font-mono text-[11px]">S 또는 K</kbd>
+                            </div>
+                            <div class="flex items-center justify-between bg-slate-900 px-2.5 py-1.5 rounded-lg">
+                                <span class="text-slate-400">슛 (게이지)</span>
+                                <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-600 rounded text-amber-400 font-mono text-[11px]">D 또는 L</kbd>
+                            </div>
+                            <div class="flex items-center justify-between bg-slate-900 px-2.5 py-1.5 rounded-lg">
+                                <span class="text-slate-400">질주 / 커서변경</span>
+                                <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-600 rounded text-rose-400 font-mono text-[11px]">W(I) / Q(J)</kbd>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3 text-[11px] text-slate-400 flex items-center justify-between">
+                    <span>* 전·후반 각 45초 (총 90초 스피드 매치)</span>
+                    <span class="text-[#00ff87]">승리 시 +15,000 BP 지급</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 선발 스쿼드 카드 미리보기 -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <h3 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+                        <span>📋 선발 스쿼드 포메이션 (1-2-1-1)</span>
+                        <span class="text-xs font-normal text-slate-400">선수 강화 등급이 실제 경기 능력치에 반영됩니다</span>
+                    </h3>
+                </div>
+                <button onclick="switchScreen('enhance')" class="text-xs font-bold text-amber-400 hover:text-amber-300 underline underline-offset-4">
+                    강화 센터에서 능력치 업그레이드 →
+                </button>
+            </div>
+
+            <div id="lobbySquadGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
+                <!-- JS로 5명의 선수 카드 렌더링 -->
+            </div>
+        </div>
+    </main>
+
+    <!-- =====================================================================
+         2. 구단 관리 / 선수 카드 강화 시뮬레이터 화면
+    ====================================================================== -->
+    <section id="enhanceScreen" class="hidden flex-1 max-w-6xl w-full mx-auto p-3 sm:p-6 flex flex-col gap-5">
+        <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 px-4 py-3 rounded-2xl">
+            <div class="flex items-center gap-3">
+                <button onclick="switchScreen('lobby')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">
+                    ← 로비로 돌아가기
+                </button>
+                <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+                    <span class="text-amber-400">⚡</span> 선수 강화 시뮬레이터 <span class="text-xs font-normal text-slate-400 hidden sm:inline">(최대 +5강 금카 도전)</span>
+                </h2>
+            </div>
+            <div class="text-xs text-slate-400">
+                강화 성공 시 <span class="text-[#00ff87] font-bold">스피드 / 슛 / 패스 +3</span> 영구 상승
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <!-- 좌측: 강화 대상 선수 선택 리스트 -->
+            <div class="lg:col-span-5 bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+                <h3 class="text-sm font-bold text-slate-300">강화할 선수 선택 (<span id="enhanceTeamLabel" class="text-[#00ff87]"></span>)</h3>
+                <div id="enhancePlayerList" class="flex flex-col gap-2.5">
+                    <!-- JS 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 우측: 강화 연출 무대 -->
+            <div class="lg:col-span-7 bg-gradient-to-b from-slate-900 to-[#0b1222] border border-amber-500/30 rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-between relative overflow-hidden shadow-2xl">
+                <div class="w-full flex items-center justify-between z-10">
+                    <span class="text-xs font-bold px-2.5 py-1 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">EVOLUTION CHAMBER</span>
+                    <span id="enhanceSuccessRateBadge" class="text-xs font-bold text-emerald-400">성공 확률: 85%</span>
+                </div>
+
+                <!-- 중앙 카드 프리뷰 -->
+                <div class="my-4 flex flex-col items-center z-10">
+                    <div id="enhanceTargetCard" class="w-48 sm:w-52 p-4 fc-card neon-border-gold flex flex-col items-center text-center relative">
+                        <!-- JS로 선택된 선수 카드 렌더링 -->
+                    </div>
+                </div>
+
+                <!-- 능력치 변화 미리보기 -->
+                <div id="enhanceStatPreview" class="w-full max-w-md bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 mb-4 z-10">
+                    <!-- JS 렌더링 -->
+                </div>
+
+                <!-- 강화 진행 바 & 실행 버튼 -->
+                <div class="w-full max-w-md flex flex-col gap-3 z-10">
+                    <div id="enhanceProgressWrap" class="hidden w-full bg-slate-800 h-3 rounded-full overflow-hidden border border-slate-700">
+                        <div id="enhanceProgressBar" class="h-full bg-gradient-to-r from-amber-400 via-[#00ff87] to-emerald-400 w-0 transition-all duration-75"></div>
+                    </div>
+
+                    <button id="executeEnhanceBtn" onclick="executeEnhancement()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-base shadow-lg shadow-amber-500/25 transition flex items-center justify-center gap-2">
+                        <span>⚡ 강화 시도하기</span>
+                        <span id="enhanceCostLabel" class="text-xs bg-slate-950/20 px-2 py-0.5 rounded-md font-sport">-5,000 BP</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         3. 실제 축구 경기 플레이 화면 (HTML5 Canvas)
+    ====================================================================== -->
+    <section id="matchScreen" class="hidden flex-1 w-full max-w-7xl mx-auto p-2 sm:p-4 flex flex-col gap-2.5">
+        
+        <!-- 상단 방송 중계 스타일 스코어보드 -->
+        <div class="w-full bg-slate-950/95 border border-slate-800 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+            <!-- 스코어 & 시간 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <span id="halfBadge" class="px-2 py-0.5 rounded bg-[#00ff87] text-slate-950 font-black text-xs">전반전</span>
+                <span id="matchTimerDisplay" class="font-sport font-black text-base sm:text-xl text-white tracking-wider">00:00</span>
+                
+                <div class="flex items-center bg-slate-900 border border-slate-700 rounded-lg overflow-hidden ml-1 sm:ml-2">
+                    <div class="px-2.5 py-1 flex items-center gap-1.5 bg-blue-950/60">
+                        <span id="hudHomeShort" class="font-black text-xs sm:text-sm text-sky-300">KOR</span>
+                        <span id="hudHomeScore" class="font-sport font-black text-base sm:text-lg text-white">0</span>
+                    </div>
+                    <span class="px-1.5 text-slate-500 font-bold text-xs">:</span>
+                    <div class="px-2.5 py-1 flex items-center gap-1.5 bg-rose-950/60">
+                        <span id="hudAwayScore" class="font-sport font-black text-base sm:text-lg text-white">0</span>
+                        <span id="hudAwayShort" class="font-black text-xs sm:text-sm text-rose-300">RMA</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 현재 조종 선수 정보 & 스태미나 -->
+            <div class="flex items-center gap-3">
+                <div class="flex flex-col items-end">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] px-1.5 py-0.2 bg-[#00ff87]/20 text-[#00ff87] rounded font-bold">조종중</span>
+                        <span id="activePlayerName" class="text-xs sm:text-sm font-bold text-white">손흥민</span>
+                    </div>
+                    <div class="w-28 sm:w-36 h-2 bg-slate-800 rounded-full overflow-hidden mt-1 border border-slate-700">
+                        <div id="activePlayerStamina" class="h-full bg-gradient-to-r from-amber-400 to-[#00ff87] w-full transition-all duration-100"></div>
+                    </div>
+                </div>
+
+                <button onclick="quitMatchToLobby()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/70 border border-slate-700 text-xs font-bold text-slate-300 transition">
+                    기권
+                </button>
+            </div>
+        </div>
+
+        <!-- 캔버스 경기장 영역 -->
+        <div class="relative w-full flex-1 min-h-[380px] sm:min-h-[500px] max-h-[680px] rounded-xl overflow-hidden border-2 border-slate-800 shadow-2xl bg-[#134e2a]">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- 득점 / 하프타임 / 경기종료 중앙 연출 오버레이 -->
+            <div id="matchOverlayBanner" class="hidden absolute inset-0 pointer-events-none flex flex-col items-center justify-center bg-slate-950/40 backdrop-blur-[2px] z-20">
+                <div id="overlayMainText" class="font-sport font-black text-5xl sm:text-7xl text-transparent bg-clip-text bg-gradient-to-b from-white via-[#00ff87] to-emerald-500 drop-shadow-[0_5px_25px_rgba(0,255,135,0.8)] tracking-wider">
+                    GOAL!
+                </div>
+                <div id="overlaySubText" class="mt-2 px-4 py-1.5 rounded-full bg-slate-950/90 border border-[#00ff87]/50 text-white font-bold text-sm sm:text-lg">
+                    손흥민 득점! (1 - 0)
+                </div>
+            </div>
+        </div>
+
+        <!-- 모바일 / 태블릿 터치 컨트롤러 (작은 화면 및 마우스 클릭 보조용) -->
+        <div class="grid grid-cols-12 gap-2 items-center bg-slate-900/90 border border-slate-800 p-2 rounded-xl lg:hidden">
+            <!-- 가상 방향 패드 -->
+            <div class="col-span-5 flex items-center justify-center">
+                <div class="grid grid-cols-3 gap-1 w-32 h-32">
+                    <div></div>
+                    <button id="btnTouchUp" class="bg-slate-800 active:bg-[#00ff87] active:text-slate-950 rounded-lg flex items-center justify-center font-bold text-lg border border-slate-700">▲</button>
+                    <div></div>
+                    <button id="btnTouchLeft" class="bg-slate-800 active:bg-[#00ff87] active:text-slate-950 rounded-lg flex items-center justify-center font-bold text-lg border border-slate-700">◀</button>
+                    <div class="bg-slate-950 rounded-lg flex items-center justify-center text-[10px] text-slate-500">MOVE</div>
+                    <button id="btnTouchRight" class="bg-slate-800 active:bg-[#00ff87] active:text-slate-950 rounded-lg flex items-center justify-center font-bold text-lg border border-slate-700">▶</button>
+                    <div></div>
+                    <button id="btnTouchDown" class="bg-slate-800 active:bg-[#00ff87] active:text-slate-950 rounded-lg flex items-center justify-center font-bold text-lg border border-slate-700">▼</button>
+                    <div></div>
+                </div>
+            </div>
+            <!-- 액션 버튼 -->
+            <div class="col-span-7 grid grid-cols-2 gap-2">
+                <button id="btnTouchPass" class="py-3.5 rounded-xl bg-sky-600/80 active:bg-sky-400 text-white font-black text-sm border border-sky-400/50">패스 (S)</button>
+                <button id="btnTouchShoot" class="py-3.5 rounded-xl bg-amber-500/90 active:bg-amber-300 text-slate-950 font-black text-sm border border-amber-300">슛 (D)</button>
+                <button id="btnTouchSprint" class="py-3 rounded-xl bg-emerald-600/80 active:bg-emerald-400 text-white font-bold text-xs border border-emerald-400/50">질주 (W)</button>
+                <button id="btnTouchSwitch" class="py-3 rounded-xl bg-slate-700 active:bg-slate-500 text-white font-bold text-xs border border-slate-500">커서변경 (Q)</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         4. 경기 종료 후 결과 & 통계 화면
+    ====================================================================== -->
+    <section id="resultScreen" class="hidden flex-1 max-w-4xl w-full mx-auto p-3 sm:p-6 flex flex-col justify-center">
+        <div class="bg-slate-900/95 border border-slate-700 rounded-3xl p-5 sm:p-8 shadow-2xl relative overflow-hidden">
+            <div class="text-center mb-6">
+                <span id="resultOutcomeBadge" class="inline-block px-4 py-1 rounded-full bg-[#00ff87]/20 text-[#00ff87] border border-[#00ff87]/40 font-black text-sm tracking-widest mb-2">
+                    VICTORY! 경기 승리
+                </span>
+                <h2 class="text-2xl sm:text-4xl font-sport font-black text-white">FULL TIME MATCH REPORT</h2>
+            </div>
+
+            <!-- 최종 스코어 보드 -->
+            <div class="flex items-center justify-center gap-4 sm:gap-10 bg-slate-950/90 border border-slate-800 rounded-2xl p-4 sm:p-6 mb-6">
+                <div class="flex flex-col items-center text-center w-28 sm:w-36">
+                    <span id="resHomeBadge" class="text-3xl sm:text-4xl mb-1">🇰🇷</span>
+                    <span id="resHomeName" class="font-bold text-sm sm:text-base text-white truncate w-full">대한민국</span>
+                </div>
+                <div class="flex items-center gap-3 sm:gap-5">
+                    <span id="resHomeScore" class="font-sport font-black text-4xl sm:text-6xl text-[#00ff87]">2</span>
+                    <span class="text-slate-600 font-black text-2xl">:</span>
+                    <span id="resAwayScore" class="font-sport font-black text-4xl sm:text-6xl text-rose-400">1</span>
+                </div>
+                <div class="flex flex-col items-center text-center w-28 sm:w-36">
+                    <span id="resAwayBadge" class="text-3xl sm:text-4xl mb-1">🇪🇸</span>
+                    <span id="resAwayName" class="font-bold text-sm sm:text-base text-white truncate w-full">레알 마드리드</span>
+                </div>
+            </div>
+
+            <!-- 경기 통계 & MVP -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-5 mb-6">
+                <!-- 통계 비교 바 -->
+                <div class="md:col-span-7 bg-slate-950/70 border border-slate-800 rounded-2xl p-4 flex flex-col justify-center gap-3.5" id="matchStatsContainer">
+                    <!-- JS 렌더링 -->
+                </div>
+
+                <!-- 경기 MVP & 획득 보상 -->
+                <div class="md:col-span-5 bg-gradient-to-br from-slate-800/90 to-slate-950 border border-amber-500/40 rounded-2xl p-4 flex flex-col items-center justify-between text-center">
+                    <span class="text-xs font-black text-amber-400 tracking-wider uppercase">MAN OF THE MATCH (MVP)</span>
+                    <div class="my-2">
+                        <div id="mvpAvatar" class="w-16 h-16 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-200 text-slate-950 font-black text-xl flex items-center justify-center mx-auto shadow-lg shadow-amber-500/30 mb-2">
+                            ★
+                        </div>
+                        <h4 id="mvpName" class="text-lg font-black text-white">손흥민</h4>
+                        <p id="mvpDetail" class="text-xs text-slate-400">2골 · 평점 9.4</p>
+                    </div>
+                    <div class="w-full bg-slate-900/90 border border-amber-500/30 rounded-xl p-2.5">
+                        <div class="text-[11px] text-slate-400">경기 종료 보상 획득</div>
+                        <div id="rewardBpText" class="font-sport font-black text-lg text-amber-400">+15,000 BP</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 버튼 -->
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button onclick="switchScreen('enhance')" class="px-6 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-bold text-sm transition">
+                    ⚡ 획득한 BP로 선수 강화하기
+                </button>
+                <button onclick="switchScreen('lobby')" class="px-8 py-3.5 rounded-xl bg-gradient-to-r from-[#00ff87] to-emerald-400 hover:opacity-90 text-slate-950 font-black text-sm transition shadow-lg shadow-[#00ff87]/20">
+                    로비로 이동
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. 사운드 신디사이저 엔진 (Web Audio API - 외부 파일 없이 효과음 생성)
+         * ============================================================================
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // 킥 / 패스 둔탁한 타격음
+            playKick(power = 0.6) {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(140 + power * 60, now);
+                osc.frequency.exponentialRampToValueAtTime(38, now + 0.12);
+
+                gain.gain.setValueAtTime(0.4 + power * 0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.13);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.14);
+            }
+
+            // 심판 휘슬 소리
+            playWhistle(long = false) {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const duration = long ? 0.65 : 0.28;
+
+                const osc = this.ctx.createOscillator();
+                const lfo = this.ctx.createOscillator();
+                const lfoGain = this.ctx.createGain();
+                const mainGain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(2850, now);
+
+                // 휘슬 떨림(트릴) 효과
+                lfo.frequency.setValueAtTime(38, now);
+                lfoGain.gain.setValueAtTime(120, now);
+                lfo.connect(lfoGain);
+                lfoGain.connect(osc.frequency);
+
+                mainGain.gain.setValueAtTime(0.01, now);
+                mainGain.gain.linearRampToValueAtTime(0.22, now + 0.03);
+                mainGain.gain.setValueAtTime(0.2, now + duration - 0.05);
+                mainGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc.connect(mainGain);
+                mainGain.connect(this.ctx.destination);
+
+                osc.start(now);
+                lfo.start(now);
+                osc.stop(now + duration);
+                lfo.stop(now + duration);
+            }
+
+            // 골대 맞는 쇳소리
+            playPostHit() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [520, 785, 1140].forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.2 / (idx + 1), now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.36);
+                });
+            }
+
+            // 득점 관중 환호성 (화이트 노이즈 필터링 + 팡파레)
+            playGoalCheer() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 1.6;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(750, now);
+                filter.Q.setValueAtTime(0.7, now);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.35, now + 0.25);
+                gain.gain.exponentialRampToValueAtTime(0.005, now + 1.6);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            // 강화 성공 / 실패 효과음
+            playEnhanceResult(success) {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                if (success) {
+                    const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
+                    notes.forEach((n, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(n, now + i * 0.08);
+                        gain.gain.setValueAtTime(0.22, now + i * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.35);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + i * 0.08);
+                        osc.stop(now + i * 0.08 + 0.36);
+                    });
+                } else {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(190, now);
+                    osc.frequency.linearRampToValueAtTime(95, now + 0.4);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.43);
+                }
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        function toggleSound() {
+            sound.muted = !sound.muted;
+            document.getElementById('soundIcon').textContent = sound.muted ? '🔇' : '🔊';
+            showToast(sound.muted ? '효과음이 음소거되었습니다.' : '효과음이 켜졌습니다.', 'info');
+        }
+
+        /**
+         * ============================================================================
+         * 2. 구단 및 선수 데이터베이스 (5인제 스쿼드: GK 1, DF 1, MF 2, FW 1)
+         * ============================================================================
+         */
+        const TEAMS_DATA = {
+            kor: {
+                id: 'kor',
+                name: '대한민국',
+                short: 'KOR',
+                badge: '🇰🇷',
+                primaryColor: '#e11d48',
+                secondaryColor: '#ffffff',
+                desc: '손흥민·이강인 중심의 폭발적인 스피드와 역습',
+                players: [
+                    { id: 'k1', name: '손흥민', pos: 'ST', num: 7, spd: 92, sho: 93, pas: 86, grade: 1 },
+                    { id: 'k2', name: '이강인', pos: 'CAM', num: 18, spd: 85, sho: 86, pas: 93, grade: 1 },
+                    { id: 'k3', name: '황희찬', pos: 'LW', num: 11, spd: 91, sho: 85, pas: 81, grade: 1 },
+                    { id: 'k4', name: '김민재', pos: 'CB', num: 4, spd: 86, sho: 72, pas: 84, grade: 1 },
+                    { id: 'k5', name: '조현우', pos: 'GK', num: 21, spd: 76, sho: 65, pas: 78, grade: 1 }
+                ]
+            },
+            rma: {
+                id: 'rma',
+                name: '레알 마드리드',
+                short: 'RMA',
+                badge: '👑',
+                primaryColor: '#f8fafc',
+                secondaryColor: '#eab308',
+                desc: '갈락티코 군단의 압도적인 개인기와 결정력',
+                players: [
+                    { id: 'r1', name: '음바페', pos: 'ST', num: 9, spd: 96, sho: 93, pas: 85, grade: 1 },
+                    { id: 'r2', name: '벨링엄', pos: 'CAM', num: 5, spd: 86, sho: 89, pas: 90, grade: 1 },
+                    { id: 'r3', name: '비니시우스', pos: 'LW', num: 7, spd: 95, sho: 88, pas: 86, grade: 1 },
+                    { id: 'r4', name: '뤼디거', pos: 'CB', num: 22, spd: 85, sho: 74, pas: 80, grade: 1 },
+                    { id: 'r5', name: '쿠르투아', pos: 'GK', num: 1, spd: 75, sho: 65, pas: 80, grade: 1 }
+                ]
+            },
+            mci: {
+                id: 'mci',
+                name: '맨체스터 시티',
+                short: 'MCI',
+                badge: '🩵',
+                primaryColor: '#38bdf8',
+                secondaryColor: '#0f172a',
+                desc: '정교한 패스 플레이와 괴물 스트라이커의 조화',
+                players: [
+                    { id: 'm1', name: '홀란드', pos: 'ST', num: 9, spd: 90, sho: 96, pas: 78, grade: 1 },
+                    { id: 'm2', name: '더브라위너', pos: 'CAM', num: 17, spd: 81, sho: 90, pas: 96, grade: 1 },
+                    { id: 'm3', name: '포든', pos: 'RW', num: 47, spd: 88, sho: 88, pas: 89, grade: 1 },
+                    { id: 'm4', name: '후벵 디아스', pos: 'CB', num: 3, spd: 80, sho: 70, pas: 84, grade: 1 },
+                    { id: 'm5', name: '에데르송', pos: 'GK', num: 31, spd: 78, sho: 68, pas: 88, grade: 1 }
+                ]
+            },
+            mun: {
+                id: 'mun',
+                name: '바이에른 뮌헨',
+                short: 'BAY',
+                badge: '🔴',
+                primaryColor: '#dc2626',
+                secondaryColor: '#1e3a8a',
+                desc: '강력한 전방 압박과 빈틈없는 공수 밸런스',
+                players: [
+                    { id: 'b1', name: '해리 케인', pos: 'ST', num: 9, spd: 82, sho: 95, pas: 89, grade: 1 },
+                    { id: 'b2', name: '무시알라', pos: 'CAM', num: 42, spd: 89, sho: 86, pas: 89, grade: 1 },
+                    { id: 'b3', name: '자네', pos: 'RW', num: 10, spd: 92, sho: 85, pas: 84, grade: 1 },
+                    { id: 'b4', name: '우파메카노', pos: 'CB', num: 2, spd: 84, sho: 71, pas: 81, grade: 1 },
+                    { id: 'b5', name: '노이어', pos: 'GK', num: 1, spd: 77, sho: 68, pas: 85, grade: 1 }
+                ]
+            }
+        };
+
+        // 전역 사용자 상태
+        const appState = {
+            bp: 50000,
+            selectedTeamId: 'kor',
+            difficulty: 'normal',
+            enhanceTargetIdx: 0,
+            isEnhancing: false
+        };
+
+        // 강화 등급별 상승치 및 확률/비용
+        const ENHANCE_RULES = {
+            1: { next: 2, rate: 0.85, cost: 5000, bonus: 0 },
+            2: { next: 3, rate: 0.65, cost: 10000, bonus: 3 },
+            3: { next: 4, rate: 0.45, cost: 18000, bonus: 6 },
+            4: { next: 5, rate: 0.30, cost: 30000, bonus: 9 },
+            5: { next: 5, rate: 0, cost: 0, bonus: 12 }
+        };
+
+        function getEffectiveStats(player) {
+            const bonus = ENHANCE_RULES[player.grade].bonus;
+            const spd = Math.min(99, player.spd + bonus);
+            const sho = Math.min(99, player.sho + bonus);
+            const pas = Math.min(99, player.pas + bonus);
+            const ovr = Math.round((spd + sho + pas) / 3);
+            return { spd, sho, pas, ovr, bonus };
+        }
+
+        /**
+         * ============================================================================
+         * 3. UI 화면 전환 및 토스트 메시지 유틸리티
+         * ============================================================================
+         */
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-slate-900/95 border-[#00ff87] text-[#00ff87]',
+                error: 'bg-slate-900/95 border-rose-500 text-rose-400',
+                info: 'bg-slate-900/95 border-sky-400 text-sky-300'
+            };
+            toast.className = `px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold shadow-xl backdrop-blur-md transition-all duration-300 transform translate-x-0 ${colors[type] || colors.info}`;
+            toast.textContent = msg;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+
+        function updateBpUI() {
+            document.getElementById('bpDisplay').textContent = appState.bp.toLocaleString();
+        }
+
+        function switchScreen(screenName) {
+            ['lobbyScreen', 'enhanceScreen', 'matchScreen', 'resultScreen'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+
+            if (screenName === 'lobby') {
+                document.getElementById('lobbyScreen').classList.remove('hidden');
+                renderLobby();
+            } else if (screenName === 'enhance') {
+                document.getElementById('enhanceScreen').classList.remove('hidden');
+                renderEnhanceScreen();
+            } else if (screenName === 'match') {
+                document.getElementById('matchScreen').classList.remove('hidden');
+            } else if (screenName === 'result') {
+                document.getElementById('resultScreen').classList.remove('hidden');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 4. 로비 렌더링 & 구단/난이도 선택
+         * ============================================================================
+         */
+        function selectTeam(teamId) {
+            appState.selectedTeamId = teamId;
+            appState.enhanceTargetIdx = 0;
+            renderLobby();
+        }
+
+        function setDifficulty(diff) {
+            appState.difficulty = diff;
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                if (btn.dataset.diff === diff) {
+                    btn.className = 'diff-btn flex-1 px-3 py-1.5 rounded-lg text-xs font-bold transition bg-[#00ff87] text-slate-950 shadow';
+                } else {
+                    btn.className = 'diff-btn flex-1 px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+                }
+            });
+        }
+
+        function renderLobby() {
+            updateBpUI();
+            const teamGrid = document.getElementById('teamSelectorGrid');
+            teamGrid.innerHTML = '';
+
+            Object.values(TEAMS_DATA).forEach(team => {
+                const isSelected = team.id === appState.selectedTeamId;
+                const btn = document.createElement('button');
+                btn.onclick = () => selectTeam(team.id);
+                btn.className = `p-3 rounded-xl border text-left transition flex flex-col items-center justify-center gap-1.5 ${
+                    isSelected
+                        ? 'bg-slate-800/90 neon-border-green scale-[1.02]'
+                        : 'bg-slate-950/70 border-slate-800 hover:border-slate-600'
+                }`;
+                btn.innerHTML = `
+                    <span class="text-2xl sm:text-3xl">${team.badge}</span>
+                    <span class="font-black text-xs sm:text-sm text-white">${team.name}</span>
+                    <span class="text-[10px] font-sport text-slate-400">${team.short}</span>
+                `;
+                teamGrid.appendChild(btn);
+            });
+
+            const currentTeam = TEAMS_DATA[appState.selectedTeamId];
+            document.getElementById('selectedTeamBadge').textContent = currentTeam.badge;
+            document.getElementById('selectedTeamName').textContent = currentTeam.name;
+            document.getElementById('selectedTeamDesc').textContent = currentTeam.desc;
+
+            let totalOvr = 0;
+            const squadGrid = document.getElementById('lobbySquadGrid');
+            squadGrid.innerHTML = '';
+
+            currentTeam.players.forEach((p, idx) => {
+                const stats = getEffectiveStats(p);
+                totalOvr += stats.ovr;
+
+                const card = document.createElement('div');
+                card.onclick = () => {
+                    appState.enhanceTargetIdx = idx;
+                    switchScreen('enhance');
+                };
+                card.className = `fc-card p-3 sm:p-4 cursor-pointer border border-slate-700/80 hover:border-[#00ff87] flex flex-col justify-between relative`;
+                card.innerHTML = `
+                    <div class="flex items-start justify-between w-full">
+                        <div>
+                            <div class="font-sport font-black text-xl sm:text-2xl text-[#00ff87] leading-none">${stats.ovr}</div>
+                            <div class="text-[11px] font-bold text-slate-400 mt-0.5">${p.pos}</div>
+                        </div>
+                        <span class="px-1.5 py-0.5 rounded text-[11px] font-sport font-black grade-${p.grade}">+${p.grade}</span>
+                    </div>
+
+                    <div class="my-3 text-center">
+                        <div class="w-11 h-11 rounded-full mx-auto flex items-center justify-center font-sport font-black text-sm border-2"
+                             style="background:${currentTeam.primaryColor}; color:${currentTeam.secondaryColor === '#ffffff' ? '#0f172a' : '#ffffff'}; border-color:${currentTeam.secondaryColor}">
+                            ${p.num}
+                        </div>
+                        <div class="font-black text-sm sm:text-base text-white mt-1.5 truncate">${p.name}</div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-1 pt-2 border-t border-slate-700/70 text-center text-[11px]">
+                        <div>
+                            <span class="text-slate-400 block text-[9px]">SPD</span>
+                            <span class="font-sport font-bold text-white">${stats.spd}</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block text-[9px]">SHO</span>
+                            <span class="font-sport font-bold text-white">${stats.sho}</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block text-[9px]">PAS</span>
+                            <span class="font-sport font-bold text-white">${stats.pas}</span>
+                        </div>
+                    </div>
+                `;
+                squadGrid.appendChild(card);
+            });
+
+            document.getElementById('selectedTeamOVR').textContent = `TEAM OVR ${Math.round(totalOvr / currentTeam.players.length)}`;
+        }
+
+        /**
+         * ============================================================================
+         * 5. 선수 카드 강화 시뮬레이터 로직
+         * ============================================================================
+         */
+        function renderEnhanceScreen() {
+            updateBpUI();
+            const team = TEAMS_DATA[appState.selectedTeamId];
+            document.getElementById('enhanceTeamLabel').textContent = team.name;
+
+            const listEl = document.getElementById('enhancePlayerList');
+            listEl.innerHTML = '';
+
+            team.players.forEach((p, idx) => {
+                const stats = getEffectiveStats(p);
+                const selected = idx === appState.enhanceTargetIdx;
+                const item = document.createElement('button');
+                item.onclick = () => {
+                    if (appState.isEnhancing) return;
+                    appState.enhanceTargetIdx = idx;
+                    renderEnhanceScreen();
+                };
+                item.className = `w-full p-3 rounded-xl border flex items-center justify-between transition ${
+                    selected ? 'bg-slate-800 neon-border-gold' : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
+                }`;
+                item.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center font-sport font-bold text-xs text-slate-300">${p.pos}</span>
+                        <div class="text-left">
+                            <div class="font-bold text-sm text-white flex items-center gap-1.5">
+                                <span>${p.name}</span>
+                                <span class="px-1.5 py-0.2 rounded text-[10px] font-sport grade-${p.grade}">+${p.grade}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-400">SPD ${stats.spd} · SHO ${stats.sho} · PAS ${stats.pas}</div>
+                        </div>
+                    </div>
+                    <div class="font-sport font-black text-lg text-[#00ff87]">${stats.ovr}</div>
+                `;
+                listEl.appendChild(item);
+            });
+
+            // 선택된 타겟 카드 렌더링
+            const target = team.players[appState.enhanceTargetIdx];
+            const tStats = getEffectiveStats(target);
+            const rule = ENHANCE_RULES[target.grade];
+
+            document.getElementById('enhanceTargetCard').innerHTML = `
+                <div class="w-full flex justify-between items-center mb-2">
+                    <span class="font-sport font-black text-2xl text-[#00ff87]">${tStats.ovr}</span>
+                    <span class="px-2 py-0.5 rounded text-xs font-sport font-black grade-${target.grade}">+${target.grade}강</span>
+                </div>
+                <div class="w-16 h-16 rounded-full flex items-center justify-center font-sport font-black text-xl border-2 my-2"
+                     style="background:${team.primaryColor}; color:${team.secondaryColor === '#ffffff' ? '#0f172a' : '#ffffff'}; border-color:${team.secondaryColor}">
+                    ${target.num}
+                </div>
+                <div class="font-black text-lg text-white">${target.name}</div>
+                <div class="text-xs text-slate-400 font-bold mb-2">${target.pos} · ${team.short}</div>
+                <div class="w-full grid grid-cols-3 gap-1 pt-2 border-t border-slate-700 text-xs">
+                    <div><span class="text-slate-400 text-[10px] block">SPD</span><b>${tStats.spd}</b></div>
+                    <div><span class="text-slate-400 text-[10px] block">SHO</span><b>${tStats.sho}</b></div>
+                    <div><span class="text-slate-400 text-[10px] block">PAS</span><b>${tStats.pas}</b></div>
+                </div>
+            `;
+
+            const btn = document.getElementById('executeEnhanceBtn');
+            const previewEl = document.getElementById('enhanceStatPreview');
+
+            if (target.grade >= 5) {
+                document.getElementById('enhanceSuccessRateBadge').textContent = 'MAX GRADE (+5 금카 달성)';
+                previewEl.innerHTML = `<div class="text-center text-sm font-bold text-[#00ff87]">최고 강화 등급(+5강)에 도달한 선수입니다!</div>`;
+                btn.disabled = true;
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+                document.getElementById('enhanceCostLabel').textContent = 'MAX';
+            } else {
+                document.getElementById('enhanceSuccessRateBadge').textContent = `성공 확률: ${Math.round(rule.rate * 100)}%`;
+                previewEl.innerHTML = `
+                    <div class="flex items-center justify-between text-xs mb-2">
+                        <span class="text-slate-400">강화 단계 변화</span>
+                        <span class="font-bold text-white">+${target.grade}강 → <span class="text-[#00ff87]">+${rule.next}강</span></span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-center text-xs bg-slate-900 p-2 rounded-lg">
+                        <div>스피드 <span class="text-[#00ff87] font-bold">${tStats.spd} → ${Math.min(99, tStats.spd + 3)}</span></div>
+                        <div>슛 파워 <span class="text-[#00ff87] font-bold">${tStats.sho} → ${Math.min(99, tStats.sho + 3)}</span></div>
+                        <div>패스 <span class="text-[#00ff87] font-bold">${tStats.pas} → ${Math.min(99, tStats.pas + 3)}</span></div>
+                    </div>
+                `;
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                document.getElementById('enhanceCostLabel').textContent = `-${rule.cost.toLocaleString()} BP`;
+            }
+        }
+
+        function executeEnhancement() {
+            if (appState.isEnhancing) return;
+            const team = TEAMS_DATA[appState.selectedTeamId];
+            const target = team.players[appState.enhanceTargetIdx];
+            if (target.grade >= 5) return;
+
+            const rule = ENHANCE_RULES[target.grade];
+            if (appState.bp < rule.cost) {
+                showToast('BP가 부족합니다! 경기를 플레이해 BP를 획득하세요.', 'error');
+                return;
+            }
+
+            appState.bp -= rule.cost;
+            updateBpUI();
+            appState.isEnhancing = true;
+
+            const wrap = document.getElementById('enhanceProgressWrap');
+            const bar = document.getElementById('enhanceProgressBar');
+            wrap.classList.remove('hidden');
+            bar.style.width = '0%';
+
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += 8;
+                bar.style.width = `${Math.min(100, progress)}%`;
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        wrap.classList.add('hidden');
+                        appState.isEnhancing = false;
+
+                        const isSuccess = Math.random() < rule.rate;
+                        if (isSuccess) {
+                            target.grade += 1;
+                            sound.playEnhanceResult(true);
+                            showToast(`🎉 강화 성공! ${target.name} +${target.grade}강 달성!`, 'success');
+                        } else {
+                            // 실패 시 3강 이상이면 1단계 하락, 2강 이하는 유지
+                            if (target.grade >= 3) {
+                                target.grade -= 1;
+                                showToast(`💥 강화 실패... 등급이 +${target.grade}강으로 하락했습니다.`, 'error');
+                            } else {
+                                showToast(`💥 강화 실패! (등급은 유지되었습니다)`, 'error');
+                            }
+                            sound.playEnhanceResult(false);
+                        }
+                        renderEnhanceScreen();
+                    }, 180);
+                }
+            }, 35);
+        }
+
+        /**
+         * ============================================================================
+         * 6. 2D 축구 경기 엔진 (HTML5 Canvas + 스마트 AI + 물리 엔진)
+         * ============================================================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 논리적 경기장 좌표계 (1200 x 720 비율 고정, 화면 크기에 맞춰 자동 스케일링)
+        const PITCH = {
+            width: 1200,
+            height: 720,
+            marginX: 65,
+            marginY: 45,
+            goalWidth: 150,
+            goalDepth: 36
+        };
+
+        // 키 입력 상태
+        const keys = {
+            ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false,
+            KeyW: false, KeyS: false, KeyA: false, KeyD: false,
+            KeyI: false, KeyK: false, KeyJ: false, KeyL: false, KeyQ: false
+        };
+
+        // 경기 상태 객체
+        let match = null;
+        let animFrameId = null;
+        let lastTimestamp = 0;
+
+        function startMatch() {
+            sound.init();
+            const homeTeam = TEAMS_DATA[appState.selectedTeamId];
+            const awayKeys = Object.keys(TEAMS_DATA).filter(k => k !== appState.selectedTeamId);
+            const awayTeamId = awayKeys[Math.floor(Math.random() * awayKeys.length)];
+            const awayTeam = TEAMS_DATA[awayTeamId];
+
+            switchScreen('match');
+            resizeCanvas();
+
+            // 경기 상태 초기화
+            match = {
+                active: true,
+                paused: false,
+                half: 1, // 1: 전반, 2: 후반
+                elapsedHalfTime: 0, // 초 단위 (각 하프 45초)
+                halfDuration: 45,
+                homeTeam,
+                awayTeam,
+                homeScore: 0,
+                awayScore: 0,
+                controlledIdx: 0, // 플레이어가 조종 중인 홈팀 선수 인덱스
+                shootCharging: false,
+                shootChargeTime: 0,
+                maxChargeTime: 0.85,
+                ball: {
+                    x: PITCH.width / 2,
+                    y: PITCH.height / 2,
+                    vx: 0,
+                    vy: 0,
+                    z: 0,
+                    vz: 0,
+                    radius: 9,
+                    owner: null, // 현재 공을 소유한 선수 객체
+                    lastTouchTeam: null,
+                    lastTouchPlayer: null,
+                    pickupCooldown: 0
+                },
+                players: [],
+                particles: [],
+                stats: {
+                    homePossessionFrames: 0,
+                    awayPossessionFrames: 0,
+                    homeShots: 0,
+                    awayShots: 0,
+                    homeOnTarget: 0,
+                    awayOnTarget: 0,
+                    homePasses: 0,
+                    homePassSuccess: 0,
+                    awayPasses: 0,
+                    awayPassSuccess: 0
+                },
+                scorerLog: {} // 득점자 기록 (MVP 선정용)
+            };
+
+            // 양 팀 5명씩 생성 (GK, CB, LW/RW, CAM, ST)
+            createMatchPlayers();
+            resetKickoff('home');
+
+            // HUD 세팅
+            document.getElementById('hudHomeShort').textContent = homeTeam.short;
+            document.getElementById('hudAwayShort').textContent = awayTeam.short;
+            document.getElementById('hudHomeScore').textContent = '0';
+            document.getElementById('hudAwayScore').textContent = '0';
+            document.getElementById('halfBadge').textContent = '전반전';
+            document.getElementById('matchOverlayBanner').classList.add('hidden');
+
+            sound.playWhistle(false);
+            lastTimestamp = performance.now();
+            if (animFrameId) cancelAnimationFrame(animFrameId);
+            animFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function createMatchPlayers() {
+            match.players = [];
+
+            // 홈팀 포메이션 (왼쪽 진영 -> 오른쪽 공격)
+            const homePositions = [
+                { role: 'ST', homeX: 520, homeY: 360 },
+                { role: 'CAM', homeX: 400, homeY: 360 },
+                { role: 'WG', homeX: 450, homeY: 160 },
+                { role: 'CB', homeX: 250, homeY: 500 },
+                { role: 'GK', homeX: 95, homeY: 360 }
+            ];
+
+            match.homeTeam.players.forEach((pData, idx) => {
+                const eff = getEffectiveStats(pData);
+                const pos = homePositions[idx];
+                match.players.push({
+                    team: 'home',
+                    index: idx,
+                    data: pData,
+                    stats: eff,
+                    role: pos.role,
+                    anchorX: pos.homeX,
+                    anchorY: pos.homeY,
+                    x: pos.homeX,
+                    y: pos.homeY,
+                    vx: 0,
+                    vy: 0,
+                    facingX: 1,
+                    facingY: 0,
+                    stamina: 100,
+                    stunTimer: 0,
+                    radius: 17
+                });
+            });
+
+            // 원정팀(AI) 포메이션 (오른쪽 진영 -> 왼쪽 공격)
+            const diffMult = appState.difficulty === 'easy' ? 0.86 : (appState.difficulty === 'hard' ? 1.08 : 0.97);
+            const awayPositions = [
+                { role: 'ST', homeX: 680, homeY: 360 },
+                { role: 'CAM', homeX: 800, homeY: 360 },
+                { role: 'WG', homeX: 750, homeY: 560 },
+                { role: 'CB', homeX: 950, homeY: 220 },
+                { role: 'GK', homeX: 1105, homeY: 360 }
+            ];
+
+            match.awayTeam.players.forEach((pData, idx) => {
+                const raw = getEffectiveStats(pData);
+                const eff = {
+                    spd: Math.round(raw.spd * diffMult),
+                    sho: Math.round(raw.sho * diffMult),
+                    pas: Math.round(raw.pas * diffMult),
+                    ovr: raw.ovr
+                };
+                const pos = awayPositions[idx];
+                match.players.push({
+                    team: 'away',
+                    index: idx,
+                    data: pData,
+                    stats: eff,
+                    role: pos.role,
+                    anchorX: pos.homeX,
+                    anchorY: pos.homeY,
+                    x: pos.homeX,
+                    y: pos.homeY,
+                    vx: 0,
+                    vy: 0,
+                    facingX: -1,
+                    facingY: 0,
+                    stamina: 100,
+                    stunTimer: 0,
+                    aiDecisionTimer: 0,
+                    radius: 17
+                });
+            });
+        }
+
+        function resetKickoff(kickoffTeam) {
+            const b = match.ball;
+            b.x = PITCH.width / 2;
+            b.y = PITCH.height / 2;
+            b.vx = 0;
+            b.vy = 0;
+            b.z = 0;
+            b.vz = 0;
+            b.owner = null;
+            b.pickupCooldown = 0.2;
+
+            match.shootCharging = false;
+            match.shootChargeTime = 0;
+
+            match.players.forEach(p => {
+                p.x = p.anchorX;
+                p.y = p.anchorY;
+                p.vx = 0;
+                p.vy = 0;
+                p.stunTimer = 0;
+                p.facingX = p.team === 'home' ? 1 : -1;
+                p.facingY = 0;
+            });
+
+            // 킥오프 팀의 ST 선수를 중앙에 배치하고 공 소유
+            const striker = match.players.find(p => p.team === kickoffTeam && p.index === 0);
+            if (striker) {
+                striker.x = PITCH.width / 2 + (kickoffTeam === 'home' ? -15 : 15);
+                striker.y = PITCH.height / 2;
+                b.owner = striker;
+                b.lastTouchTeam = kickoffTeam;
+                b.lastTouchPlayer = striker;
+                if (kickoffTeam === 'home') {
+                    match.controlledIdx = striker.index;
+                }
+            }
+        }
+
+        function quitMatchToLobby() {
+            match.active = false;
+            if (animFrameId) cancelAnimationFrame(animFrameId);
+            switchScreen('lobby');
+        }
+
+        /**
+         * ============================================================================
+         * 7. 입력 이벤트 핸들러 (키보드 + 터치)
+         * ============================================================================
+         */
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.code)) {
+                keys[e.code] = true;
+            }
+            if (!match || !match.active || match.paused) return;
+
+            // Q 또는 J: 커서 변경 (공에 가장 가까운 아군 필드 플레이어)
+            if (e.code === 'KeyQ' || e.code === 'KeyJ') {
+                switchControlledPlayer();
+            }
+
+            // S 또는 K: 패스 또는 수비 태클
+            if (e.code === 'KeyS' || e.code === 'KeyK') {
+                handlePassOrTackle();
+            }
+
+            // D 또는 L: 슛 게이지 차징 시작 (공 소유 시) 또는 강한 태클
+            if ((e.code === 'KeyD' || e.code === 'KeyL') && !e.repeat) {
+                const ctrlPlayer = getControlledPlayer();
+                if (match.ball.owner === ctrlPlayer) {
+                    match.shootCharging = true;
+                    match.shootChargeTime = 0;
+                } else {
+                    handlePassOrTackle();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.code)) {
+                keys[e.code] = false;
+            }
+            if (!match || !match.active || match.paused) return;
+
+            // D 또는 L 뗄 때 슛 발사
+            if (e.code === 'KeyD' || e.code === 'KeyL') {
+                if (match.shootCharging) {
+                    executePlayerShot();
+                }
+            }
+        });
+
+        // 모바일 터치 버튼 바인딩
+        function setupTouchControls() {
+            const bindHold = (id, keyCode) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const start = (e) => { e.preventDefault(); keys[keyCode] = true; };
+                const end = (e) => { e.preventDefault(); keys[keyCode] = false; };
+                el.addEventListener('touchstart', start, { passive: false });
+                el.addEventListener('touchend', end, { passive: false });
+                el.addEventListener('mousedown', start);
+                el.addEventListener('mouseup', end);
+                el.addEventListener('mouseleave', end);
+            };
+
+            bindHold('btnTouchUp', 'ArrowUp');
+            bindHold('btnTouchDown', 'ArrowDown');
+            bindHold('btnTouchLeft', 'ArrowLeft');
+            bindHold('btnTouchRight', 'ArrowRight');
+            bindHold('btnTouchSprint', 'KeyW');
+
+            const passBtn = document.getElementById('btnTouchPass');
+            if (passBtn) {
+                passBtn.addEventListener('touchstart', (e) => { e.preventDefault(); if (match?.active && !match.paused) handlePassOrTackle(); });
+                passBtn.addEventListener('click', () => { if (match?.active && !match.paused) handlePassOrTackle(); });
+            }
+
+            const switchBtn = document.getElementById('btnTouchSwitch');
+            if (switchBtn) {
+                switchBtn.addEventListener('touchstart', (e) => { e.preventDefault(); if (match?.active && !match.paused) switchControlledPlayer(); });
+                switchBtn.addEventListener('click', () => { if (match?.active && !match.paused) switchControlledPlayer(); });
+            }
+
+            const shootBtn = document.getElementById('btnTouchShoot');
+            if (shootBtn) {
+                const startShoot = (e) => {
+                    e.preventDefault();
+                    if (!match?.active || match.paused) return;
+                    const ctrl = getControlledPlayer();
+                    if (match.ball.owner === ctrl) {
+                        match.shootCharging = true;
+                        match.shootChargeTime = 0;
+                    } else {
+                        handlePassOrTackle();
+                    }
+                };
+                const endShoot = (e) => {
+                    e.preventDefault();
+                    if (match?.active && match.shootCharging) executePlayerShot();
+                };
+                shootBtn.addEventListener('touchstart', startShoot, { passive: false });
+                shootBtn.addEventListener('touchend', endShoot, { passive: false });
+                shootBtn.addEventListener('mousedown', startShoot);
+                shootBtn.addEventListener('mouseup', endShoot);
+            }
+        }
+        setupTouchControls();
+
+        function getControlledPlayer() {
+            return match.players.find(p => p.team === 'home' && p.index === match.controlledIdx);
+        }
+
+        function switchControlledPlayer() {
+            const homeFieldPlayers = match.players.filter(p => p.team === 'home' && p.role !== 'GK');
+            let best = null;
+            let bestDist = Infinity;
+
+            homeFieldPlayers.forEach(p => {
+                if (p.index === match.controlledIdx) return;
+                const d = Math.hypot(p.x - match.ball.x, p.y - match.ball.y);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = p;
+                }
+            });
+
+            if (best) {
+                match.controlledIdx = best.index;
+                match.shootCharging = false;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 8. 패스, 슛, 태클 액션 로직
+         * ============================================================================
+         */
+        function handlePassOrTackle() {
+            const ctrl = getControlledPlayer();
+            if (!ctrl || ctrl.stunTimer > 0) return;
+
+            // 1) 공을 소유하고 있을 때 -> 스마트 패스
+            if (match.ball.owner === ctrl) {
+                match.shootCharging = false;
+                const teammates = match.players.filter(p => p.team === 'home' && p !== ctrl);
+                let bestTarget = null;
+                let bestScore = -Infinity;
+
+                teammates.forEach(tm => {
+                    const dx = tm.x - ctrl.x;
+                    const dy = tm.y - ctrl.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < 40) return;
+
+                    // 바라보는 방향과의 일치도 계산
+                    const dot = (dx * ctrl.facingX + dy * ctrl.facingY) / dist;
+                    const score = dot * 220 - dist * 0.25 + (tm.x > ctrl.x ? 40 : 0);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestTarget = tm;
+                    }
+                });
+
+                let targetX, targetY;
+                if (bestTarget) {
+                    // 약간의 스루패스 리드 적용
+                    targetX = bestTarget.x + bestTarget.vx * 0.25;
+                    targetY = bestTarget.y + bestTarget.vy * 0.25;
+                    match.controlledIdx = bestTarget.index; // 패스 받는 선수로 커서 자동 전환
+                } else {
+                    targetX = ctrl.x + ctrl.facingX * 260;
+                    targetY = ctrl.y + ctrl.facingY * 260;
+                }
+
+                const angle = Math.atan2(targetY - ctrl.y, targetX - ctrl.x);
+                const passSpeed = 520 + (ctrl.stats.pas * 2.6);
+
+                match.ball.owner = null;
+                match.ball.vx = Math.cos(angle) * passSpeed;
+                match.ball.vy = Math.sin(angle) * passSpeed;
+                match.ball.pickupCooldown = 0.16;
+                match.ball.lastTouchTeam = 'home';
+                match.ball.lastTouchPlayer = ctrl;
+
+                match.stats.homePasses++;
+                sound.playKick(0.45);
+                spawnKickParticles(ctrl.x, ctrl.y, '#38bdf8');
+            }
+            // 2) 공이 없을 때 -> 수비 슬라이딩/스탠딩 태클
+            else {
+                ctrl.x += ctrl.facingX * 24;
+                ctrl.y += ctrl.facingY * 24;
+
+                const distToBall = Math.hypot(match.ball.x - ctrl.x, match.ball.y - ctrl.y);
+                if (distToBall < 42 && match.ball.z < 18) {
+                    if (match.ball.owner && match.ball.owner.team === 'away') {
+                        match.ball.owner.stunTimer = 0.65; // 상대 경직
+                        spawnKickParticles(match.ball.x, match.ball.y, '#fbbf24');
+                    }
+                    match.ball.owner = ctrl;
+                    match.ball.vx = 0;
+                    match.ball.vy = 0;
+                    match.ball.lastTouchTeam = 'home';
+                    match.ball.lastTouchPlayer = ctrl;
+                    sound.playKick(0.55);
+                }
+            }
+        }
+
+        function executePlayerShot() {
+            const ctrl = getControlledPlayer();
+            if (!ctrl || match.ball.owner !== ctrl) {
+                match.shootCharging = false;
+                return;
+            }
+
+            const chargeRatio = Math.min(1, Math.max(0.25, match.shootChargeTime / match.maxChargeTime));
+            match.shootCharging = false;
+            match.shootChargeTime = 0;
+
+            // 오른쪽 골대 중앙(1135, 360)을 기본 타겟으로 하고 플레이어 상하 입력에 따라 골대 구석 조준
+            const goalX = PITCH.width - PITCH.marginX;
+            let aimY = PITCH.height / 2;
+
+            if (keys.ArrowUp || keys.KeyW) aimY -= 62;
+            else if (keys.ArrowDown || keys.KeyS) aimY += 62;
+            else aimY += (Math.random() - 0.5) * 50;
+
+            const angle = Math.atan2(aimY - ctrl.y, goalX - ctrl.x);
+            const shotPower = 620 + (ctrl.stats.sho * 3.2) + (chargeRatio * 340);
+
+            match.ball.owner = null;
+            match.ball.vx = Math.cos(angle) * shotPower;
+            match.ball.vy = Math.sin(angle) * shotPower;
+            match.ball.vz = 90 + chargeRatio * 140; // 살짝 뜨는 슈팅
+            match.ball.pickupCooldown = 0.18;
+            match.ball.lastTouchTeam = 'home';
+            match.ball.lastTouchPlayer = ctrl;
+
+            match.stats.homeShots++;
+            if (Math.abs(aimY - PITCH.height / 2) <= PITCH.goalWidth / 2) {
+                match.stats.homeOnTarget++;
+            }
+
+            sound.playKick(0.85);
+            spawnKickParticles(ctrl.x, ctrl.y, '#00ff87');
+        }
+
+        function spawnKickParticles(x, y, color) {
+            for (let i = 0; i < 8; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 40 + Math.random() * 110;
+                match.particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    life: 0.35,
+                    maxLife: 0.35,
+                    color
+                });
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 9. 메인 게임 루프 (물리, 스마트 AI, 타이머, 득점 판정)
+         * ============================================================================
+         */
+        function gameLoop(timestamp) {
+            if (!match || !match.active) return;
+
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            if (!match.paused) {
+                updateMatch(dt);
+            }
+            renderMatch();
+
+            animFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function updateMatch(dt) {
+            // 1) 타이머 업데이트 (45초 -> 45분 환산 표기)
+            match.elapsedHalfTime += dt;
+            const displayMinutes = Math.floor((match.elapsedHalfTime / match.halfDuration) * 45) + (match.half === 2 ? 45 : 0);
+            const displaySeconds = Math.floor(((match.elapsedHalfTime / match.halfDuration) * 45 * 60) % 60);
+            document.getElementById('matchTimerDisplay').textContent =
+                `${String(displayMinutes).padStart(2, '0')}:${String(displaySeconds).padStart(2, '0')}`;
+
+            // 전/후반 종료 체크
+            if (match.elapsedHalfTime >= match.halfDuration) {
+                if (match.half === 1) {
+                    // 하프타임 -> 후반전 돌입
+                    match.paused = true;
+                    sound.playWhistle(true);
+                    showBanner('HALF TIME', '전반전 종료 · 잠시 후 후반전이 시작됩니다');
+                    setTimeout(() => {
+                        if (!match || !match.active) return;
+                        match.half = 2;
+                        match.elapsedHalfTime = 0;
+                        document.getElementById('halfBadge').textContent = '후반전';
+                        resetKickoff('away');
+                        hideBanner();
+                        match.paused = false;
+                        sound.playWhistle(false);
+                    }, 2200);
+                    return;
+                } else {
+                    // 경기 종료!
+                    finishMatch();
+                    return;
+                }
+            }
+
+            // 슛 차징 게이지 증가
+            if (match.shootCharging) {
+                match.shootChargeTime += dt;
+                if (match.shootChargeTime >= match.maxChargeTime) {
+                    executePlayerShot();
+                }
+            }
+
+            // 점유율 통계 누적
+            if (match.ball.owner) {
+                if (match.ball.owner.team === 'home') match.stats.homePossessionFrames++;
+                else match.stats.awayPossessionFrames++;
+            }
+
+            // 2) 선수 이동 및 AI 업데이트
+            updatePlayers(dt);
+
+            // 3) 공 물리 및 골 판정 업데이트
+            updateBall(dt);
+
+            // 4) 파티클 업데이트
+            match.particles = match.particles.filter(pt => {
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                return pt.life > 0;
+            });
+
+            // 5) HUD 스태미나 갱신
+            const ctrl = getControlledPlayer();
+            if (ctrl) {
+                document.getElementById('activePlayerName').textContent = `${ctrl.data.name} (+${ctrl.data.grade})`;
+                document.getElementById('activePlayerStamina').style.width = `${Math.max(0, ctrl.stamina)}%`;
+            }
+        }
+
+        function updatePlayers(dt) {
+            const b = match.ball;
+
+            match.players.forEach(p => {
+                if (p.stunTimer > 0) {
+                    p.stunTimer -= dt;
+                    return;
+                }
+
+                // 플레이어가 직접 조종하는 홈팀 선수
+                if (p.team === 'home' && p.index === match.controlledIdx) {
+                    let moveX = 0;
+                    let moveY = 0;
+                    if (keys.ArrowLeft || keys.KeyA) moveX -= 1;
+                    if (keys.ArrowRight || keys.KeyD) moveX += 1;
+                    if (keys.ArrowUp || keys.KeyW) moveY -= 1;
+                    if (keys.ArrowDown || keys.KeyS) moveY += 1;
+
+                    // 스프린트 (W 또는 I키, 단 방향키와 함께 누를 때)
+                    const isSprinting = (keys.KeyI || (keys.KeyW && (keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight))) && p.stamina > 5;
+                    if (isSprinting && (moveX !== 0 || moveY !== 0)) {
+                        p.stamina = Math.max(0, p.stamina - 28 * dt);
+                    } else {
+                        p.stamina = Math.min(100, p.stamina + 14 * dt);
+                    }
+
+                    const baseSpeed = 165 + p.stats.spd * 1.45;
+                    const speed = isSprinting ? baseSpeed * 1.35 : baseSpeed;
+
+                    if (moveX !== 0 || moveY !== 0) {
+                        const len = Math.hypot(moveX, moveY);
+                        p.vx = (moveX / len) * speed;
+                        p.vy = (moveY / len) * speed;
+                        p.facingX = moveX / len;
+                        p.facingY = moveY / len;
+                    } else {
+                        p.vx *= 0.8;
+                        p.vy *= 0.8;
+                    }
+                }
+                // AI 조종 선수 (홈팀 동료 + 원정팀 전체)
+                else {
+                    updateAIPlayer(p, dt);
+                }
+
+                // 위치 적용 및 경기장 경계 제한
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.x = Math.max(PITCH.marginX - 10, Math.min(PITCH.width - PITCH.marginX + 10, p.x));
+                p.y = Math.max(PITCH.marginY, Math.min(PITCH.height - PITCH.marginY, p.y));
+            });
+        }
+
+        function updateAIPlayer(p, dt) {
+            const b = match.ball;
+            const isHome = p.team === 'home';
+            const speed = 150 + p.stats.spd * 1.25;
+            p.stamina = Math.min(100, p.stamina + 10 * dt);
+
+            // 1) 골키퍼 AI
+            if (p.role === 'GK') {
+                const gkX = isHome ? PITCH.marginX + 24 : PITCH.width - PITCH.marginX - 24;
+                const minY = PITCH.height / 2 - PITCH.goalWidth / 2 + 12;
+                const maxY = PITCH.height / 2 + PITCH.goalWidth / 2 - 12;
+                const targetY = Math.max(minY, Math.min(maxY, b.y));
+
+                // 골키퍼가 공을 잡았을 경우 즉시 전방 아군에게 패스
+                if (b.owner === p) {
+                    const mates = match.players.filter(m => m.team === p.team && m !== p);
+                    const target = mates[Math.floor(Math.random() * mates.length)];
+                    const ang = Math.atan2(target.y - p.y, target.x - p.x);
+                    b.owner = null;
+                    b.vx = Math.cos(ang) * 560;
+                    b.vy = Math.sin(ang) * 560;
+                    b.pickupCooldown = 0.2;
+                    sound.playKick(0.5);
+                    return;
+                }
+
+                moveTowards(p, gkX, targetY, speed * 0.95);
+                return;
+            }
+
+            // 2) 원정팀 AI가 공을 소유하고 있을 때 (드리블 / 패스 / 슈팅 판단)
+            if (!isHome && b.owner === p) {
+                const goalX = PITCH.marginX;
+                const goalY = PITCH.height / 2;
+                const distToGoal = Math.hypot(goalX - p.x, goalY - p.y);
+
+                p.aiDecisionTimer -= dt;
+
+                // 슈팅 사정거리 진입 시 슛!
+                if (distToGoal < 330 && p.aiDecisionTimer <= 0) {
+                    const aimY = goalY + (Math.random() - 0.5) * 110;
+                    const ang = Math.atan2(aimY - p.y, goalX - p.x);
+                    const shotPower = 600 + p.stats.sho * 3.1;
+
+                    b.owner = null;
+                    b.vx = Math.cos(ang) * shotPower;
+                    b.vy = Math.sin(ang) * shotPower;
+                    b.vz = 85;
+                    b.pickupCooldown = 0.2;
+                    b.lastTouchTeam = 'away';
+                    b.lastTouchPlayer = p;
+
+                    match.stats.awayShots++;
+                    if (Math.abs(aimY - goalY) <= PITCH.goalWidth / 2) match.stats.awayOnTarget++;
+                    sound.playKick(0.8);
+                    spawnKickParticles(p.x, p.y, '#fb7185');
+                    return;
+                }
+
+                // 전방에 더 좋은 위치의 동료가 있으면 패스
+                if (p.aiDecisionTimer <= 0) {
+                    p.aiDecisionTimer = 0.7 + Math.random() * 0.6;
+                    const forwardMate = match.players.find(m => m.team === 'away' && m !== p && m.role !== 'GK' && m.x < p.x - 90);
+                    if (forwardMate && Math.random() < 0.45) {
+                        const ang = Math.atan2(forwardMate.y - p.y, forwardMate.x - p.x);
+                        b.owner = null;
+                        b.vx = Math.cos(ang) * (500 + p.stats.pas * 2.3);
+                        b.vy = Math.sin(ang) * (500 + p.stats.pas * 2.3);
+                        b.pickupCooldown = 0.18;
+                        b.lastTouchTeam = 'away';
+                        b.lastTouchPlayer = p;
+                        match.stats.awayPasses++;
+                        sound.playKick(0.45);
+                        return;
+                    }
+                }
+
+                // 상대 골문 방향으로 드리블 전진
+                moveTowards(p, goalX + 80, goalY + Math.sin(performance.now() * 0.003 + p.index) * 90, speed * 0.92);
+                return;
+            }
+
+            // 3) 공이 없을 때의 팀 포지셔닝 (공에 가장 가까운 1명은 압박, 나머지는 공격/수비 라인 유지)
+            const teamFieldPlayers = match.players.filter(m => m.team === p.team && m.role !== 'GK');
+            let closestToBall = null;
+            let minDist = Infinity;
+            teamFieldPlayers.forEach(m => {
+                const d = Math.hypot(m.x - b.x, m.y - b.y);
+                if (d < minDist) {
+                    minDist = d;
+                    closestToBall = m;
+                }
+            });
+
+            // 원정팀에서 공에 가장 가까운 선수는 적극적으로 공 추격
+            if (!isHome && closestToBall === p) {
+                moveTowards(p, b.x, b.y, speed * 0.96);
+                return;
+            }
+
+            // 전술 포지셔닝 (공 위치에 따라 전체 라인이 유기적으로 이동)
+            const ballRatioX = (b.x - PITCH.width / 2) / (PITCH.width / 2); // -1 ~ +1
+            const shiftX = ballRatioX * 190;
+            const targetX = Math.max(PITCH.marginX + 60, Math.min(PITCH.width - PITCH.marginX - 60, p.anchorX + shiftX));
+            const targetY = p.anchorY + (b.y - PITCH.height / 2) * 0.25;
+
+            moveTowards(p, targetX, targetY, speed * 0.82);
+        }
+
+        function moveTowards(p, tx, ty, speed) {
+            const dx = tx - p.x;
+            const dy = ty - p.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 8) {
+                p.vx = (dx / dist) * speed;
+                p.vy = (dy / dist) * speed;
+                p.facingX = dx / dist;
+                p.facingY = dy / dist;
+            } else {
+                p.vx *= 0.7;
+                p.vy *= 0.7;
+            }
+        }
+
+        function updateBall(dt) {
+            const b = match.ball;
+            if (b.pickupCooldown > 0) b.pickupCooldown -= dt;
+
+            // 공을 소유한 선수가 있을 때 발 앞에 공 부착
+            if (b.owner) {
+                b.x = b.owner.x + b.owner.facingX * 16;
+                b.y = b.owner.y + b.owner.facingY * 16;
+                b.vx = b.owner.vx;
+                b.vy = b.owner.vy;
+                b.z = 0;
+
+                // 상대 수비수가 바짝 붙으면 자동 경합 발생
+                match.players.forEach(opp => {
+                    if (opp.team !== b.owner.team && opp.stunTimer <= 0 && b.pickupCooldown <= 0) {
+                        const d = Math.hypot(opp.x - b.x, opp.y - b.y);
+                        if (d < 22 && Math.random() < 0.04) {
+                            b.owner.stunTimer = 0.4;
+                            b.owner = opp;
+                            b.pickupCooldown = 0.35;
+                            b.lastTouchTeam = opp.team;
+                            b.lastTouchPlayer = opp;
+                            if (opp.team === 'home') match.controlledIdx = opp.index;
+                            sound.playKick(0.4);
+                        }
+                    }
+                });
+                return;
+            }
+
+            // 프리볼 이동 물리 (마찰력 & 중력)
+            b.x += b.vx * dt;
+            b.y += b.vy * dt;
+            b.vx *= Math.pow(0.28, dt);
+            b.vy *= Math.pow(0.28, dt);
+
+            if (b.z > 0 || b.vz !== 0) {
+                b.z += b.vz * dt;
+                b.vz -= 420 * dt;
+                if (b.z <= 0) {
+                    b.z = 0;
+                    b.vz = -b.vz * 0.45;
+                    if (Math.abs(b.vz) < 20) b.vz = 0;
+                }
+            }
+
+            // 선수들의 공 트래핑(소유) 판정
+            if (b.pickupCooldown <= 0 && b.z < 22) {
+                for (const p of match.players) {
+                    if (p.stunTimer > 0) continue;
+                    const d = Math.hypot(p.x - b.x, p.y - b.y);
+                    if (d < p.radius + b.radius + 4) {
+                        // 패스 성공 통계 체크
+                        if (b.lastTouchTeam === p.team && b.lastTouchPlayer !== p) {
+                            if (p.team === 'home') match.stats.homePassSuccess++;
+                            else match.stats.awayPassSuccess++;
+                        }
+
+                        // 골키퍼 선방 연출
+                        if (p.role === 'GK' && Math.hypot(b.vx, b.vy) > 350) {
+                            spawnKickParticles(b.x, b.y, '#38bdf8');
+                            sound.playKick(0.7);
+                        }
+
+                        b.owner = p;
+                        b.vx = 0;
+                        b.vy = 0;
+                        b.lastTouchTeam = p.team;
+                        b.lastTouchPlayer = p;
+                        if (p.team === 'home') {
+                            match.controlledIdx = p.index;
+                        }
+                        break;
+                    }
+                }
+            }
+
+            // 골대 및 터치라인 충돌 판정
+            const goalTop = PITCH.height / 2 - PITCH.goalWidth / 2;
+            const goalBottom = PITCH.height / 2 + PITCH.goalWidth / 2;
+            const leftLine = PITCH.marginX;
+            const rightLine = PITCH.width - PITCH.marginX;
+            const topLine = PITCH.marginY;
+            const bottomLine = PITCH.height - PITCH.marginY;
+
+            // 상하 터치라인 반사
+            if (b.y - b.radius < topLine) {
+                b.y = topLine + b.radius;
+                b.vy = Math.abs(b.vy) * 0.75;
+            } else if (b.y + b.radius > bottomLine) {
+                b.y = bottomLine - b.radius;
+                b.vy = -Math.abs(b.vy) * 0.75;
+            }
+
+            // 골포스트(골대 기둥) 충돌 체크
+            const posts = [
+                { x: leftLine, y: goalTop }, { x: leftLine, y: goalBottom },
+                { x: rightLine, y: goalTop }, { x: rightLine, y: goalBottom }
+            ];
+            posts.forEach(post => {
+                const dist = Math.hypot(b.x - post.x, b.y - post.y);
+                if (dist < b.radius + 6) {
+                    const ang = Math.atan2(b.y - post.y, b.x - post.x);
+                    const spd = Math.hypot(b.vx, b.vy) * 0.75;
+                    b.vx = Math.cos(ang) * spd;
+                    b.vy = Math.sin(ang) * spd;
+                    sound.playPostHit();
+                    spawnKickParticles(post.x, post.y, '#ffffff');
+                }
+            });
+
+            // 득점(GOAL) 판정!
+            if (b.y > goalTop && b.y < goalBottom) {
+                // 오른쪽 골대 통과 -> 홈팀 득점!
+                if (b.x - b.radius > rightLine) {
+                    handleGoalScored('home');
+                    return;
+                }
+                // 왼쪽 골대 통과 -> 원정팀 득점!
+                if (b.x + b.radius < leftLine) {
+                    handleGoalScored('away');
+                    return;
+                }
+            } else {
+                // 골라인 바운스 (코너킥/골킥 대신 빠른 템포를 위해 바운스 처리)
+                if (b.x - b.radius < leftLine) {
+                    b.x = leftLine + b.radius;
+                    b.vx = Math.abs(b.vx) * 0.7;
+                } else if (b.x + b.radius > rightLine) {
+                    b.x = rightLine - b.radius;
+                    b.vx = -Math.abs(b.vx) * 0.7;
+                }
+            }
+        }
+
+        function handleGoalScored(scoringTeam) {
+            match.paused = true;
+            sound.playGoalCheer();
+            sound.playWhistle(false);
+
+            let scorerName = '';
+            if (scoringTeam === 'home') {
+                match.homeScore++;
+                document.getElementById('hudHomeScore').textContent = match.homeScore;
+                const scorer = (match.ball.lastTouchTeam === 'home' && match.ball.lastTouchPlayer)
+                    ? match.ball.lastTouchPlayer.data
+                    : match.homeTeam.players[0];
+                scorerName = scorer.name;
+                match.scorerLog[scorerName] = (match.scorerLog[scorerName] || 0) + 1;
+            } else {
+                match.awayScore++;
+                document.getElementById('hudAwayScore').textContent = match.awayScore;
+                const scorer = (match.ball.lastTouchTeam === 'away' && match.ball.lastTouchPlayer)
+                    ? match.ball.lastTouchPlayer.data
+                    : match.awayTeam.players[0];
+                scorerName = scorer.name;
+            }
+
+            // 화면 중앙 폭죽 파티클
+            for (let i = 0; i < 35; i++) {
+                spawnKickParticles(match.ball.x, match.ball.y, i % 2 === 0 ? '#00ff87' : '#fbbf24');
+            }
+
+            showBanner('GOAL!', `${scorerName} 득점! (${match.homeScore} : ${match.awayScore})`);
+
+            setTimeout(() => {
+                if (!match || !match.active) return;
+                hideBanner();
+                resetKickoff(scoringTeam === 'home' ? 'away' : 'home');
+                match.paused = false;
+            }, 2300);
+        }
+
+        function showBanner(mainText, subText) {
+            const banner = document.getElementById('matchOverlayBanner');
+            const mainEl = document.getElementById('overlayMainText');
+            const subEl = document.getElementById('overlaySubText');
+
+            mainEl.textContent = mainText;
+            subEl.textContent = subText;
+            banner.classList.remove('hidden');
+            mainEl.classList.remove('goal-banner-active');
+            void mainEl.offsetWidth; // 리플로우 트리거
+            mainEl.classList.add('goal-banner-active');
+        }
+
+        function hideBanner() {
+            document.getElementById('matchOverlayBanner').classList.add('hidden');
+        }
+
+        /**
+         * ============================================================================
+         * 10. 캔버스 렌더링 (잔디 구장, 선수, 슛 게이지, 미니맵 레이더)
+         * ============================================================================
+         */
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            if (!container) return;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function renderMatch() {
+            const W = canvas.width;
+            const H = canvas.height;
+            ctx.clearRect(0, 0, W, H);
+
+            // 논리 좌표(1200x720) -> 실제 캔버스 크기 스케일 변환
+            const scaleX = W / PITCH.width;
+            const scaleY = H / PITCH.height;
+
+            ctx.save();
+            ctx.scale(scaleX, scaleY);
+
+            // 1) 잔디 스트라이프 배경
+            const stripeCount = 12;
+            const stripeW = PITCH.width / stripeCount;
+            for (let i = 0; i < stripeCount; i++) {
+                ctx.fillStyle = i % 2 === 0 ? '#156235' : '#196f3d';
+                ctx.fillRect(i * stripeW, 0, stripeW, PITCH.height);
+            }
+
+            // 2) 경기장 흰색 라인
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.lineWidth = 3;
+            const fieldW = PITCH.width - PITCH.marginX * 2;
+            const fieldH = PITCH.height - PITCH.marginY * 2;
+
+            // 외곽선 & 하프라인
+            ctx.strokeRect(PITCH.marginX, PITCH.marginY, fieldW, fieldH);
+            ctx.beginPath();
+            ctx.moveTo(PITCH.width / 2, PITCH.marginY);
+            ctx.lineTo(PITCH.width / 2, PITCH.height - PITCH.marginY);
+            ctx.stroke();
+
+            // 센터 서클
+            ctx.beginPath();
+            ctx.arc(PITCH.width / 2, PITCH.height / 2, 85, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 양쪽 페널티 박스
+            const penW = 155;
+            const penH = 330;
+            ctx.strokeRect(PITCH.marginX, PITCH.height / 2 - penH / 2, penW, penH);
+            ctx.strokeRect(PITCH.width - PITCH.marginX - penW, PITCH.height / 2 - penH / 2, penW, penH);
+
+            // 3) 골대 및 그물 렌더링
+            const goalTop = PITCH.height / 2 - PITCH.goalWidth / 2;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+
+            // 왼쪽 골대
+            ctx.fillRect(PITCH.marginX - PITCH.goalDepth, goalTop, PITCH.goalDepth, PITCH.goalWidth);
+            ctx.strokeRect(PITCH.marginX - PITCH.goalDepth, goalTop, PITCH.goalDepth, PITCH.goalWidth);
+
+            // 오른쪽 골대
+            ctx.fillRect(PITCH.width - PITCH.marginX, goalTop, PITCH.goalDepth, PITCH.goalWidth);
+            ctx.strokeRect(PITCH.width - PITCH.marginX, goalTop, PITCH.goalDepth, PITCH.goalWidth);
+
+            // 4) 파티클 효과
+            match.particles.forEach(pt => {
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+
+            // 5) 선수 렌더링 (Y좌표 정렬로 입체감 부여)
+            const sortedPlayers = [...match.players].sort((a, b) => a.y - b.y);
+            sortedPlayers.forEach(p => {
+                const isHome = p.team === 'home';
+                const isControlled = isHome && p.index === match.controlledIdx;
+                const teamObj = isHome ? match.homeTeam : match.awayTeam;
+
+                // 조종 중인 선수 발밑 네온 링 인디케이터
+                if (isControlled) {
+                    ctx.strokeStyle = '#00ff87';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.ellipse(p.x, p.y + 12, 23, 12, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // 슛 파워 차징 게이지 바
+                    if (match.shootCharging) {
+                        const ratio = Math.min(1, match.shootChargeTime / match.maxChargeTime);
+                        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                        ctx.fillRect(p.x - 24, p.y - 34, 48, 7);
+                        ctx.fillStyle = ratio > 0.75 ? '#ef4444' : (ratio > 0.45 ? '#fbbf24' : '#00ff87');
+                        ctx.fillRect(p.x - 23, p.y - 33, 46 * ratio, 5);
+                    }
+                }
+
+                // 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                ctx.beginPath();
+                ctx.ellipse(p.x, p.y + 13, 15, 7, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 선수 유니폼 원형 바디
+                ctx.fillStyle = p.role === 'GK' ? '#f59e0b' : teamObj.primaryColor;
+                ctx.strokeStyle = isControlled ? '#00ff87' : '#0f172a';
+                ctx.lineWidth = isControlled ? 3 : 2;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // 등번호
+                ctx.fillStyle = (teamObj.primaryColor === '#f8fafc' && p.role !== 'GK') ? '#0f172a' : '#ffffff';
+                ctx.font = '900 12px Orbitron, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(p.data.num, p.x, p.y + 1);
+
+                // 선수 이름표
+                ctx.fillStyle = isControlled ? '#00ff87' : 'rgba(255,255,255,0.88)';
+                ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+                ctx.fillText(p.data.name, p.x, p.y + 26);
+            });
+
+            // 6) 축구공 렌더링 (높이 z 반영)
+            const b = match.ball;
+            // 공 그림자
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.beginPath();
+            ctx.ellipse(b.x, b.y + 5, b.radius, b.radius * 0.6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 공 본체
+            const drawY = b.y - b.z * 0.5;
+            const drawR = b.radius + b.z * 0.06;
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(b.x, drawY, drawR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 7) 하단 중앙 반투명 미니맵 (레이더)
+            renderRadar();
+
+            ctx.restore();
+        }
+
+        function renderRadar() {
+            const rw = 190;
+            const rh = 114;
+            const rx = PITCH.width / 2 - rw / 2;
+            const ry = PITCH.height - rh - 12;
+
+            ctx.fillStyle = 'rgba(10, 15, 29, 0.72)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(rx, ry, rw, rh);
+            ctx.strokeRect(rx, ry, rw, rh);
+
+            // 중앙선
+            ctx.beginPath();
+            ctx.moveTo(rx + rw / 2, ry);
+            ctx.lineTo(rx + rw / 2, ry + rh);
+            ctx.stroke();
+
+            // 선수 점 표시
+            match.players.forEach(p => {
+                const px = rx + (p.x / PITCH.width) * rw;
+                const py = ry + (p.y / PITCH.height) * rh;
+                ctx.fillStyle = p.team === 'home' ? '#38bdf8' : '#fb7185';
+                ctx.beginPath();
+                ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 공 위치 표시
+            const bx = rx + (match.ball.x / PITCH.width) * rw;
+            const by = ry + (match.ball.y / PITCH.height) * rh;
+            ctx.fillStyle = '#00ff87';
+            ctx.beginPath();
+            ctx.arc(bx, by, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        /**
+         * ============================================================================
+         * 11. 경기 종료 & 통계/MVP/보상 결과 화면 처리
+         * ============================================================================
+         */
+        function finishMatch() {
+            match.active = false;
+            sound.playWhistle(true);
+
+            const isWin = match.homeScore > match.awayScore;
+            const isDraw = match.homeScore === match.awayScore;
+
+            // 보상 BP 계산
+            const rewardBp = isWin ? 15000 : (isDraw ? 8000 : 4000);
+            appState.bp += rewardBp;
+            updateBpUI();
+
+            // 결과 배지 설정
+            const badgeEl = document.getElementById('resultOutcomeBadge');
+            if (isWin) {
+                badgeEl.textContent = 'VICTORY! 경기 승리';
+                badgeEl.className = 'inline-block px-4 py-1 rounded-full bg-[#00ff87]/20 text-[#00ff87] border border-[#00ff87]/40 font-black text-sm tracking-widest mb-2';
+            } else if (isDraw) {
+                badgeEl.textContent = 'DRAW · 무승부';
+                badgeEl.className = 'inline-block px-4 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 font-black text-sm tracking-widest mb-2';
+            } else {
+                badgeEl.textContent = 'DEFEAT · 경기 패배';
+                badgeEl.className = 'inline-block px-4 py-1 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/40 font-black text-sm tracking-widest mb-2';
+            }
+
+            document.getElementById('resHomeBadge').textContent = match.homeTeam.badge;
+            document.getElementById('resHomeName').textContent = match.homeTeam.name;
+            document.getElementById('resHomeScore').textContent = match.homeScore;
+
+            document.getElementById('resAwayBadge').textContent = match.awayTeam.badge;
+            document.getElementById('resAwayName').textContent = match.awayTeam.name;
+            document.getElementById('resAwayScore').textContent = match.awayScore;
+
+            // 경기 통계 계산
+            const totalPoss = Math.max(1, match.stats.homePossessionFrames + match.stats.awayPossessionFrames);
+            const homePossPct = Math.round((match.stats.homePossessionFrames / totalPoss) * 100);
+            const awayPossPct = 100 - homePossPct;
+
+            const homePassPct = match.stats.homePasses > 0
+                ? Math.min(100, Math.round((match.stats.homePassSuccess / match.stats.homePasses) * 100))
+                : 82;
+            const awayPassPct = match.stats.awayPasses > 0
+                ? Math.min(100, Math.round((match.stats.awayPassSuccess / match.stats.awayPasses) * 100))
+                : 79;
+
+            const statsRows = [
+                { label: '점유율 (%)', home: `${homePossPct}%`, away: `${awayPossPct}%`, hVal: homePossPct, aVal: awayPossPct },
+                { label: '슈팅 수', home: match.stats.homeShots, away: match.stats.awayShots, hVal: match.stats.homeShots, aVal: match.stats.awayShots },
+                { label: '유효 슈팅', home: match.stats.homeOnTarget, away: match.stats.awayOnTarget, hVal: match.stats.homeOnTarget, aVal: match.stats.awayOnTarget },
+                { label: '패스 성공률 (%)', home: `${homePassPct}%`, away: `${awayPassPct}%`, hVal: homePassPct, aVal: awayPassPct }
+            ];
+
+            const statsContainer = document.getElementById('matchStatsContainer');
+            statsContainer.innerHTML = '';
+            statsRows.forEach(row => {
+                const sum = Math.max(1, row.hVal + row.aVal);
+                const hRatio = (row.hVal / sum) * 100;
+                statsContainer.innerHTML += `
+                    <div>
+                        <div class="flex justify-between text-xs font-bold mb-1">
+                            <span class="text-[#00ff87] font-sport">${row.home}</span>
+                            <span class="text-slate-400">${row.label}</span>
+                            <span class="text-rose-400 font-sport">${row.away}</span>
+                        </div>
+                        <div class="w-full h-2 bg-rose-500/40 rounded-full overflow-hidden flex">
+                            <div class="h-full bg-[#00ff87]" style="width:${hRatio}%"></div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            // MVP 선수 선정 (최다 득점자 또는 에이스 공격수)
+            let mvpPlayerName = match.homeTeam.players[0].name;
+            let maxGoals = 0;
+            Object.entries(match.scorerLog).forEach(([name, goals]) => {
+                if (goals > maxGoals) {
+                    maxGoals = goals;
+                    mvpPlayerName = name;
+                }
+            });
+
+            document.getElementById('mvpName').textContent = mvpPlayerName;
+            document.getElementById('mvpDetail').textContent = maxGoals > 0
+                ? `${maxGoals}득점 · 평점 ${(8.4 + maxGoals * 0.6).toFixed(1)}`
+                : `핵심 플레이메이커 · 평점 8.2`;
+            document.getElementById('rewardBpText').textContent = `+${rewardBp.toLocaleString()} BP`;
+
+            switchScreen('result');
+        }
+
+        // 초기 로비 화면 렌더링 실행
+        window.onload = () => {
+            renderLobby();
+        };
+    </script>
+</body>
+</html>
