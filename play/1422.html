@@ -1,0 +1,2113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>코드 블루: 응급 수술실 (CODE BLUE: ER Mini-Surgery)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --or-bg: #0b1622;
+      --or-panel: #102432;
+      --or-cyan: #22d3ee;
+      --or-drape: #1d5b7a;
+      --or-emerald: #10b981;
+      --or-amber: #f59e0b;
+      --or-crimson: #ef4444;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100vw; height: 100vh;
+      overflow: hidden;
+      background: var(--or-bg);
+      color: #e2e8f0;
+      font-family: 'Noto Sans KR', system-ui, sans-serif;
+    }
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+
+    /* Brushed Stainless Steel Instrument Tray */
+    .steel-tray {
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 6px),
+        linear-gradient(160deg, #e2e8f0 0%, #94a3b8 38%, #cbd5e1 62%, #64748b 100%);
+      box-shadow: inset 0 2px 6px rgba(255,255,255,0.7), inset 0 -4px 10px rgba(15,23,42,0.5), 0 12px 30px rgba(0,0,0,0.6);
+    }
+    .tool-slot {
+      background: linear-gradient(145deg, rgba(15,23,42,0.88), rgba(30,41,59,0.92));
+      border: 2px solid rgba(148,163,184,0.45);
+      box-shadow: inset 0 2px 8px rgba(0,0,0,0.65), 0 2px 4px rgba(255,255,255,0.25);
+      transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .tool-slot:hover { transform: translateY(-2px); border-color: rgba(34,211,238,0.8); }
+    .tool-slot.active {
+      border-color: #22d3ee;
+      box-shadow: 0 0 0 2px rgba(34,211,238,0.35), 0 0 20px rgba(34,211,238,0.55), inset 0 0 14px rgba(34,211,238,0.22);
+      transform: scale(1.03);
+    }
+    .tool-slot.recommended {
+      animation: recPulse 1.4s ease-in-out infinite;
+    }
+    @keyframes recPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0.65), inset 0 2px 8px rgba(0,0,0,0.65); border-color: #10b981; }
+      50% { box-shadow: 0 0 16px 3px rgba(16,185,129,0.55), inset 0 2px 8px rgba(0,0,0,0.65); border-color: #34d399; }
+    }
+
+    /* Monitor glass & CRT subtle scanline */
+    .monitor-panel {
+      background: linear-gradient(180deg, #07131d 0%, #0a1b28 100%);
+      border: 1px solid rgba(34,211,238,0.22);
+      box-shadow: inset 0 0 28px rgba(0,0,0,0.75), 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .scanline {
+      background: repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0px, rgba(0,0,0,0.16) 1px, transparent 1px, transparent 3px);
+      pointer-events: none;
+    }
+
+    /* Red alert vignette */
+    #alert-vignette {
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 48%, rgba(239,68,68,0.62) 100%);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    #alert-vignette.critical {
+      animation: vigPulse 0.75s ease-in-out infinite;
+    }
+    @keyframes vigPulse {
+      0%, 100% { opacity: 0.25; }
+      50% { opacity: 0.85; }
+    }
+
+    /* Stamp animation on medical report */
+    .stamp-anim {
+      animation: stampSlam 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+    }
+    @keyframes stampSlam {
+      0% { transform: scale(2.8) rotate(-26deg); opacity: 0; }
+      65% { transform: scale(0.92) rotate(-12deg); opacity: 1; }
+      100% { transform: scale(1) rotate(-12deg); opacity: 1; }
+    }
+
+    /* Case Card */
+    .case-card {
+      background: linear-gradient(160deg, rgba(16,36,50,0.94), rgba(11,22,34,0.96));
+      border: 1px solid rgba(148,163,184,0.28);
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .case-card:hover {
+      transform: translateY(-6px);
+      border-color: #22d3ee;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.6), 0 0 28px rgba(34,211,238,0.22);
+    }
+
+    /* Subtle scrollbar for modals */
+    .thin-scroll::-webkit-scrollbar { width: 6px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.4); border-radius: 3px; }
+    canvas { touch-action: none; }
+    #surgery-canvas.hide-cursor { cursor: none; }
+  </style>
+</head>
+<body class="w-screen h-screen overflow-hidden flex flex-col">
+
+  <!-- Red Alert Vignette -->
+  <div id="alert-vignette" class="fixed inset-0 z-30"></div>
+
+  <!-- Flash Overlay (Damage / AED Arc / Revive) -->
+  <div id="screen-flash" class="fixed inset-0 z-40 pointer-events-none opacity-0 transition-opacity duration-150"></div>
+
+  <!-- ==================== TOP BAR ==================== -->
+  <header class="h-14 shrink-0 bg-[#07121c]/95 border-b border-cyan-500/25 px-3 md:px-5 flex items-center justify-between gap-2 z-20 shadow-lg">
+    <!-- Brand & Active Patient -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-400 to-teal-600 flex items-center justify-center shadow-[0_0_15px_rgba(34,211,238,0.4)] shrink-0">
+        <svg class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7V3z"/>
+        </svg>
+      </div>
+      <div class="leading-tight hidden sm:block">
+        <div class="text-sm font-black tracking-tight text-cyan-300">코드 블루 <span class="text-slate-400 font-medium text-[11px]">ER</span></div>
+        <div id="top-patient-badge" class="text-[11px] text-slate-300 truncate max-w-[200px]">대기 중 · 케이스를 선택하세요</div>
+      </div>
+    </div>
+
+    <!-- Step Progress Timeline -->
+    <nav id="step-timeline" class="flex items-center gap-1 md:gap-1.5 overflow-x-auto py-1">
+      <!-- Populated by JS -->
+    </nav>
+
+    <!-- Timer, Combo & Utility Buttons -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div id="combo-badge" class="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-black font-mono-tech">
+        <span>콤보</span><span id="combo-val">x1</span>
+      </div>
+      <div class="px-3 py-1 rounded-lg bg-slate-900/90 border border-cyan-500/30 flex items-center gap-1.5">
+        <span class="text-[10px] text-slate-400 font-bold hidden md:inline">시간</span>
+        <span id="top-timer" class="font-mono-tech text-sm md:text-base font-extrabold text-cyan-300 tabular-nums">00:00</span>
+      </div>
+      <button id="btn-help" title="도움말" class="w-8 h-8 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 flex items-center justify-center text-slate-200 text-xs font-bold transition">?</button>
+      <button id="btn-mute" title="소리 켜기/끄기" class="w-8 h-8 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 flex items-center justify-center text-cyan-300 transition">
+        <svg id="icon-sound-on" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      </button>
+      <button id="btn-pause" title="일시정지 (P)" class="w-8 h-8 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 flex items-center justify-center text-slate-200 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
+
+    <!-- LEFT SIDEBAR: LIVE VITALS MONITOR & NURSE ASSISTANT -->
+    <aside class="w-full lg:w-[270px] xl:w-[295px] shrink-0 bg-[#081520] border-b lg:border-b-0 lg:border-r border-cyan-500/20 p-2.5 flex flex-row lg:flex-col gap-2.5 z-10 overflow-hidden">
+
+      <!-- Vitals Monitor Box -->
+      <div class="monitor-panel rounded-xl p-2.5 relative overflow-hidden flex-1 lg:flex-none flex flex-col gap-2">
+        <div class="scanline absolute inset-0"></div>
+        <div class="flex items-center justify-between relative z-10">
+          <span class="text-[10px] font-bold tracking-wider text-cyan-400/90 uppercase">실시간 생체 모니터</span>
+          <span id="vital-status-pill" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">정상</span>
+        </div>
+
+        <!-- ECG & SPO2 Live Canvases -->
+        <div class="relative z-10 space-y-1.5">
+          <div class="relative h-14 bg-black/60 rounded-lg border border-emerald-500/25 overflow-hidden">
+            <canvas id="ecg-canvas" class="w-full h-full block"></canvas>
+            <div class="absolute top-1 left-2 text-[9px] font-mono-tech text-emerald-400/80">ECG II</div>
+            <div class="absolute top-0.5 right-2 flex items-baseline gap-1">
+              <span id="bpm-val" class="font-mono-tech text-xl font-black text-emerald-400 leading-none">76</span>
+              <span class="text-[9px] text-emerald-500/80 font-mono-tech">BPM</span>
+            </div>
+          </div>
+          <div class="relative h-10 bg-black/60 rounded-lg border border-cyan-500/25 overflow-hidden">
+            <canvas id="spo2-canvas" class="w-full h-full block"></canvas>
+            <div class="absolute top-1 left-2 text-[9px] font-mono-tech text-cyan-400/80">SpO₂</div>
+            <div class="absolute top-0.5 right-2 flex items-baseline gap-0.5">
+              <span id="spo2-val" class="font-mono-tech text-base font-extrabold text-cyan-300 leading-none">99</span>
+              <span class="text-[9px] text-cyan-500/80 font-mono-tech">%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Numeric Readouts -->
+        <div class="grid grid-cols-3 gap-1.5 relative z-10">
+          <div class="bg-slate-950/70 rounded-lg px-2 py-1 border border-slate-700/60">
+            <div class="text-[9px] text-slate-400">혈압 BP</div>
+            <div id="bp-val" class="font-mono-tech text-xs font-bold text-amber-300">120/80</div>
+          </div>
+          <div class="bg-slate-950/70 rounded-lg px-2 py-1 border border-slate-700/60">
+            <div class="text-[9px] text-slate-400">정밀도</div>
+            <div id="precision-val" class="font-mono-tech text-xs font-bold text-cyan-300">100%</div>
+          </div>
+          <div class="bg-slate-950/70 rounded-lg px-2 py-1 border border-slate-700/60">
+            <div class="text-[9px] text-slate-400">점수</div>
+            <div id="score-val" class="font-mono-tech text-xs font-bold text-white">0</div>
+          </div>
+        </div>
+
+        <!-- Patient Stability HP Bar -->
+        <div class="relative z-10">
+          <div class="flex justify-between text-[10px] font-bold mb-1">
+            <span class="text-slate-300">환자 안정도</span>
+            <span id="stability-val" class="font-mono-tech text-emerald-400">100%</span>
+          </div>
+          <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-700">
+            <div id="stability-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-200 rounded-full" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nurse Assistant Portrait & Dialogue -->
+      <div class="monitor-panel rounded-xl p-2.5 flex items-center lg:items-start gap-2.5 w-[260px] lg:w-full shrink-0 lg:flex-1 lg:max-h-[210px] overflow-hidden">
+        <div id="nurse-portrait" class="w-16 h-16 lg:w-20 lg:h-20 rounded-xl bg-gradient-to-b from-sky-900/80 to-slate-900 border border-cyan-400/35 shrink-0 flex items-end justify-center overflow-hidden shadow-inner">
+          <!-- Nurse SVG rendered by JS based on mood -->
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col justify-between h-full">
+          <div>
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="text-xs font-black text-cyan-300">간호사 서아</span>
+              <span id="nurse-mood-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            </div>
+            <p id="nurse-dialogue" class="text-[11px] lg:text-xs leading-relaxed text-slate-200 bg-slate-900/80 border border-slate-700/70 rounded-lg p-2">
+              케이스를 선택해 응급 수술을 시작해주세요.
+            </p>
+          </div>
+          <div class="hidden lg:flex items-center justify-between text-[10px] text-slate-400 mt-1">
+            <span>현재 단계 진행률</span>
+            <span id="stage-progress-text" class="font-mono-tech text-cyan-300 font-bold">0%</span>
+          </div>
+          <div class="hidden lg:block w-full h-1.5 bg-slate-950 rounded-full overflow-hidden mt-0.5">
+            <div id="stage-progress-bar" class="h-full bg-cyan-400 transition-all duration-150" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER: HIGH-DPI SURGICAL CANVAS -->
+    <section id="canvas-wrapper" class="flex-1 relative min-h-0 min-w-0 bg-[#0b1622] overflow-hidden flex items-center justify-center">
+      <canvas id="surgery-canvas" class="w-full h-full block"></canvas>
+
+      <!-- Floating Top Stage Banner inside Canvas -->
+      <div id="stage-banner" class="absolute top-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-slate-950/80 border border-cyan-400/40 backdrop-blur-md text-xs md:text-sm font-bold text-white shadow-lg pointer-events-none flex items-center gap-2 z-10">
+        <span id="stage-banner-dot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+        <span id="stage-banner-text">환자를 선택하세요</span>
+      </div>
+
+      <!-- AED CODE BLUE Emergency Overlay -->
+      <div id="code-blue-overlay" class="hidden absolute inset-0 z-30 bg-red-950/70 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center">
+        <div class="max-w-md w-full bg-slate-950/95 border-2 border-red-500 rounded-2xl p-6 shadow-[0_0_60px_rgba(239,68,68,0.65)]">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/20 border border-red-400 text-red-300 text-xs font-black tracking-widest mb-3 animate-pulse">
+            <span>⚠</span> CODE BLUE · 심정지 발생
+          </div>
+          <h2 class="text-2xl md:text-3xl font-black text-white mb-2">AED 제세동기 가동</h2>
+          <p class="text-sm text-slate-300 mb-5">환자의 심박이 정지했습니다! 충전이 완료되면 즉시 <b class="text-amber-300">SHOCK!</b> 버튼을 눌러 전기 충격을 가하세요.</p>
+          <div class="w-full h-4 bg-slate-900 rounded-full overflow-hidden border border-slate-700 mb-5">
+            <div id="aed-charge-bar" class="h-full bg-gradient-to-r from-amber-500 via-yellow-300 to-cyan-300 transition-all duration-75" style="width:0%"></div>
+          </div>
+          <button id="btn-aed-shock" disabled class="w-full py-4 rounded-xl font-black text-xl tracking-wide transition-all bg-slate-800 text-slate-500 border-2 border-slate-700 cursor-not-allowed">
+            충전 중... (0%)
+          </button>
+          <div class="mt-3 text-[11px] text-rose-300/90">※ 케이스당 1회만 소생 기회가 주어집니다.</div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay" class="hidden absolute inset-0 z-30 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#0e202e] border border-cyan-400/40 rounded-2xl p-6 max-w-xs w-full text-center shadow-2xl">
+          <h2 class="text-2xl font-black text-cyan-300 mb-2">수술 일시정지</h2>
+          <p class="text-xs text-slate-400 mb-5">계속하려면 아래 버튼을 누르거나 <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">P</kbd> 키를 누르세요.</p>
+          <div class="flex flex-col gap-2">
+            <button id="btn-resume" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black transition">수술 재개</button>
+            <button id="btn-pause-restart" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold transition border border-slate-600">다시 수술하기</button>
+            <button id="btn-pause-menu" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold transition border border-slate-700">케이스 선택</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT/BOTTOM DOCK: BRUSHED STAINLESS STEEL INSTRUMENT TRAY -->
+    <aside class="steel-tray shrink-0 p-2 lg:p-2.5 flex flex-row lg:flex-col items-center justify-center lg:justify-start gap-1.5 lg:gap-2 overflow-x-auto lg:overflow-y-auto z-20 lg:w-[116px] border-t-2 lg:border-t-0 lg:border-l-2 border-slate-300/80">
+      <div class="hidden lg:block text-[10px] font-black tracking-wider text-slate-800 bg-white/40 px-2 py-0.5 rounded shadow-inner mb-1">수술 기구함</div>
+      <div id="tool-tray" class="flex flex-row lg:flex-col gap-1.5 lg:gap-2 w-auto lg:w-full items-center">
+        <!-- Tools populated by JS -->
+      </div>
+    </aside>
+  </main>
+
+  <!-- ==================== TITLE / CASE SELECTION MODAL ==================== -->
+  <div id="title-modal" class="fixed inset-0 z-50 bg-[#061019]/96 backdrop-blur-md flex flex-col items-center justify-center p-4 overflow-y-auto thin-scroll">
+    <div class="max-w-5xl w-full flex flex-col items-center">
+      <!-- Header -->
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-xs font-bold mb-3">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+        응급의료센터 실시간 시뮬레이션
+      </div>
+      <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white text-center mb-2 drop-shadow-[0_0_25px_rgba(34,211,238,0.3)]">
+        코드 블루: <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-emerald-400">응급 수술실</span>
+      </h1>
+      <p class="text-sm sm:text-base text-slate-300 text-center max-w-2xl mb-6">
+        정밀한 손길로 소독·절개·지혈·이물질 적출·봉합·드레싱을 수행하세요.
+        위급 상황에는 <b class="text-amber-300">에피네프린</b>과 <b class="text-rose-400">AED 제세동기</b>로 환자를 살려야 합니다!
+      </p>
+
+      <!-- 3 Playable Patient Chart Cards -->
+      <div id="case-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full mb-5">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button id="btn-title-help" class="px-5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-slate-200 text-sm font-bold transition">
+          조작 가이드 및 도움말
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RESULTS / MEDICAL REPORT MODAL ==================== -->
+  <div id="result-modal" class="hidden fixed inset-0 z-50 bg-[#050d14]/92 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto thin-scroll">
+    <div class="max-w-xl w-full bg-gradient-to-b from-[#0f2332] to-[#09151f] border-2 border-cyan-400/40 rounded-2xl p-6 shadow-2xl relative overflow-hidden">
+      <div class="flex items-start justify-between mb-4 border-b border-slate-700/80 pb-3">
+        <div>
+          <div class="text-[11px] font-mono-tech text-cyan-400 tracking-wider">MEDICAL REPORT · 수술 기록지</div>
+          <h2 id="res-title" class="text-2xl font-black text-white mt-0.5">수술 완료 보고서</h2>
+          <div id="res-patient" class="text-xs text-slate-300 mt-0.5"></div>
+        </div>
+        <!-- Dramatic Rotating Stamp -->
+        <div id="res-stamp" class="stamp-anim px-4 py-2 rounded-xl border-4 border-emerald-400 text-emerald-300 font-black text-xl tracking-tight shadow-[0_0_20px_rgba(16,185,129,0.4)] bg-slate-950/60 shrink-0">
+          S급 명의
+        </div>
+      </div>
+
+      <!-- Stats Table -->
+      <div class="grid grid-cols-2 gap-2.5 text-sm mb-5">
+        <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 flex justify-between items-center">
+          <span class="text-slate-400 text-xs">총 소요 시간</span>
+          <span id="stat-time" class="font-mono-tech font-bold text-white">00:00</span>
+        </div>
+        <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 flex justify-between items-center">
+          <span class="text-slate-400 text-xs">정밀도</span>
+          <span id="stat-precision" class="font-mono-tech font-bold text-cyan-300">100%</span>
+        </div>
+        <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 flex justify-between items-center">
+          <span class="text-slate-400 text-xs">최대 콤보</span>
+          <span id="stat-combo" class="font-mono-tech font-bold text-amber-300">x1</span>
+        </div>
+        <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 flex justify-between items-center">
+          <span class="text-slate-400 text-xs">실수 횟수</span>
+          <span id="stat-mistakes" class="font-mono-tech font-bold text-rose-300">0</span>
+        </div>
+        <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 flex justify-between items-center">
+          <span class="text-slate-400 text-xs">남은 환자 안정도</span>
+          <span id="stat-stability" class="font-mono-tech font-bold text-emerald-300">100%</span>
+        </div>
+        <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 flex justify-between items-center">
+          <span class="text-slate-400 text-xs">적출 성공 수</span>
+          <span id="stat-extracted" class="font-mono-tech font-bold text-cyan-200">0 / 0</span>
+        </div>
+      </div>
+
+      <div class="bg-cyan-500/10 border border-cyan-400/30 rounded-xl px-4 py-3 flex items-center justify-between mb-5">
+        <span class="text-sm font-bold text-cyan-200">최종 종합 점수</span>
+        <span id="stat-score" class="font-mono-tech text-2xl font-black text-white">0</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <button id="btn-res-retry" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-sm transition">다시 수술하기</button>
+        <button id="btn-res-next" class="py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-black text-sm transition">다음 케이스</button>
+        <button id="btn-res-menu" class="py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm transition">케이스 선택</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== HELP / CONTROLS MODAL ==================== -->
+  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-lg w-full bg-[#0d1f2d] border border-cyan-400/40 rounded-2xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-700">
+        <h3 class="text-lg font-black text-cyan-300">수술 조작 가이드 (단축키 1–7)</h3>
+        <button id="btn-close-help" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">×</button>
+      </div>
+      <ul class="space-y-2 text-xs sm:text-sm text-slate-200 leading-relaxed">
+        <li><b class="text-amber-300">[1] 베타딘 스왑:</b> 환부 위를 마우스/터치로 문질러 90% 이상 소독하세요.</li>
+        <li><b class="text-cyan-300">[2] 메스:</b> 점선 가이드라인 시작점에서 끝점까지 정확히 드래그해 절개합니다.</li>
+        <li><b class="text-sky-300">[3] 석션기:</b> 절개 후 고인 혈액 웅덩이와 출혈 부위를 꾹 눌러 흡입합니다.</li>
+        <li><b class="text-slate-200">[4] 핀셋:</b> 이물질을 잡아 수술창 밖 <b>적출 트레이</b>로 드래그해 넣으세요.</li>
+        <li><b class="text-indigo-300">[5] 봉합침:</b> 좌우로 짝지어진 발광 노드를 클릭/드래그해 연결 봉합합니다.</li>
+        <li><b class="text-emerald-300">[6] 멸균 드레싱:</b> 봉합된 상처 위에 드레싱 패드를 클릭/배치하여 마무리합니다.</li>
+        <li><b class="text-rose-300">[7] 에피네프린:</b> 안정도가 낮을 때 좌측 <b>IV 수액 포트</b>를 클릭해 즉시 안정화합니다.</li>
+      </ul>
+      <div class="mt-4 pt-3 border-t border-slate-700 flex justify-between items-center text-[11px] text-slate-400">
+        <span>일시정지: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">P</kbd> 또는 <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">Esc</kbd></span>
+        <button id="btn-ok-help" class="px-4 py-1.5 rounded-lg bg-cyan-500 text-slate-950 font-black">확인</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =====================================================================
+     1. PROCEDURAL WEB AUDIO ENGINE (Zero External Dependencies)
+     ===================================================================== */
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.flatlineOsc = null;
+      this.flatlineGain = null;
+      this.lastRub = 0;
+      this.lastSuction = 0;
+    }
+    unlock() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+    toggleMute() {
+      this.muted = !this.muted;
+      if (this.muted) this.stopFlatline();
+      return this.muted;
+    }
+    playTone(freq, dur = 0.08, type = 'sine', gainPeak = 0.08, endFreq = null) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain); gain.connect(this.ctx.destination);
+      osc.start(now); osc.stop(now + dur + 0.02);
+    }
+    playNoise(dur = 0.08, filterFreq = 1200, q = 2, gainPeak = 0.05) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const bufferSize = Math.floor(this.ctx.sampleRate * dur);
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(filterFreq, now);
+      filter.Q.setValueAtTime(q, now);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(gainPeak, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+      src.start(now);
+    }
+    ecgBeep(bpm) {
+      const pitch = bpm > 125 ? 1040 : (bpm > 100 ? 920 : 810);
+      this.playTone(pitch, 0.085, 'sine', 0.045);
+    }
+    swabRub() {
+      const now = performance.now();
+      if (now - this.lastRub < 75) return;
+      this.lastRub = now;
+      this.playNoise(0.07, 900 + Math.random() * 400, 1.5, 0.04);
+    }
+    scalpelCut() {
+      const now = performance.now();
+      if (now - this.lastRub < 60) return;
+      this.lastRub = now;
+      this.playNoise(0.06, 2600, 4, 0.035);
+      this.playTone(420, 0.05, 'triangle', 0.025, 310);
+    }
+    suctionTick() {
+      const now = performance.now();
+      if (now - this.lastSuction < 95) return;
+      this.lastSuction = now;
+      this.playNoise(0.09, 320 + Math.random() * 260, 3.2, 0.055);
+      this.playTone(180 + Math.random() * 140, 0.06, 'sine', 0.025, 95);
+    }
+    grabMetal() {
+      this.playTone(1650, 0.06, 'triangle', 0.07, 980);
+      this.playTone(2850, 0.04, 'sine', 0.035);
+    }
+    trayDrop() {
+      this.playTone(1320, 0.16, 'triangle', 0.09, 880);
+      setTimeout(() => this.playTone(1980, 0.18, 'sine', 0.06, 1560), 35);
+    }
+    stitchSnap() {
+      this.playTone(620, 0.05, 'triangle', 0.06, 1180);
+      this.playNoise(0.04, 3200, 4, 0.03);
+    }
+    dressingStick() {
+      this.playNoise(0.14, 1500, 1.2, 0.05);
+      this.playTone(523.25, 0.12, 'sine', 0.05, 659.25);
+    }
+    epiBoost() {
+      this.playNoise(0.18, 2200, 2, 0.045);
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 0.22, 'triangle', 0.055), i * 55);
+      });
+    }
+    stepComplete() {
+      [523.25, 659.25, 783.99].forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 0.18, 'sine', 0.06), i * 65);
+      });
+    }
+    errorBuzz() {
+      this.playTone(145, 0.22, 'sawtooth', 0.07, 92);
+    }
+    startFlatline() {
+      if (this.muted || !this.ctx || this.flatlineOsc) return;
+      this.flatlineOsc = this.ctx.createOscillator();
+      this.flatlineGain = this.ctx.createGain();
+      this.flatlineOsc.type = 'sine';
+      this.flatlineOsc.frequency.setValueAtTime(1020, this.ctx.currentTime);
+      this.flatlineGain.gain.setValueAtTime(0.05, this.ctx.currentTime);
+      this.flatlineOsc.connect(this.flatlineGain);
+      this.flatlineGain.connect(this.ctx.destination);
+      this.flatlineOsc.start();
+    }
+    stopFlatline() {
+      if (this.flatlineOsc) {
+        try { this.flatlineOsc.stop(); this.flatlineOsc.disconnect(); } catch (e) {}
+        this.flatlineOsc = null;
+        this.flatlineGain = null;
+      }
+    }
+    aedCharge() {
+      this.playTone(320, 1.4, 'sine', 0.05, 1650);
+    }
+    aedShock() {
+      this.playTone(130, 0.35, 'sawtooth', 0.16, 38);
+      this.playNoise(0.28, 600, 0.8, 0.14);
+    }
+    victory() {
+      const notes = [392.0, 493.88, 587.33, 783.99, 987.77];
+      notes.forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 0.42, 'triangle', 0.07), i * 95);
+      });
+    }
+  }
+  const sfx = new SoundEngine();
+
+  /* =====================================================================
+     2. DEFINITIONS: CASES, TOOLS, STEPS
+     ===================================================================== */
+  const CASES = [
+    {
+      id: 0,
+      code: '케이스 01',
+      name: '이준호',
+      meta: '32세 · 남',
+      diff: '쉬움',
+      diffColor: 'emerald',
+      title: '급성 유리 파편 자상',
+      desc: '얕은 열상으로 전완부에 투명 유리 파편 3개가 박혀 있습니다. 유리 파편을 안전하게 제거하세요.',
+      region: 'arm',
+      baseBpm: 76,
+      epiCharges: 2,
+      bleedRate: 0.0,
+      damageMult: 0.75,
+      shards: [
+        { type: 'glass', rx: -0.22, ry: -0.06, rot: 0.45, scale: 1.0 },
+        { type: 'glass', rx: 0.04, ry: 0.08, rot: -0.7, scale: 0.9 },
+        { type: 'glass', rx: 0.25, ry: -0.03, rot: 1.1, scale: 0.95 }
+      ],
+      initialPools: 2,
+      activeBleeders: 0,
+      stitches: 4,
+      nerveZones: []
+    },
+    {
+      id: 1,
+      code: '케이스 02',
+      name: '정하은',
+      meta: '26세 · 여',
+      diff: '보통',
+      diffColor: 'amber',
+      title: '복합 금속 파편 및 출혈',
+      desc: '금속 볼트/스프링/파편 4개가 박혀 있으며 다중 출혈점이 주기적으로 피를 뿜습니다. 지혈과 파편 적출이 필요합니다.',
+      region: 'abdomen',
+      baseBpm: 92,
+      epiCharges: 3,
+      bleedRate: 0.35,
+      damageMult: 1.0,
+      shards: [
+        { type: 'bolt', rx: -0.26, ry: -0.07, rot: 0.3, scale: 1.0 },
+        { type: 'metal', rx: -0.05, ry: 0.09, rot: -0.4, scale: 0.95 },
+        { type: 'spring', rx: 0.14, ry: -0.08, rot: 0.85, scale: 1.0 },
+        { type: 'metal', rx: 0.27, ry: 0.05, rot: 1.5, scale: 0.88 }
+      ],
+      initialPools: 3,
+      activeBleeders: 2,
+      stitches: 5,
+      nerveZones: []
+    },
+    {
+      id: 2,
+      code: '케이스 03',
+      name: '박민수',
+      meta: '48세 · 남',
+      diff: '어려움',
+      diffColor: 'rose',
+      title: '중증 파열 및 심부 이물질',
+      desc: '다발성 이물질 5개가 민감한 부위에 박혀 있으며 빈번한 출혈과 높은 심정지 위험이 있습니다.',
+      region: 'chest',
+      baseBpm: 112,
+      epiCharges: 3,
+      bleedRate: 0.65,
+      damageMult: 1.25,
+      shards: [
+        { type: 'metal', rx: -0.30, ry: -0.08, rot: -0.3, scale: 0.92 },
+        { type: 'pin', rx: -0.14, ry: 0.11, rot: 0.9, scale: 1.05 },
+        { type: 'bolt', rx: 0.02, ry: -0.09, rot: 0.15, scale: 0.96 },
+        { type: 'glass', rx: 0.18, ry: 0.08, rot: -0.85, scale: 0.95 },
+        { type: 'pin', rx: 0.31, ry: -0.04, rot: 1.7, scale: 1.0 }
+      ],
+      initialPools: 4,
+      activeBleeders: 3,
+      stitches: 6,
+      nerveZones: [{ rx: -0.08, ry: 0.02, r: 22 }, { rx: 0.20, ry: -0.05, r: 20 }]
+    }
+  ];
+
+  const STEPS = [
+    { key: 'swab', name: '소독', tool: 'swab' },
+    { key: 'incise', name: '절개', tool: 'scalpel' },
+    { key: 'suction', name: '지혈', tool: 'suction' },
+    { key: 'extract', name: '적출', tool: 'forceps' },
+    { key: 'suture', name: '봉합', tool: 'suture' },
+    { key: 'dress', name: '드레싱', tool: 'dressing' }
+  ];
+
+  const TOOLS = [
+    { id: 'swab', key: '1', label: '베타딘 스왑', color: '#f59e0b', svg: `<svg viewBox="0 0 48 48" class="w-8 h-8"><rect x="21" y="16" width="6" height="27" rx="3" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/><ellipse cx="24" cy="13" rx="7" ry="9" fill="#d97706"/><ellipse cx="21" cy="10" rx="2.5" ry="4" fill="#fbbf24" opacity="0.7"/></svg>` },
+    { id: 'scalpel', key: '2', label: '메스', color: '#22d3ee', svg: `<svg viewBox="0 0 48 48" class="w-8 h-8"><path d="M12 36 L26 22 L30 26 L16 40 Q13 42 11 40 Q9 38 12 36 Z" fill="#94a3b8" stroke="#334155" stroke-width="1.5"/><path d="M26 22 L38 8 C39 14 36 21 30 26 Z" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/><line x1="27" y1="22" x2="36" y2="11" stroke="#22d3ee" stroke-width="1.2"/></svg>` },
+    { id: 'suction', key: '3', label: '석션기', color: '#38bdf8', svg: `<svg viewBox="0 0 48 48" class="w-8 h-8"><path d="M14 40 L18 14 L25 14 L21 40 Z" fill="#64748b" stroke="#334155" stroke-width="1.5"/><path d="M18 14 L28 8 L33 12 L25 14 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="1.5"/><circle cx="35" cy="9" r="3" fill="#7dd3fc" opacity="0.8"/></svg>` },
+    { id: 'forceps', key: '4', label: '핀셋', color: '#cbd5e1', svg: `<svg viewBox="0 0 48 48" class="w-8 h-8"><path d="M12 40 L26 10 L30 12 L15 41 Z" fill="#cbd5e1" stroke="#475569" stroke-width="1.4"/><path d="M15 41 L36 15 L33 13 L12 40 Z" fill="#94a3b8" stroke="#334155" stroke-width="1.4"/><circle cx="14" cy="39" r="2.2" fill="#e2e8f0"/></svg>` },
+    { id: 'suture', key: '5', label: '봉합침', color: '#818cf8', svg: `<svg viewBox="0 0 48 48" class="w-8 h-8"><path d="M12 34 C10 18, 22 8, 36 14" fill="none" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round"/><path d="M12 34 C18 39, 30 38, 38 30" fill="none" stroke="#6366f1" stroke-width="2" stroke-dasharray="3 2"/><circle cx="36" cy="14" r="2" fill="#22d3ee"/></svg>` },
+    { id: 'dressing', key: '6', label: '멸균 드레싱', color: '#34d399', svg: `<svg viewBox="0 0 48 48" class="w-8 h-8"><rect x="7" y="15" width="34" height="18" rx="4" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/><rect x="16" y="18" width="16" height="12" rx="2" fill="#d1fae5" stroke="#10b981" stroke-width="1.2"/><path d="M24 20 V28 M20 24 H28" stroke="#10b981" stroke-width="2" stroke-linecap="round"/></svg>` },
+    { id: 'epi', key: '7', label: '에피네프린', color: '#fb7185', svg: `<svg viewBox="0 0 48 48" class="w-8 h-8"><rect x="19" y="15" width="10" height="18" rx="2" fill="#ffe4e6" stroke="#f43f5e" stroke-width="1.5"/><rect x="20.5" y="21" width="7" height="11" fill="#fb7185"/><line x1="24" y1="7" x2="24" y2="15" stroke="#cbd5e1" stroke-width="2"/><rect x="17" y="33" width="14" height="3" rx="1" fill="#94a3b8"/><line x1="24" y1="36" x2="24" y2="42" stroke="#94a3b8" stroke-width="2.5"/><line x1="19" y1="42" x2="29" y2="42" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/></svg>` }
+  ];
+
+  /* =====================================================================
+     3. GLOBAL STATE & DOM REFERENCES
+     ===================================================================== */
+  const canvas = document.getElementById('surgery-canvas');
+  const ctx = canvas.getContext('2d');
+  const wrapper = document.getElementById('canvas-wrapper');
+
+  const ecgCanvas = document.getElementById('ecg-canvas');
+  const ecgCtx = ecgCanvas.getContext('2d');
+  const spo2Canvas = document.getElementById('spo2-canvas');
+  const spo2Ctx = spo2Canvas.getContext('2d');
+
+  // Offscreen mask canvas for antiseptic swabbing
+  const maskCanvas = document.createElement('canvas');
+  maskCanvas.width = 440;
+  maskCanvas.height = 240;
+  const maskCtx = maskCanvas.getContext('2d');
+
+  let viewW = 800, viewH = 560, dpr = 1;
+  let lastFrame = performance.now();
+
+  // Layout geometry computed dynamically in resize()
+  let geo = {
+    cx: 400, cy: 280,
+    limbW: 480, limbH: 250,
+    woundW: 260, woundH: 74,
+    cutStartX: 270, cutEndX: 530, cutY: 280,
+    trayX: 670, trayY: 360, trayRX: 78, trayRY: 56,
+    ivX: 110, ivY: 260, ivR: 28
+  };
+
+  let state = {
+    mode: 'title', // 'title' | 'playing' | 'paused' | 'codeblue' | 'result'
+    caseIdx: 0,
+    caseData: CASES[0],
+    stepIdx: 0,
+    selectedTool: 'swab',
+    elapsed: 0,
+    score: 0,
+    combo: 1,
+    maxCombo: 1,
+    mistakes: 0,
+    actionsTotal: 0,
+    actionsClean: 0,
+    stability: 100,
+    bpm: 76,
+    spo2: 99,
+    epiLeft: 2,
+    revivedUsed: false,
+    aedCharge: 0,
+
+    // Surgical progress state
+    swabProgress: 0,
+    swabGrid: new Uint8Array(24 * 12), // coverage tracker
+    cutProgress: 0,
+    cutPoints: [],
+    isCutting: false,
+    bloodPools: [],
+    bleeders: [],
+    shards: [],
+    draggedShard: null,
+    extractedCount: 0,
+    stitches: [],
+    activeStitchIdx: -1,
+    stitchDragX: 0, stitchDragY: 0,
+    dressingPlaced: false,
+    dressingPos: { x: 0, y: 0 },
+    hitStop: 0,
+    shakeTime: 0,
+    shakeMag: 0,
+    arcFlash: 0,
+
+    // Particles & floating texts
+    particles: [],
+    floats: [],
+
+    // Pointer state
+    ptr: { x: -200, y: -200, prevX: -200, prevY: -200, vx: 0, down: false, inside: false, angle: 0 },
+
+    // Monitor wave buffers
+    ecgPhase: 0,
+    ecgData: [],
+    spo2Data: [],
+    lastBeepPhase: -1,
+    breathPhase: 0,
+    ambientDust: []
+  };
+
+  for (let i = 0; i < 180; i++) { state.ecgData.push(0.5); state.spo2Data.push(0.5); }
+  for (let i = 0; i < 24; i++) {
+    state.ambientDust.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2, s: 0.008 + Math.random() * 0.015, a: 0.15 + Math.random() * 0.35 });
+  }
+
+  /* =====================================================================
+     4. UI INITIALIZATION (Timeline, Tools, Case Cards, Nurse)
+     ===================================================================== */
+  function buildTimeline() {
+    const nav = document.getElementById('step-timeline');
+    nav.innerHTML = STEPS.map((s, i) => `
+      <div id="tl-step-${i}" class="flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-bold border border-slate-700/80 bg-slate-900/70 text-slate-400 shrink-0 transition-all">
+        <span class="w-4 h-4 rounded-full bg-slate-800 flex items-center justify-center text-[10px] font-mono-tech">${i + 1}</span>
+        <span class="hidden sm:inline">${s.name}</span>
+      </div>
+    `).join('');
+  }
+
+  function updateTimeline() {
+    STEPS.forEach((s, i) => {
+      const el = document.getElementById(`tl-step-${i}`);
+      if (!el) return;
+      if (i < state.stepIdx) {
+        el.className = 'flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-bold border border-emerald-400/60 bg-emerald-500/20 text-emerald-300 shrink-0';
+      } else if (i === state.stepIdx && state.mode === 'playing') {
+        el.className = 'flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-bold border border-cyan-400 bg-cyan-500/25 text-white shadow-[0_0_12px_rgba(34,211,238,0.45)] shrink-0';
+      } else {
+        el.className = 'flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-bold border border-slate-700/80 bg-slate-900/70 text-slate-400 shrink-0';
+      }
+    });
+  }
+
+  function buildToolTray() {
+    const tray = document.getElementById('tool-tray');
+    tray.innerHTML = TOOLS.map(t => `
+      <button data-tool="${t.id}" class="tool-slot relative w-[76px] lg:w-full h-[64px] lg:h-[68px] rounded-xl flex flex-col items-center justify-center gap-0.5 shrink-0 px-1 cursor-pointer">
+        <span class="absolute top-1 left-1.5 font-mono-tech text-[9px] font-black text-slate-400 bg-slate-900/90 px-1 rounded border border-slate-700">${t.key}</span>
+        ${t.id === 'epi' ? `<span id="epi-badge" class="absolute top-1 right-1 font-mono-tech text-[9px] font-black text-white bg-rose-500 px-1.5 rounded-full">2</span>` : ''}
+        <div class="pointer-events-none">${t.svg}</div>
+        <span class="text-[10px] font-bold text-slate-200 leading-none truncate max-w-full">${t.label}</span>
+      </button>
+    `).join('');
+
+    tray.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sfx.unlock();
+        selectTool(btn.dataset.tool);
+      });
+    });
+  }
+
+  function updateToolTrayUI() {
+    const recTool = STEPS[state.stepIdx]?.tool;
+    document.querySelectorAll('#tool-tray .tool-slot').forEach(btn => {
+      const id = btn.dataset.tool;
+      btn.classList.toggle('active', id === state.selectedTool);
+      const isRec = (state.mode === 'playing' && id === recTool && id !== state.selectedTool) ||
+                    (state.mode === 'playing' && id === 'epi' && state.stability < 45 && state.epiLeft > 0);
+      btn.classList.toggle('recommended', isRec);
+    });
+    const epiBadge = document.getElementById('epi-badge');
+    if (epiBadge) {
+      epiBadge.textContent = state.epiLeft;
+      epiBadge.className = `absolute top-1 right-1 font-mono-tech text-[9px] font-black px-1.5 rounded-full ${state.epiLeft > 0 ? 'bg-rose-500 text-white' : 'bg-slate-700 text-slate-400'}`;
+    }
+  }
+
+  function selectTool(toolId) {
+    if (toolId === 'epi' && state.epiLeft <= 0 && state.mode === 'playing') {
+      sfx.errorBuzz();
+      setNurse('worried', '에피네프린 잔량이 없습니다!');
+      return;
+    }
+    state.selectedTool = toolId;
+    sfx.playTone(680, 0.04, 'triangle', 0.03);
+    updateToolTrayUI();
+  }
+
+  function buildCaseCards() {
+    const wrap = document.getElementById('case-cards');
+    const colorMap = {
+      emerald: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50',
+      amber: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
+      rose: 'bg-rose-500/20 text-rose-300 border-rose-400/50'
+    };
+    wrap.innerHTML = CASES.map(c => `
+      <div class="case-card rounded-2xl p-5 flex flex-col justify-between cursor-pointer" data-case="${c.id}">
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-mono-tech text-xs font-bold text-cyan-400">${c.code}</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-black border ${colorMap[c.diffColor]}">${c.diff}</span>
+          </div>
+          <div class="flex items-baseline gap-2 mb-1">
+            <h3 class="text-xl font-black text-white">${c.name}</h3>
+            <span class="text-xs text-slate-400">${c.meta}</span>
+          </div>
+          <div class="text-sm font-bold text-cyan-200 mb-2">${c.title}</div>
+          <p class="text-xs text-slate-300 leading-relaxed mb-4">${c.desc}</p>
+        </div>
+        <div class="space-y-2">
+          <div class="grid grid-cols-3 gap-1.5 text-[10px] text-center font-mono-tech">
+            <div class="bg-slate-950/70 rounded-lg py-1 border border-slate-800 text-slate-300">파편 ${c.shards.length}</div>
+            <div class="bg-slate-950/70 rounded-lg py-1 border border-slate-800 text-slate-300">출혈 ${c.activeBleeders}</div>
+            <div class="bg-slate-950/70 rounded-lg py-1 border border-slate-800 text-amber-300">주사 ${c.epiCharges}</div>
+          </div>
+          <button class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-400 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-black text-sm transition">
+            수술 시작
+          </button>
+        </div>
+      </div>
+    `).join('');
+
+    wrap.querySelectorAll('.case-card').forEach(card => {
+      card.addEventListener('click', () => {
+        sfx.unlock();
+        startCase(parseInt(card.dataset.case, 10));
+      });
+    });
+  }
+
+  function renderNurse(mood = 'calm') {
+    const eyes = mood === 'happy'
+      ? `<path d="M24 34 Q27 30 30 34" stroke="#0f172a" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M38 34 Q41 30 44 34" stroke="#0f172a" stroke-width="2.2" fill="none" stroke-linecap="round"/>`
+      : mood === 'alert'
+      ? `<circle cx="27" cy="33" r="2.8" fill="#0f172a"/><circle cx="41" cy="33" r="2.8" fill="#0f172a"/><path d="M23 28 L30 30 M45 28 L38 30" stroke="#7f1d1d" stroke-width="2" stroke-linecap="round"/>`
+      : `<circle cx="27" cy="33" r="2.2" fill="#0f172a"/><circle cx="41" cy="33" r="2.2" fill="#0f172a"/>`;
+    const mask = mood === 'happy'
+      ? `<path d="M21 41 Q34 45 47 41 L46 53 Q34 57 22 53 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="1.2"/>`
+      : `<path d="M21 40 Q34 43 47 40 L46 53 Q34 56 22 53 Z" fill="#7dd3fc" stroke="#0284c7" stroke-width="1.2"/>`;
+    const dotColor = mood === 'alert' ? 'bg-red-500 animate-ping' : mood === 'worried' ? 'bg-amber-400' : mood === 'happy' ? 'bg-emerald-400' : 'bg-cyan-400';
+    document.getElementById('nurse-mood-dot').className = `w-2 h-2 rounded-full ${dotColor}`;
+    document.getElementById('nurse-portrait').innerHTML = `
+      <svg viewBox="0 0 68 68" class="w-full h-full">
+        <rect x="0" y="0" width="68" height="68" fill="none"/>
+        <!-- Hair back -->
+        <ellipse cx="34" cy="31" rx="20" ry="21" fill="#1e293b"/>
+        <!-- Scrub shoulders -->
+        <path d="M10 68 C10 53, 58 53, 58 68 Z" fill="#0e7490"/>
+        <path d="M28 56 L34 64 L40 56" fill="#083344"/>
+        <!-- Face -->
+        <ellipse cx="34" cy="34" rx="15" ry="16" fill="#fde68a"/>
+        <!-- Surgical Cap -->
+        <path d="M16 26 C16 11, 52 11, 52 26 Q34 21 16 26 Z" fill="#0ea5e9" stroke="#0369a1" stroke-width="1"/>
+        <rect x="31" y="15" width="6" height="6" fill="#fff" rx="1"/>
+        ${eyes}
+        ${mask}
+      </svg>`;
+  }
+
+  function setNurse(mood, text) {
+    renderNurse(mood);
+    document.getElementById('nurse-dialogue').textContent = text;
+  }
+
+  /* =====================================================================
+     5. RESIZE & RESPONSIVE COORDINATE MAPPING (High-DPI DPR Scaling)
+     ===================================================================== */
+  function resize() {
+    const rect = wrapper.getBoundingClientRect();
+    viewW = Math.max(320, Math.floor(rect.width));
+    viewH = Math.max(260, Math.floor(rect.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Monitor canvases
+    const er = ecgCanvas.parentElement.getBoundingClientRect();
+    ecgCanvas.width = Math.max(120, Math.floor(er.width * dpr));
+    ecgCanvas.height = Math.max(40, Math.floor(er.height * dpr));
+    ecgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const sr = spo2Canvas.parentElement.getBoundingClientRect();
+    spo2Canvas.width = Math.max(120, Math.floor(sr.width * dpr));
+    spo2Canvas.height = Math.max(30, Math.floor(sr.height * dpr));
+    spo2Ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Compute surgical geometry proportionally
+    const cx = viewW * 0.45;
+    const cy = viewH * 0.53;
+    const limbW = Math.min(viewW * 0.62, 520);
+    const limbH = Math.min(viewH * 0.52, 260);
+    const woundW = limbW * 0.56;
+    const woundH = Math.min(limbH * 0.34, 82);
+
+    geo = {
+      cx, cy, limbW, limbH, woundW, woundH,
+      cutStartX: cx - woundW * 0.48,
+      cutEndX: cx + woundW * 0.48,
+      cutY: cy,
+      trayX: Math.min(viewW - 92, cx + limbW * 0.58 + 56),
+      trayY: cy + 58,
+      trayRX: Math.min(72, viewW * 0.088),
+      trayRY: Math.min(54, viewH * 0.11),
+      ivX: Math.max(46, cx - limbW * 0.52 - 42),
+      ivY: cy - 18,
+      ivR: 26
+    };
+  }
+
+  window.addEventListener('resize', resize);
+
+  /* =====================================================================
+     6. CASE SETUP & GAME FLOW
+     ===================================================================== */
+  function startCase(caseIdx) {
+    state.caseIdx = caseIdx;
+    const c = CASES[caseIdx];
+    state.caseData = c;
+    state.mode = 'playing';
+    state.stepIdx = 0;
+    state.selectedTool = 'swab';
+    state.elapsed = 0;
+    state.score = 0;
+    state.combo = 1;
+    state.maxCombo = 1;
+    state.mistakes = 0;
+    state.actionsTotal = 0;
+    state.actionsClean = 0;
+    state.stability = 100;
+    state.bpm = c.baseBpm;
+    state.spo2 = 99;
+    state.epiLeft = c.epiCharges;
+    state.revivedUsed = false;
+    state.aedCharge = 0;
+    state.swabProgress = 0;
+    state.swabGrid.fill(0);
+    maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+
+    state.cutProgress = 0;
+    state.cutPoints = [];
+    state.isCutting = false;
+    state.bloodPools = [];
+    state.bleeders = [];
+    state.draggedShard = null;
+    state.extractedCount = 0;
+    state.activeStitchIdx = -1;
+    state.dressingPlaced = false;
+    state.particles = [];
+    state.floats = [];
+    state.hitStop = 0;
+    state.shakeTime = 0;
+    state.arcFlash = 0;
+
+    // Build embedded shards
+    state.shards = c.shards.map((s, idx) => ({
+      id: idx,
+      type: s.type,
+      rx: s.rx,
+      ry: s.ry,
+      x: 0, y: 0,
+      rot: s.rot,
+      scale: s.scale,
+      extracted: false,
+      inDish: false,
+      dishAngle: (idx - 1.5) * 0.45,
+      dishOffX: ((idx % 3) - 1) * 18,
+      dishOffY: (Math.floor(idx / 3) - 0.5) * 14
+    }));
+
+    // Build paired suture nodes
+    state.stitches = [];
+    for (let i = 0; i < c.stitches; i++) {
+      const t = (i + 0.5) / c.stitches;
+      state.stitches.push({ t, done: false });
+    }
+
+    sfx.stopFlatline();
+    document.getElementById('title-modal').classList.add('hidden');
+    document.getElementById('result-modal').classList.add('hidden');
+    document.getElementById('pause-overlay').classList.add('hidden');
+    document.getElementById('code-blue-overlay').classList.add('hidden');
+    document.getElementById('top-patient-badge').textContent = `${c.code} · ${c.name} (${c.meta}) · ${c.diff}`;
+    document.getElementById('surgery-canvas').classList.add('hide-cursor');
+
+    resize();
+    updateTimeline();
+    updateToolTrayUI();
+    updateStageBanner();
+    setNurse('calm', '먼저 [1] 베타딘 스왑으로 환부를 꼼꼼히 문질러 소독하세요.');
+  }
+
+  function updateStageBanner() {
+    const msgs = [
+      '1단계: [1] 베타딘 스왑으로 환부를 90% 이상 소독하세요',
+      '2단계: [2] 메스로 점선 시작점→끝점까지 정확히 절개하세요',
+      '3단계: [3] 석션기로 혈액 웅덩이와 출혈점을 흡입하세요',
+      `4단계: [4] 핀셋으로 이물질을 적출 트레이로 옮기세요 (${state.extractedCount}/${state.shards.length})`,
+      `5단계: [5] 봉합침으로 상처 양쪽 노드를 이어 봉합하세요 (${state.stitches.filter(s => s.done).length}/${state.stitches.length})`,
+      '6단계: [6] 멸균 드레싱으로 봉합 부위를 덮어 마무리하세요'
+    ];
+    document.getElementById('stage-banner-text').textContent = msgs[state.stepIdx] || '수술 완료!';
+  }
+
+  function spawnBloodAndBleeders() {
+    state.bloodPools = [];
+    state.bleeders = [];
+    const c = state.caseData;
+    for (let i = 0; i < c.initialPools; i++) {
+      const t = (i + 0.5) / c.initialPools;
+      state.bloodPools.push({
+        rx: (t - 0.5) * 0.72,
+        ry: (Math.random() - 0.5) * 0.25,
+        r: 22 + Math.random() * 14,
+        maxR: 38
+      });
+    }
+    for (let i = 0; i < c.activeBleeders; i++) {
+      const t = (i + 0.5) / (c.activeBleeders + 0.2);
+      state.bleeders.push({
+        rx: (t - 0.5) * 0.62,
+        ry: (i % 2 === 0 ? -0.18 : 0.18),
+        active: true,
+        suctionHeld: 0,
+        pulse: Math.random() * 6
+      });
+    }
+  }
+
+  /* =====================================================================
+     7. SCORING, FEEDBACK, DAMAGE & CODE BLUE
+     ===================================================================== */
+  function addFloat(x, y, text, color = '#22d3ee', big = false) {
+    state.floats.push({ x, y, text, color, life: 1.0, vy: -42, big });
+  }
+  function addParticles(x, y, count, color, speed = 90) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = (0.35 + Math.random() * 0.85) * speed;
+      state.particles.push({
+        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+        r: 2 + Math.random() * 3.5, color, life: 0.6 + Math.random() * 0.45
+      });
+    }
+  }
+
+  function registerCleanAction(pts, x, y, label) {
+    state.actionsTotal++;
+    state.actionsClean++;
+    state.score += Math.round(pts * Math.min(5, state.combo));
+    state.combo = Math.min(5, state.combo + 1);
+    if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+    addFloat(x, y, `${label} +${Math.round(pts * state.combo)}`, '#34d399', true);
+    addParticles(x, y, 10, '#22d3ee', 85);
+  }
+
+  function applyDamage(amount, x, y, msg) {
+    if (state.mode !== 'playing') return;
+    state.mistakes++;
+    state.actionsTotal++;
+    state.combo = 1;
+    const dmg = amount * state.caseData.damageMult;
+    state.stability = Math.max(0, state.stability - dmg);
+    state.bpm = Math.min(165, state.bpm + 6);
+    state.shakeTime = 0.24;
+    state.shakeMag = 6;
+    flashScreen('rgba(239,68,68,0.42)', 160);
+    sfx.errorBuzz();
+    addFloat(x, y, msg, '#f87171', false);
+
+    if (state.stability < 35) {
+      setNurse('alert', '위험해요! [7] 에피네프린을 좌측 수액 포트에 투여하세요!');
+    } else {
+      setNurse('worried', msg);
+    }
+
+    if (state.stability <= 0) {
+      if (!state.revivedUsed) {
+        triggerCodeBlue();
+      } else {
+        finishSurgery(false);
+      }
+    }
+  }
+
+  function flashScreen(color, ms = 180) {
+    const el = document.getElementById('screen-flash');
+    el.style.backgroundColor = color;
+    el.style.opacity = '1';
+    setTimeout(() => { el.style.opacity = '0'; }, ms);
+  }
+
+  function triggerCodeBlue() {
+    state.mode = 'codeblue';
+    state.aedCharge = 0;
+    state.bpm = 0;
+    state.spo2 = 62;
+    document.getElementById('code-blue-overlay').classList.remove('hidden');
+    const btn = document.getElementById('btn-aed-shock');
+    btn.disabled = true;
+    btn.className = 'w-full py-4 rounded-xl font-black text-xl tracking-wide transition-all bg-slate-800 text-slate-400 border-2 border-slate-700 cursor-not-allowed';
+    btn.textContent = '충전 중... (0%)';
+    sfx.startFlatline();
+    sfx.aedCharge();
+    setNurse('alert', 'CODE BLUE!! 심정지 발생! AED 충전 완료 즉시 SHOCK 버튼을 누르세요!');
+  }
+
+  document.getElementById('btn-aed-shock').addEventListener('click', () => {
+    if (state.mode !== 'codeblue' || state.aedCharge < 100) return;
+    sfx.stopFlatline();
+    sfx.aedShock();
+    state.revivedUsed = true;
+    state.stability = 45;
+    state.bpm = state.caseData.baseBpm + 26;
+    state.spo2 = 92;
+    state.arcFlash = 1.0;
+    state.shakeTime = 0.45;
+    state.shakeMag = 12;
+    state.mode = 'playing';
+    document.getElementById('code-blue-overlay').classList.add('hidden');
+    flashScreen('rgba(56,189,248,0.85)', 240);
+    addFloat(geo.cx, geo.cy - 40, '소생 성공! 안정도 45%', '#38bdf8', true);
+    setNurse('happy', '맥박이 돌아왔습니다! 서둘러 수술을 마무리해주세요!');
+  });
+
+  function advanceStep(nextIdx, nurseMsg) {
+    state.stepIdx = nextIdx;
+    sfx.stepComplete();
+    updateTimeline();
+    updateStageBanner();
+    const rec = STEPS[nextIdx]?.tool;
+    if (rec) state.selectedTool = rec;
+    updateToolTrayUI();
+    if (nurseMsg) setNurse('happy', nurseMsg);
+  }
+
+  function finishSurgery(success) {
+    state.mode = 'result';
+    sfx.stopFlatline();
+    document.getElementById('surgery-canvas').classList.remove('hide-cursor');
+    document.getElementById('code-blue-overlay').classList.add('hidden');
+    document.getElementById('result-modal').classList.remove('hidden');
+
+    const precision = state.actionsTotal > 0 ? Math.round((state.actionsClean / state.actionsTotal) * 100) : 100;
+    let grade = '수술 실패', colorClass = 'border-rose-500 text-rose-400';
+    if (success) {
+      sfx.victory();
+      if (precision >= 90 && state.stability >= 75) { grade = 'S급 명의'; colorClass = 'border-amber-300 text-amber-300'; }
+      else if (precision >= 75 && state.stability >= 50) { grade = 'A급 전문의'; colorClass = 'border-emerald-400 text-emerald-300'; }
+      else if (precision >= 55) { grade = 'B급 레지던트'; colorClass = 'border-cyan-400 text-cyan-300'; }
+      else { grade = 'C급 인턴'; colorClass = 'border-slate-300 text-slate-200'; }
+      state.score += Math.round(state.stability * 25 + precision * 12);
+    }
+
+    document.getElementById('res-title').textContent = success ? '수술 성공 · 완료 보고서' : '수술 실패 · 긴급 보고서';
+    document.getElementById('res-patient').textContent = `${state.caseData.code} · ${state.caseData.name} (${state.caseData.meta}) · ${state.caseData.title}`;
+    const stamp = document.getElementById('res-stamp');
+    stamp.textContent = grade;
+    stamp.className = `stamp-anim px-4 py-2 rounded-xl border-4 font-black text-xl tracking-tight bg-slate-950/70 shrink-0 ${colorClass}`;
+
+    document.getElementById('stat-time').textContent = formatTime(state.elapsed);
+    document.getElementById('stat-precision').textContent = `${precision}%`;
+    document.getElementById('stat-combo').textContent = `x${state.maxCombo}`;
+    document.getElementById('stat-mistakes').textContent = state.mistakes;
+    document.getElementById('stat-stability').textContent = `${Math.round(state.stability)}%`;
+    document.getElementById('stat-extracted').textContent = `${state.extractedCount} / ${state.shards.length}`;
+    document.getElementById('stat-score').textContent = state.score.toLocaleString();
+
+    const nextBtn = document.getElementById('btn-res-next');
+    nextBtn.style.display = state.caseIdx < CASES.length - 1 ? 'block' : 'none';
+  }
+
+  /* =====================================================================
+     8. POINTER EVENTS & INTERACTIVE SURGICAL LOGIC
+     ===================================================================== */
+  function getCanvasPos(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  canvas.addEventListener('pointerenter', () => { state.ptr.inside = true; });
+  canvas.addEventListener('pointerleave', () => { state.ptr.inside = false; state.ptr.down = false; state.isCutting = false; });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    sfx.unlock();
+    const p = getCanvasPos(e);
+    state.ptr.x = p.x; state.ptr.y = p.y;
+    state.ptr.prevX = p.x; state.ptr.prevY = p.y;
+    state.ptr.down = true;
+
+    if (state.mode !== 'playing') return;
+
+    // [7] Epinephrine IV Port check (works anytime during surgery!)
+    if (state.selectedTool === 'epi') {
+      const dIV = Math.hypot(p.x - geo.ivX, p.y - geo.ivY);
+      if (dIV <= geo.ivR + 18 && state.epiLeft > 0) {
+        state.epiLeft--;
+        state.stability = Math.min(100, state.stability + 35);
+        state.bpm = Math.max(72, state.caseData.baseBpm);
+        state.spo2 = Math.min(100, state.spo2 + 6);
+        sfx.epiBoost();
+        addParticles(geo.ivX, geo.ivY, 16, '#fb7185', 110);
+        addFloat(geo.ivX + 20, geo.ivY - 24, '에피네프린 투여! +35% 안정', '#fb7185', true);
+        setNurse('happy', '바이탈이 빠르게 안정되고 있습니다!');
+        const rec = STEPS[state.stepIdx]?.tool;
+        if (rec) state.selectedTool = rec;
+        updateToolTrayUI();
+        return;
+      } else {
+        addFloat(p.x, p.y - 16, '좌측 IV 수액 포트를 클릭하세요!', '#fbbf24', false);
+        return;
+      }
+    }
+
+    // Step 2: Scalpel start
+    if (state.stepIdx === 1 && state.selectedTool === 'scalpel') {
+      if (Math.hypot(p.x - (geo.cutStartX + state.cutProgress * (geo.cutEndX - geo.cutStartX)), p.y - geo.cutY) < 42) {
+        state.isCutting = true;
+      }
+    }
+
+    // Step 4: Forceps grab embedded shard
+    if (state.stepIdx === 3 && state.selectedTool === 'forceps') {
+      for (const s of state.shards) {
+        if (s.extracted) continue;
+        const sx = geo.cx + s.rx * geo.woundW;
+        const sy = geo.cy + s.ry * geo.woundH;
+        if (Math.hypot(p.x - sx, p.y - sy) < 30) {
+          s.x = sx; s.y = sy;
+          state.draggedShard = s;
+          sfx.grabMetal();
+          if (state.bloodPools.some(bp => Math.hypot(p.x - (geo.cx + bp.rx * geo.woundW), p.y - (geo.cy + bp.ry * geo.woundH)) < bp.r)) {
+            applyDamage(6, p.x, p.y, '혈액이 시야를 가립니다! 먼저 흡입하세요.');
+          }
+          break;
+        }
+      }
+    }
+
+    // Step 5: Suture start
+    if (state.stepIdx === 4 && state.selectedTool === 'suture') {
+      for (let i = 0; i < state.stitches.length; i++) {
+        const st = state.stitches[i];
+        if (st.done) continue;
+        const nx = geo.cutStartX + st.t * (geo.cutEndX - geo.cutStartX);
+        const nyTop = geo.cutY - geo.woundH * 0.48;
+        const nyBot = geo.cutY + geo.woundH * 0.48;
+        if (Math.hypot(p.x - nx, p.y - nyTop) < 24 || Math.hypot(p.x - nx, p.y - nyBot) < 24) {
+          state.activeStitchIdx = i;
+          state.stitchDragX = p.x; state.stitchDragY = p.y;
+          break;
+        }
+      }
+    }
+
+    // Step 6: Sterile dressing placement
+    if (state.stepIdx === 5 && state.selectedTool === 'dressing') {
+      if (Math.abs(p.x - geo.cx) < geo.woundW * 0.65 && Math.abs(p.y - geo.cy) < geo.woundH * 0.95) {
+        state.dressingPlaced = true;
+        state.dressingPos = { x: geo.cx, y: geo.cy };
+        sfx.dressingStick();
+        registerCleanAction(800, geo.cx, geo.cy - 20, '멸균 봉합 완료!');
+        setTimeout(() => finishSurgery(true), 650);
+      }
+    }
+
+    handleContinuousAction(p.x, p.y, 0.016);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const p = getCanvasPos(e);
+    state.ptr.prevX = state.ptr.x;
+    state.ptr.prevY = state.ptr.y;
+    state.ptr.vx = (p.x - state.ptr.prevX);
+    state.ptr.x = p.x; state.ptr.y = p.y;
+    state.ptr.angle = Math.max(-0.45, Math.min(0.45, state.ptr.vx * 0.025));
+
+    if (state.mode !== 'playing') return;
+
+    if (state.draggedShard) {
+      state.draggedShard.x = p.x;
+      state.draggedShard.y = p.y;
+    }
+    if (state.activeStitchIdx >= 0) {
+      state.stitchDragX = p.x;
+      state.stitchDragY = p.y;
+      const st = state.stitches[state.activeStitchIdx];
+      const nx = geo.cutStartX + st.t * (geo.cutEndX - geo.cutStartX);
+      const nyTop = geo.cutY - geo.woundH * 0.48;
+      const nyBot = geo.cutY + geo.woundH * 0.48;
+      if (Math.hypot(p.x - nx, p.y - nyTop) < 20 || Math.hypot(p.x - nx, p.y - nyBot) < 20) {
+        // Check if dragged across centerline
+        if (Math.abs(p.x - nx) < 22 && Math.abs(p.y - geo.cy) > geo.woundH * 0.25) {
+          st.done = true;
+          state.activeStitchIdx = -1;
+          sfx.stitchSnap();
+          registerCleanAction(260, nx, geo.cy - 18, '봉합 완료!');
+          updateStageBanner();
+          if (state.stitches.every(s => s.done)) {
+            advanceStep(5, '완벽하게 봉합되었습니다! [6] 멸균 드레싱을 덮어 마무리하세요.');
+          }
+        }
+      }
+    }
+
+    if (state.ptr.down) handleContinuousAction(p.x, p.y, 0.016);
+  });
+
+  window.addEventListener('pointerup', () => {
+    state.ptr.down = false;
+    state.isCutting = false;
+    state.activeStitchIdx = -1;
+
+    if (state.draggedShard) {
+      const s = state.draggedShard;
+      state.draggedShard = null;
+      // Check if dropped inside stainless kidney dish
+      const dx = (s.x - geo.trayX) / (geo.trayRX + 22);
+      const dy = (s.y - geo.trayY) / (geo.trayRY + 22);
+      if (dx * dx + dy * dy <= 1.0) {
+        s.extracted = true;
+        s.inDish = true;
+        state.extractedCount++;
+        state.hitStop = 0.045;
+        sfx.trayDrop();
+        registerCleanAction(500, geo.trayX, geo.trayY - 26, '완벽 적출!');
+        updateStageBanner();
+        if (state.extractedCount >= state.shards.length) {
+          advanceStep(4, '모든 이물질을 적출했습니다! [5] 봉합침으로 상처를 닫아주세요.');
+        }
+      } else {
+        addFloat(s.x, s.y - 16, '우측 적출 트레이에 넣으세요!', '#fbbf24', false);
+      }
+    }
+  });
+
+  function handleContinuousAction(x, y, dt) {
+    // 1. Disinfecting (Betadine Swab)
+    if (state.stepIdx === 0 && state.selectedTool === 'swab') {
+      const rx = (x - (geo.cx - geo.woundW * 0.62)) / (geo.woundW * 1.24);
+      const ry = (y - (geo.cy - geo.woundH * 0.95)) / (geo.woundH * 1.9);
+      if (rx >= -0.05 && rx <= 1.05 && ry >= -0.05 && ry <= 1.05) {
+        sfx.swabRub();
+        const mx = rx * maskCanvas.width;
+        const my = ry * maskCanvas.height;
+        const g = maskCtx.createRadialGradient(mx, my, 4, mx, my, 38);
+        g.addColorStop(0, 'rgba(180,83,9,0.52)');
+        g.addColorStop(0.65, 'rgba(217,119,6,0.28)');
+        g.addColorStop(1, 'rgba(217,119,6,0)');
+        maskCtx.fillStyle = g;
+        maskCtx.beginPath(); maskCtx.arc(mx, my, 38, 0, Math.PI * 2); maskCtx.fill();
+
+        const gx = Math.floor(Math.max(0, Math.min(23, rx * 24)));
+        const gy = Math.floor(Math.max(0, Math.min(11, ry * 12)));
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const nx = gx + ox, ny = gy + oy;
+            if (nx >= 0 && nx < 24 && ny >= 0 && ny < 12) state.swabGrid[ny * 24 + nx] = 1;
+          }
+        }
+        let filled = 0;
+        for (let i = 0; i < state.swabGrid.length; i++) filled += state.swabGrid[i];
+        state.swabProgress = Math.min(100, (filled / (state.swabGrid.length * 0.85)) * 100);
+        if (state.swabProgress >= 90) {
+          state.swabProgress = 100;
+          registerCleanAction(300, geo.cx, geo.cy - 28, '소독 완료!');
+          advanceStep(1, '완벽하게 소독되었습니다! [2] 메스로 점선을 따라 절개하세요.');
+        }
+      }
+    }
+
+    // 2. Incision (Scalpel)
+    if (state.stepIdx === 1 && state.selectedTool === 'scalpel' && state.isCutting) {
+      const len = geo.cutEndX - geo.cutStartX;
+      const t = (x - geo.cutStartX) / len;
+      const dy = Math.abs(y - geo.cutY);
+      if (dy > 34) {
+        applyDamage(8, x, y, '절개선 이탈! 과다 출혈 주의!');
+        state.isCutting = false;
+        return;
+      }
+      if (t > state.cutProgress && t - state.cutProgress < 0.25) {
+        state.cutProgress = Math.min(1, t);
+        sfx.scalpelCut();
+        addParticles(x, y, 2, '#dc2626', 45);
+        if (state.cutProgress >= 0.96) {
+          state.cutProgress = 1;
+          state.isCutting = false;
+          spawnBloodAndBleeders();
+          registerCleanAction(400, geo.cx, geo.cy - 28, '정밀 절개!');
+          advanceStep(2, '절개 완료! [3] 석션기로 혈액을 깨끗이 흡입하세요.');
+        }
+      }
+    }
+
+    // 3. Suction (Blood Pools & Bleeders)
+    if (state.stepIdx === 2 && state.selectedTool === 'suction') {
+      let sucking = false;
+      for (let i = state.bloodPools.length - 1; i >= 0; i--) {
+        const bp = state.bloodPools[i];
+        const bx = geo.cx + bp.rx * geo.woundW;
+        const by = geo.cy + bp.ry * geo.woundH;
+        if (Math.hypot(x - bx, y - by) < bp.r + 22) {
+          bp.r -= 32 * dt * 2.2;
+          sucking = true;
+          addParticles(x, y, 1, '#991b1b', 40);
+          if (bp.r <= 4) {
+            state.bloodPools.splice(i, 1);
+            registerCleanAction(180, bx, by, '혈액 흡입!');
+          }
+        }
+      }
+      for (const bl of state.bleeders) {
+        if (!bl.active) continue;
+        const bx = geo.cx + bl.rx * geo.woundW;
+        const by = geo.cy + bl.ry * geo.woundH;
+        if (Math.hypot(x - bx, y - by) < 28) {
+          bl.suctionHeld += dt * 2.4;
+          sucking = true;
+          if (bl.suctionHeld >= 1.0) {
+            bl.active = false;
+            registerCleanAction(240, bx, by, '지혈 완료!');
+          }
+        }
+      }
+      if (sucking) sfx.suctionTick();
+      if (state.bloodPools.length === 0 && state.bleeders.every(b => !b.active)) {
+        advanceStep(3, '시야가 확보되었습니다! [4] 핀셋으로 이물질을 적출 트레이로 옮기세요.');
+      }
+    }
+  }
+
+  /* =====================================================================
+     9. RENDERING: OPERATING ROOM, PATIENT, WOUND, TRAY, CURSOR, MONITORS
+     ===================================================================== */
+  function renderScene(dt) {
+    ctx.save();
+    if (state.shakeTime > 0) {
+      const m = state.shakeMag * (state.shakeTime / 0.45);
+      ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+    }
+
+    // Background operating room gradient
+    const bgGrad = ctx.createRadialGradient(geo.cx, geo.cy - 40, 40, geo.cx, geo.cy, viewW * 0.78);
+    bgGrad.addColorStop(0, '#17384d');
+    bgGrad.addColorStop(0.6, '#0d202e');
+    bgGrad.addColorStop(1, '#07111a');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // Subtle sterile surgical grid
+    ctx.strokeStyle = 'rgba(34,211,238,0.045)';
+    ctx.lineWidth = 1;
+    const gs = 40;
+    for (let x = 0; x < viewW; x += gs) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, viewH); ctx.stroke(); }
+    for (let y = 0; y < viewH; y += gs) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(viewW, y); ctx.stroke(); }
+
+    // Breathing animation offset
+    const breath = Math.sin(state.breathPhase) * (state.caseData.region === 'chest' ? 4.2 : 2.6);
+
+    // Surgical drape around patient
+    ctx.save();
+    ctx.fillStyle = '#154a66';
+    roundRect(ctx, geo.cx - geo.limbW * 0.62, geo.cy - geo.limbH * 0.72, geo.limbW * 1.24, geo.limbH * 1.44, 28);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(125,211,252,0.22)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Patient skin region (Arm / Abdomen / Chest)
+    const skinGrad = ctx.createRadialGradient(geo.cx - 30, geo.cy - 30 + breath, 20, geo.cx, geo.cy + breath, geo.limbW * 0.58);
+    skinGrad.addColorStop(0, '#f5d0b5');
+    skinGrad.addColorStop(0.68, '#dfb090');
+    skinGrad.addColorStop(1, '#bd8968');
+    ctx.fillStyle = skinGrad;
+    roundRect(ctx, geo.cx - geo.limbW * 0.5, geo.cy - geo.limbH * 0.5 + breath, geo.limbW, geo.limbH, 48);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(12,74,110,0.65)';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+
+    // Offscreen Betadine Antiseptic sheen overlay
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    ctx.drawImage(maskCanvas, geo.cx - geo.woundW * 0.62, geo.cy - geo.woundH * 0.95 + breath, geo.woundW * 1.24, geo.woundH * 1.9);
+    ctx.restore();
+
+    // Nerve/vessel sensitive zones (Case 3)
+    if (state.stepIdx >= 1 && state.caseData.nerveZones.length) {
+      for (const nz of state.caseData.nerveZones) {
+        const nx = geo.cx + nz.rx * geo.woundW;
+        const ny = geo.cy + nz.ry * geo.woundH + breath;
+        ctx.fillStyle = 'rgba(250,204,21,0.16)';
+        ctx.strokeStyle = 'rgba(250,204,21,0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.arc(nx, ny, nz.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Incision guideline (Step 1)
+    if (state.stepIdx === 1) {
+      ctx.strokeStyle = 'rgba(34,211,238,0.9)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(geo.cutStartX, geo.cutY + breath);
+      ctx.lineTo(geo.cutEndX, geo.cutY + breath);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Start & End nodes
+      const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.18;
+      ctx.fillStyle = '#22d3ee';
+      ctx.beginPath(); ctx.arc(geo.cutStartX, geo.cutY + breath, 9 * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath(); ctx.arc(geo.cutEndX, geo.cutY + breath, 9, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Opened Wound Layer
+    if (state.cutProgress > 0.02) {
+      const openFactor = state.stepIdx === 4
+        ? 1 - (state.stitches.filter(s => s.done).length / Math.max(1, state.stitches.length)) * 0.85
+        : (state.stepIdx >= 5 ? 0.1 : 1);
+      const halfW = (geo.cutEndX - geo.cutStartX) * 0.5 * state.cutProgress;
+      const halfH = geo.woundH * 0.48 * openFactor;
+      const wcx = geo.cutStartX + halfW;
+
+      // Subcutaneous tissue
+      ctx.fillStyle = '#7f1d1d';
+      ctx.beginPath();
+      ctx.ellipse(wcx, geo.cutY + breath, Math.max(6, halfW), Math.max(4, halfH), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Muscle inner depth
+      const innerGrad = ctx.createRadialGradient(wcx, geo.cutY + breath, 5, wcx, geo.cutY + breath, Math.max(12, halfW));
+      innerGrad.addColorStop(0, '#450a0a');
+      innerGrad.addColorStop(0.7, '#991b1b');
+      innerGrad.addColorStop(1, '#dc2626');
+      ctx.fillStyle = innerGrad;
+      ctx.beginPath();
+      ctx.ellipse(wcx, geo.cutY + breath, Math.max(4, halfW * 0.9), Math.max(2, halfH * 0.78), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wound rim highlight
+      ctx.strokeStyle = 'rgba(254,202,202,0.45)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Embedded Foreign Shards (inside wound)
+    if (state.stepIdx >= 2 && state.stepIdx <= 4) {
+      for (const s of state.shards) {
+        if (s.extracted || s === state.draggedShard) continue;
+        const sx = geo.cx + s.rx * geo.woundW;
+        const sy = geo.cy + s.ry * geo.woundH + breath;
+        drawShard(ctx, s.type, sx, sy, s.rot, s.scale);
+      }
+    }
+
+    // Blood Pools
+    for (const bp of state.bloodPools) {
+      const bx = geo.cx + bp.rx * geo.woundW;
+      const by = geo.cy + bp.ry * geo.woundH + breath;
+      const rip = Math.sin(performance.now() * 0.004 + bp.rx * 10) * 1.5;
+      ctx.fillStyle = 'rgba(153,27,27,0.78)';
+      ctx.beginPath(); ctx.arc(bx, by, Math.max(2, bp.r + rip), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(248,113,113,0.22)';
+      ctx.beginPath(); ctx.arc(bx - bp.r * 0.25, by - bp.r * 0.25, Math.max(1, bp.r * 0.35), 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Active Bleeders
+    for (const bl of state.bleeders) {
+      if (!bl.active) continue;
+      const bx = geo.cx + bl.rx * geo.woundW;
+      const by = geo.cy + bl.ry * geo.woundH + breath;
+      const r = 6 + Math.abs(Math.sin(bl.pulse)) * 6;
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(254,202,202,0.8)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // Sutures (Step 5 & 6)
+    if (state.stepIdx >= 4) {
+      state.stitches.forEach((st, idx) => {
+        const nx = geo.cutStartX + st.t * (geo.cutEndX - geo.cutStartX);
+        const yT = geo.cutY - geo.woundH * 0.44 + breath;
+        const yB = geo.cutY + geo.woundH * 0.44 + breath;
+        if (st.done) {
+          ctx.strokeStyle = '#1e3a8a';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(nx - 2, yT + 4); ctx.lineTo(nx + 2, yB - 4); ctx.stroke();
+          ctx.fillStyle = '#60a5fa';
+          ctx.beginPath(); ctx.arc(nx - 2, yT + 4, 2.2, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(nx + 2, yB - 4, 2.2, 0, Math.PI * 2); ctx.fill();
+        } else if (state.stepIdx === 4) {
+          ctx.fillStyle = '#818cf8';
+          ctx.beginPath(); ctx.arc(nx, yT, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(nx, yB, 7, 0, Math.PI * 2); ctx.fill();
+          if (state.activeStitchIdx === idx) {
+            ctx.strokeStyle = '#6366f1';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(nx, yT); ctx.lineTo(state.stitchDragX, state.stitchDragY); ctx.stroke();
+          }
+        }
+      });
+    }
+
+    // Sterile Dressing (Step 6)
+    if (state.dressingPlaced) {
+      const dx = state.dressingPos.x, dy = state.dressingPos.y + breath;
+      ctx.fillStyle = '#f8fafc';
+      roundRect(ctx, dx - geo.woundW * 0.6, dy - 38, geo.woundW * 1.2, 76, 12);
+      ctx.fill();
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#d1fae5';
+      roundRect(ctx, dx - geo.woundW * 0.36, dy - 26, geo.woundW * 0.72, 52, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.8; ctx.stroke();
+    }
+    ctx.restore();
+
+    // IV Fluid Port (left side for Epinephrine)
+    drawIVPort(ctx, geo.ivX, geo.ivY, geo.ivR);
+
+    // Stainless Steel Kidney Dish (Right side for Extracted Shards)
+    drawKidneyDish(ctx, geo.trayX, geo.trayY, geo.trayRX, geo.trayRY);
+
+    // Dragged Shard (above everything)
+    if (state.draggedShard) {
+      drawShard(ctx, state.draggedShard.type, state.draggedShard.x, state.draggedShard.y, state.draggedShard.rot, state.draggedShard.scale * 1.18, true);
+    }
+
+    // Ambient Sterile Dust
+    for (const d of state.ambientDust) {
+      ctx.fillStyle = `rgba(186,230,253,${d.a})`;
+      ctx.beginPath(); ctx.arc(d.x * viewW, d.y * viewH, d.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Particles
+    for (const p of state.particles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating Score / Callout Text
+    for (const f of state.floats) {
+      ctx.globalAlpha = Math.max(0, f.life);
+      ctx.font = f.big ? '900 18px "Noto Sans KR"' : '700 13px "Noto Sans KR"';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillText(f.text, f.x + 1, f.y + 1);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+
+    // Overhead Radial Surgical Spotlight Beam
+    const spotAlpha = state.mode === 'codeblue' ? 0.08 : 0.16;
+    const spot = ctx.createRadialGradient(geo.cx, geo.cy, 20, geo.cx, geo.cy, Math.max(geo.limbW, geo.limbH) * 0.9);
+    spot.addColorStop(0, `rgba(255,255,255,${spotAlpha})`);
+    spot.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = spot;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // AED Electric Arc Flash
+    if (state.arcFlash > 0) {
+      ctx.strokeStyle = `rgba(125,211,252,${state.arcFlash})`;
+      ctx.lineWidth = 4;
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        let ax = geo.cx - 80, ay = geo.cy - 40 + k * 40;
+        ctx.moveTo(ax, ay);
+        for (let s = 1; s <= 6; s++) {
+          ax += 28; ay += (Math.random() - 0.5) * 44;
+          ctx.lineTo(ax, ay);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // Custom Surgical Tool Cursor
+    if (state.mode === 'playing' && state.ptr.inside) {
+      drawToolCursor(ctx, state.selectedTool, state.ptr.x, state.ptr.y, state.ptr.angle, state.ptr.down);
+    }
+
+    ctx.restore();
+  }
+
+  function drawIVPort(ctx, x, y, r) {
+    const urgent = state.stability < 45 && state.epiLeft > 0;
+    const pulse = urgent ? 1 + Math.sin(performance.now() * 0.01) * 0.18 : 1;
+    // Tube
+    ctx.strokeStyle = 'rgba(226,232,240,0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.quadraticCurveTo(x + 70, y + 30, geo.cx - geo.limbW * 0.45, geo.cy); ctx.stroke();
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = urgent ? 'rgba(244,63,94,0.3)' : 'rgba(14,165,233,0.18)';
+    ctx.beginPath(); ctx.arc(0, 0, r + 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = urgent ? '#fb7185' : '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = urgent ? '#fb7185' : '#38bdf8';
+    ctx.font = '900 10px "JetBrains Mono"';
+    ctx.textAlign = 'center';
+    ctx.fillText('IV', 0, 3);
+    ctx.restore();
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 10px "Noto Sans KR"';
+    ctx.textAlign = 'center';
+    ctx.fillText('수액 포트', x, y + r + 15);
+  }
+
+  function drawKidneyDish(ctx, x, y, rx, ry) {
+    ctx.save();
+    const g = ctx.createLinearGradient(x - rx, y - ry, x + rx, y + ry);
+    g.addColorStop(0, '#f1f5f9');
+    g.addColorStop(0.5, '#94a3b8');
+    g.addColorStop(1, '#475569');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, -0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#334155';
+    ctx.beginPath(); ctx.ellipse(x, y + 3, rx * 0.82, ry * 0.74, -0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Draw extracted shards resting inside dish
+    for (const s of state.shards) {
+      if (!s.inDish) continue;
+      drawShard(ctx, s.type, x + s.dishOffX, y + s.dishOffY, s.dishAngle, 0.72);
+    }
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 10px "Noto Sans KR"';
+    ctx.textAlign = 'center';
+    ctx.fillText('적출 트레이', x, y + ry + 16);
+    ctx.restore();
+  }
+
+  function drawShard(ctx, type, x, y, rot, scale, lifted = false) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(scale, scale);
+    if (lifted) {
+      ctx.shadowColor = 'rgba(0,0,0,0.65)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 8;
+    }
+    if (type === 'glass') {
+      ctx.fillStyle = 'rgba(186,230,253,0.85)';
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-14, 4); ctx.lineTo(2, -13); ctx.lineTo(15, 2); ctx.lineTo(4, 11); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    } else if (type === 'bolt') {
+      ctx.fillStyle = '#94a3b8';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-13, -4, 20, 8); ctx.strokeRect(-13, -4, 20, 8);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(6, -8, 8, 16); ctx.strokeRect(6, -8, 8, 16);
+    } else if (type === 'spring') {
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let i = -14; i <= 14; i += 2) ctx.lineTo(i, Math.sin(i * 0.7) * 6);
+      ctx.stroke();
+    } else if (type === 'pin') {
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(12, 0); ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(13, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#64748b';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(10, -9); ctx.lineTo(14, 6); ctx.lineTo(-8, 10); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawToolCursor(ctx, tool, x, y, angle, down) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle + (down ? -0.14 : 0));
+    const scale = down ? 0.94 : 1;
+    ctx.scale(scale, scale);
+
+    if (tool === 'swab') {
+      ctx.rotate(-0.4);
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-3, 0, 6, 36);
+      ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.ellipse(0, 0, 8, 11, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (tool === 'scalpel') {
+      ctx.rotate(0.75);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(-3.5, 8, 7, 34);
+      ctx.fillStyle = '#f1f5f9';
+      ctx.beginPath(); ctx.moveTo(-2, 10); ctx.lineTo(3, -12); ctx.lineTo(6, 10); ctx.closePath(); ctx.fill();
+    } else if (tool === 'suction') {
+      ctx.rotate(0.5);
+      ctx.fillStyle = '#64748b'; ctx.fillRect(-4, 6, 8, 36);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(-5, -6, 10, 14);
+      if (down) { ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -6, 9, 0, Math.PI * 2); ctx.stroke(); }
+    } else if (tool === 'forceps') {
+      const gap = down ? 2 : 7;
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-gap, 0); ctx.lineTo(0, 38); ctx.lineTo(gap, 0); ctx.stroke();
+    } else if (tool === 'suture') {
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(10, 10, 12, Math.PI * 0.9, Math.PI * 1.9); ctx.stroke();
+      ctx.strokeStyle = '#6366f1'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(22, 6); ctx.lineTo(34, 24); ctx.stroke();
+    } else if (tool === 'dressing') {
+      ctx.fillStyle = 'rgba(248,250,252,0.92)';
+      roundRect(ctx, -28, -14, 56, 28, 6); ctx.fill();
+      ctx.fillStyle = '#10b981'; ctx.fillRect(-2, -8, 4, 16); ctx.fillRect(-8, -2, 16, 4);
+    } else if (tool === 'epi') {
+      ctx.rotate(0.55);
+      ctx.fillStyle = '#ffe4e6'; ctx.fillRect(-5, 4, 10, 26);
+      ctx.fillStyle = '#fb7185'; ctx.fillRect(-4, 12, 8, 16);
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(0, -10); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function renderMonitors(dt) {
+    const ew = ecgCanvas.width / dpr, eh = ecgCanvas.height / dpr;
+    const sw = spo2Canvas.width / dpr, sh = spo2Canvas.height / dpr;
+
+    const bps = state.mode === 'codeblue' ? 0 : Math.max(0.6, state.bpm / 60);
+    if (bps > 0) {
+      state.ecgPhase += dt * bps;
+      if (state.ecgPhase >= 1) {
+        state.ecgPhase -= 1;
+        if (state.mode === 'playing') sfx.ecgBeep(state.bpm);
+      }
+    }
+    // PQRST waveform synthesis
+    const p = state.ecgPhase;
+    let ecgY = 0.5;
+    if (bps > 0) {
+      if (p > 0.12 && p < 0.20) ecgY = 0.5 - Math.sin((p - 0.12) / 0.08 * Math.PI) * 0.12;
+      else if (p > 0.26 && p < 0.29) ecgY = 0.5 + 0.14;
+      else if (p >= 0.29 && p < 0.33) ecgY = 0.5 - 0.42;
+      else if (p >= 0.33 && p < 0.37) ecgY = 0.5 + 0.22;
+      else if (p > 0.48 && p < 0.62) ecgY = 0.5 - Math.sin((p - 0.48) / 0.14 * Math.PI) * 0.16;
+    }
+    state.ecgData.push(ecgY);
+    if (state.ecgData.length > 180) state.ecgData.shift();
+
+    ecgCtx.clearRect(0, 0, ew, eh);
+    ecgCtx.strokeStyle = state.mode === 'codeblue' ? '#ef4444' : '#10b981';
+    ecgCtx.lineWidth = 2;
+    ecgCtx.beginPath();
+    state.ecgData.forEach((v, i) => {
+      const x = (i / (state.ecgData.length - 1)) * ew;
+      const y = v * eh;
+      if (i === 0) ecgCtx.moveTo(x, y); else ecgCtx.lineTo(x, y);
+    });
+    ecgCtx.stroke();
+
+    const spY = bps > 0 ? 0.55 - Math.max(0, Math.sin((p + 0.25) * Math.PI * 2)) * 0.32 : 0.72;
+    state.spo2Data.push(spY);
+    if (state.spo2Data.length > 180) state.spo2Data.shift();
+    spo2Ctx.clearRect(0, 0, sw, sh);
+    spo2Ctx.strokeStyle = state.mode === 'codeblue' ? '#ef4444' : '#22d3ee';
+    spo2Ctx.lineWidth = 1.8;
+    spo2Ctx.beginPath();
+    state.spo2Data.forEach((v, i) => {
+      const x = (i / (state.spo2Data.length - 1)) * sw;
+      const y = v * sh;
+      if (i === 0) spo2Ctx.moveTo(x, y); else spo2Ctx.lineTo(x, y);
+    });
+    spo2Ctx.stroke();
+  }
+
+  /* =====================================================================
+     10. MAIN GAME LOOP
+     ===================================================================== */
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = Math.floor(sec % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function loop(now) {
+    const rawDt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    if (state.hitStop > 0) {
+      state.hitStop -= rawDt;
+    } else {
+      const dt = state.mode === 'paused' ? 0 : rawDt;
+      state.breathPhase += dt * (state.mode === 'codeblue' ? 0.1 : 2.1);
+
+      if (state.mode === 'playing') {
+        state.elapsed += dt;
+        // Active bleeders slowly drain stability and grow blood pools
+        const activeCount = state.bleeders.filter(b => b.active).length;
+        if (activeCount > 0) {
+          state.stability = Math.max(0, state.stability - activeCount * state.caseData.bleedRate * dt * 1.1);
+          for (const bl of state.bleeders) {
+            if (bl.active) bl.pulse += dt * 7;
+          }
+          if (state.stability <= 0) {
+            if (!state.revivedUsed) triggerCodeBlue();
+            else finishSurgery(false);
+          }
+        }
+      } else if (state.mode === 'codeblue') {
+        state.aedCharge = Math.min(100, state.aedCharge + dt * 58);
+        document.getElementById('aed-charge-bar').style.width = `${state.aedCharge}%`;
+        const btn = document.getElementById('btn-aed-shock');
+        if (state.aedCharge >= 100) {
+          btn.disabled = false;
+          btn.className = 'w-full py-4 rounded-xl font-black text-2xl tracking-wider transition-all bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 border-2 border-white shadow-[0_0_30px_rgba(251,191,36,0.9)] animate-pulse cursor-pointer';
+          btn.textContent = '⚡ SHOCK! 전기 충격 가하기';
+        } else {
+          btn.textContent = `충전 중... (${Math.floor(state.aedCharge)}%)`;
+        }
+      }
+
+      if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - rawDt);
+      if (state.arcFlash > 0) state.arcFlash = Math.max(0, state.arcFlash - rawDt * 2.5);
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * rawDt; p.y += p.vy * rawDt; p.life -= rawDt * 1.4;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.floats.length - 1; i >= 0; i--) {
+        const f = state.floats[i];
+        f.y += f.vy * rawDt; f.life -= rawDt * 0.9;
+        if (f.life <= 0) state.floats.splice(i, 1);
+      }
+      for (const d of state.ambientDust) {
+        d.y -= d.s * rawDt;
+        if (d.y < 0) { d.y = 1; d.x = Math.random(); }
+      }
+    }
+
+    // Update UI Readouts
+    document.getElementById('top-timer').textContent = formatTime(state.elapsed);
+    document.getElementById('combo-val').textContent = `x${state.combo}`;
+    document.getElementById('bpm-val').textContent = Math.round(state.bpm);
+    document.getElementById('spo2-val').textContent = Math.round(state.spo2);
+    const sys = state.mode === 'codeblue' ? 0 : Math.round(80 + state.stability * 0.44);
+    const dia = state.mode === 'codeblue' ? 0 : Math.round(48 + state.stability * 0.32);
+    document.getElementById('bp-val').textContent = `${sys}/${dia}`;
+    const prec = state.actionsTotal > 0 ? Math.round((state.actionsClean / state.actionsTotal) * 100) : 100;
+    document.getElementById('precision-val').textContent = `${prec}%`;
+    document.getElementById('score-val').textContent = state.score.toLocaleString();
+    document.getElementById('stability-val').textContent = `${Math.round(state.stability)}%`;
+    const sbar = document.getElementById('stability-bar');
+    sbar.style.width = `${state.stability}%`;
+    sbar.className = `h-full transition-all duration-200 rounded-full ${state.stability > 60 ? 'bg-gradient-to-r from-emerald-500 to-teal-300' : state.stability > 35 ? 'bg-gradient-to-r from-amber-500 to-yellow-300' : 'bg-gradient-to-r from-red-600 to-rose-400'}`;
+
+    const pill = document.getElementById('vital-status-pill');
+    const vig = document.getElementById('alert-vignette');
+    if (state.mode === 'codeblue') {
+      pill.textContent = '심정지'; pill.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/30 text-red-300 border border-red-400 animate-pulse';
+      vig.classList.add('critical');
+    } else if (state.stability < 35) {
+      pill.textContent = '위험'; pill.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/25 text-red-300 border border-red-500/50';
+      vig.classList.add('critical');
+    } else if (state.stability < 65) {
+      pill.textContent = '주의'; pill.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      vig.classList.remove('critical');
+    } else {
+      pill.textContent = '정상'; pill.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      vig.classList.remove('critical');
+    }
+
+    // Current stage progress %
+    let pct = 0;
+    if (state.stepIdx === 0) pct = Math.round(state.swabProgress);
+    else if (state.stepIdx === 1) pct = Math.round(state.cutProgress * 100);
+    else if (state.stepIdx === 2) pct = state.caseData.initialPools > 0 ? Math.round((1 - (state.bloodPools.length + state.bleeders.filter(b => b.active).length) / (state.caseData.initialPools + state.caseData.activeBleeders)) * 100) : 100;
+    else if (state.stepIdx === 3) pct = Math.round((state.extractedCount / Math.max(1, state.shards.length)) * 100);
+    else if (state.stepIdx === 4) pct = Math.round((state.stitches.filter(s => s.done).length / Math.max(1, state.stitches.length)) * 100);
+    else if (state.stepIdx === 5) pct = state.dressingPlaced ? 100 : 0;
+    document.getElementById('stage-progress-text').textContent = `${Math.max(0, Math.min(100, pct))}%`;
+    document.getElementById('stage-progress-bar').style.width = `${Math.max(0, Math.min(100, pct))}%`;
+
+    renderMonitors(rawDt);
+    renderScene(rawDt);
+    requestAnimationFrame(loop);
+  }
+
+  /* =====================================================================
+     11. GLOBAL BUTTONS & KEYBOARD HOTKEYS
+     ===================================================================== */
+  window.addEventListener('keydown', (e) => {
+    const keyMap = { '1': 'swab', '2': 'scalpel', '3': 'suction', '4': 'forceps', '5': 'suture', '6': 'dressing', '7': 'epi' };
+    if (keyMap[e.key] && state.mode === 'playing') {
+      sfx.unlock();
+      selectTool(keyMap[e.key]);
+    } else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+      if (state.mode === 'playing') togglePause();
+      else if (state.mode === 'paused') togglePause();
+    }
+  });
+
+  function togglePause() {
+    if (state.mode === 'playing') {
+      state.mode = 'paused';
+      document.getElementById('pause-overlay').classList.remove('hidden');
+    } else if (state.mode === 'paused') {
+      state.mode = 'playing';
+      document.getElementById('pause-overlay').classList.add('hidden');
+    }
+  }
+
+  document.getElementById('btn-pause').addEventListener('click', togglePause);
+  document.getElementById('btn-resume').addEventListener('click', togglePause);
+  document.getElementById('btn-pause-restart').addEventListener('click', () => startCase(state.caseIdx));
+  document.getElementById('btn-pause-menu').addEventListener('click', () => {
+    state.mode = 'title'; sfx.stopFlatline();
+    document.getElementById('pause-overlay').classList.add('hidden');
+    document.getElementById('title-modal').classList.remove('hidden');
+  });
+
+  document.getElementById('btn-mute').addEventListener('click', () => {
+    sfx.unlock();
+    const muted = sfx.toggleMute();
+    document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+    document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+  });
+
+  const openHelp = () => document.getElementById('help-modal').classList.remove('hidden');
+  const closeHelp = () => document.getElementById('help-modal').classList.add('hidden');
+  document.getElementById('btn-help').addEventListener('click', openHelp);
+  document.getElementById('btn-title-help').addEventListener('click', openHelp);
+  document.getElementById('btn-close-help').addEventListener('click', closeHelp);
+  document.getElementById('btn-ok-help').addEventListener('click', closeHelp);
+
+  document.getElementById('btn-res-retry').addEventListener('click', () => startCase(state.caseIdx));
+  document.getElementById('btn-res-next').addEventListener('click', () => startCase(Math.min(CASES.length - 1, state.caseIdx + 1)));
+  document.getElementById('btn-res-menu').addEventListener('click', () => {
+    state.mode = 'title';
+    document.getElementById('result-modal').classList.add('hidden');
+    document.getElementById('title-modal').classList.remove('hidden');
+  });
+
+  // Boot
+  buildTimeline();
+  buildToolTray();
+  buildCaseCards();
+  renderNurse('calm');
+  resize();
+  updateToolTrayUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
