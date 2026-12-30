@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>프리즘의 제왕 - TFT 스타일 오토배틀러</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at 50% 20%, #1a1b3a 0%, #0b0c1c 60%, #05050d 100%);
+            color: #f8fafc;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* 프리즘 무지개 애니메이션 */
+        @keyframes prismaticShift {
+            0% { background-position: 0% 50%; filter: hue-rotate(0deg); }
+            50% { background-position: 100% 50%; filter: hue-rotate(30deg); }
+            100% { background-position: 0% 50%; filter: hue-rotate(0deg); }
+        }
+        .prismatic-bg {
+            background: linear-gradient(120deg, #ff4d4d, #f9cb28, #00f2fe, #b465da, #ff4d4d);
+            background-size: 300% 300%;
+            animation: prismaticShift 3s ease infinite;
+        }
+        .prismatic-border {
+            position: relative;
+            background: linear-gradient(135deg, #ff5f6d, #ffc371, #00f2fe, #a18cd1, #fbc2eb);
+            background-size: 300% 300%;
+            animation: prismaticShift 2.5s linear infinite;
+            box-shadow: 0 0 18px rgba(0, 242, 254, 0.6), 0 0 32px rgba(255, 77, 77, 0.4);
+        }
+        .gold-shimmer {
+            background: linear-gradient(110deg, #78350f 15%, #fbbf24 35%, #fef08a 50%, #fbbf24 65%, #78350f 85%);
+            background-size: 250% 100%;
+            animation: shimmer 2.2s infinite linear;
+        }
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        /* 화면 흔들림 (Hitstop & 5코3성 뽕맛) */
+        @keyframes screenShake {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            15% { transform: translate(-10px, 6px) rotate(-0.8deg); }
+            30% { transform: translate(10px, -8px) rotate(0.8deg); }
+            45% { transform: translate(-8px, -6px) rotate(-0.5deg); }
+            60% { transform: translate(8px, 8px) rotate(0.5deg); }
+            75% { transform: translate(-5px, 4px) rotate(-0.2deg); }
+        }
+        .shake-heavy {
+            animation: screenShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        /* 컷신 텍스트 팡파르 */
+        @keyframes bannerPop {
+            0% { transform: scale(0.3) translateY(60px); opacity: 0; }
+            40% { transform: scale(1.12) translateY(0); opacity: 1; }
+            65% { transform: scale(0.98) translateY(0); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .banner-pop {
+            animation: bannerPop 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* 3성 오라 회전 */
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .spin-slow {
+            animation: spinSlow 6s linear infinite;
+        }
+
+        /* 보드 셀 스타일 */
+        .board-cell {
+            transition: all 0.15s ease;
+            border: 1px solid rgba(148, 163, 184, 0.15);
+            background: rgba(15, 23, 42, 0.55);
+            position: relative;
+        }
+        .board-cell.enemy-side {
+            background: rgba(45, 16, 28, 0.35);
+            border-color: rgba(244, 63, 94, 0.18);
+        }
+        .board-cell.player-side:hover {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: rgba(56, 189, 248, 0.65);
+        }
+        .board-cell.drag-over {
+            background: rgba(251, 191, 36, 0.3) !important;
+            border-color: #fbbf24 !important;
+            box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.5);
+        }
+
+        /* 캐러셀 회전 트랙 */
+        #carousel-ring {
+            position: relative;
+            width: 380px;
+            height: 380px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(30,41,59,0.2) 0%, rgba(15,23,42,0.85) 68%, rgba(251,191,36,0.35) 100%);
+            border: 3px solid rgba(251, 191, 36, 0.45);
+            box-shadow: 0 0 50px rgba(56, 189, 248, 0.25), inset 0 0 40px rgba(0, 0, 0, 0.7);
+        }
+        @media (max-width: 640px) {
+            #carousel-ring {
+                width: 300px;
+                height: 300px;
+            }
+        }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(251, 191, 36, 0.6); }
+
+        /* 데미지 플로팅 */
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0) scale(0.7); opacity: 1; }
+            25% { transform: translate(-50%, -22px) scale(1.25); opacity: 1; }
+            100% { transform: translate(-50%, -62px) scale(0.9); opacity: 0; }
+        }
+        .dmg-float {
+            position: absolute;
+            pointer-events: none;
+            font-weight: 900;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+            animation: floatUp 0.9s ease-out forwards;
+            z-index: 50;
+        }
+        .dmg-crit {
+            font-size: 1.35rem;
+            color: #fde047;
+            text-shadow: 0 0 12px #f59e0b, 0 2px 6px #000;
+        }
+        .dmg-god {
+            font-size: 2rem;
+            background: linear-gradient(to right, #fef08a, #38bdf8, #f472b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 12px rgba(251,191,36,0.9));
+        }
+
+        /* 글래스 패널 */
+        .glass {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between overflow-hidden select-none">
+
+    <!-- 전체화면 이펙트 캔버스 (파티클, 메테오, 번개, 5코3성 폭죽) -->
+    <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-40"></canvas>
+
+    <!-- 상단 HUD -->
+    <header class="glass px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20 border-b border-amber-500/30">
+        <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2">
+                <span class="text-xl sm:text-2xl">👑</span>
+                <div>
+                    <h1 class="text-sm sm:text-base font-black tracking-tight bg-gradient-to-r from-amber-300 via-yellow-200 to-cyan-300 bg-clip-text text-transparent">
+                        프리즘의 제왕
+                    </h1>
+                    <p id="active-encounter-badge" class="text-[10px] sm:text-xs text-amber-300/90 font-semibold truncate max-w-[180px] sm:max-w-[260px]">
+                        조우자: 선택 대기중...
+                    </p>
+                </div>
+            </div>
+            <div class="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/70 border border-slate-700/80 text-xs font-bold">
+                <span class="text-cyan-400">STAGE</span>
+                <span id="stage-display" class="text-white">1-1</span>
+                <span class="text-slate-500">|</span>
+                <span id="phase-display" class="text-amber-300">정비 시간</span>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm font-bold">
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-950/60 border border-rose-500/40" title="전략가 체력">
+                <span>❤️</span>
+                <span id="hp-display" class="text-rose-200">100</span>
+            </div>
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-400/50" title="골드">
+                <span>🪙</span>
+                <span id="gold-display" class="text-amber-300">50</span>
+            </div>
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-950/60 border border-indigo-400/40" title="배치 가능 기물">
+                <span>⚔️</span>
+                <span id="cap-display" class="text-indigo-200">0 / 4</span>
+            </div>
+            <button id="btn-carousel-open" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold shadow-lg shadow-cyan-500/20 transition active:scale-95">
+                🎡 공동 선택
+            </button>
+            <button id="btn-showtime" class="px-2.5 py-1 rounded-lg prismatic-bg text-slate-950 text-xs font-black shadow-lg transition active:scale-95 border border-white/60" title="5코스트 확률 65% + 100골드 + 프리즘 체험!">
+                🔥 쇼타임 모드
+            </button>
+            <button id="btn-sound" class="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-600/50 text-xs" title="사운드 켜기/끄기">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 게임 영역 -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative z-10 px-2 py-1.5 gap-2">
+        <!-- 좌측 시너지 패널 -->
+        <aside class="glass rounded-xl p-2 lg:w-52 flex lg:flex-col gap-2 overflow-x-auto lg:overflow-y-auto shrink-0 border border-slate-700/60">
+            <div class="hidden lg:flex items-center justify-between border-b border-slate-700/60 pb-1.5">
+                <span class="text-xs font-black text-amber-300 tracking-wider">✨ 시너지 (특성)</span>
+                <span class="text-[10px] text-slate-400">프리즘 달성시 폭주</span>
+            </div>
+            <div id="synergy-list" class="flex lg:flex-col gap-1.5 min-w-max lg:min-w-0">
+                <!-- JS로 동적 생성 -->
+            </div>
+            <div class="hidden lg:block mt-auto pt-2 border-t border-slate-700/60 text-[11px] text-slate-300 space-y-1">
+                <div class="flex justify-between">
+                    <span class="text-slate-400">연승/연패:</span>
+                    <span id="streak-display" class="font-bold text-amber-300">0</span>
+                </div>
+                <div class="text-[10px] text-slate-400 leading-relaxed">
+                    💡 <b class="text-amber-300">팁:</b> 유닛을 클릭하거나 드래그해서 보드에 배치하세요. 같은 유닛 <b>3개</b>를 모으면 자동 합체(★→★★→★★★)!
+                </div>
+            </div>
+        </aside>
+
+        <!-- 중앙 전장(보드) 및 대기석 -->
+        <section class="flex-1 flex flex-col items-center justify-center gap-2 min-w-0 relative">
+            <!-- 전투 상태/타이머 바 -->
+            <div class="flex items-center justify-between w-full max-w-[680px] px-1">
+                <div class="flex items-center gap-2 text-xs font-bold">
+                    <span id="battle-status-badge" class="px-2.5 py-0.5 rounded-full bg-slate-800/90 border border-slate-600/70 text-cyan-300">
+                        배치 및 상점 구매 단계
+                    </span>
+                    <span id="synergy-buff-toast" class="text-[11px] font-black text-amber-300"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btn-auto-deploy" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-200 transition">
+                        ⚡ 자동 배치
+                    </button>
+                    <button id="btn-start-combat" class="px-4 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:brightness-110 text-white text-xs sm:text-sm font-black shadow-lg shadow-amber-500/30 transition active:scale-95">
+                        ⚔️ 전투 시작!
+                    </button>
+                </div>
+            </div>
+
+            <!-- 6x4 체스보드 컨테이너 (상단 2줄 적, 하단 2줄 아군) -->
+            <div id="board-wrapper" class="relative w-full max-w-[680px] aspect-[6/4] max-h-[52vh] glass rounded-2xl p-1.5 sm:p-2 border border-slate-600/60 shadow-2xl">
+                <div id="game-board" class="grid grid-cols-6 grid-rows-4 gap-1 sm:gap-1.5 w-full h-full">
+                    <!-- JS로 24셀 생성 -->
+                </div>
+                <!-- 전투 중 떠다니는 이펙트 레이어 -->
+                <div id="combat-fx-layer" class="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl"></div>
+            </div>
+
+            <!-- 대기석 (8칸) -->
+            <div class="w-full max-w-[680px] glass rounded-xl p-1.5 border border-slate-700/70">
+                <div class="flex items-center justify-between px-1 mb-1">
+                    <span class="text-[10px] font-bold text-slate-400">대기석 (Bench)</span>
+                    <span class="text-[10px] text-amber-300/90">클릭: 보드 이동 / 우클릭 또는 판매 버튼: 판매</span>
+                </div>
+                <div id="bench-grid" class="grid grid-cols-8 gap-1 sm:gap-1.5 h-12 sm:h-14">
+                    <!-- JS로 8칸 생성 -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 하단 상점 & 레벨업 컨트롤 -->
+    <footer class="glass border-t border-amber-500/30 px-2 sm:px-4 py-2 z-20">
+        <div class="max-w-[1100px] mx-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <!-- 레벨업 & 리롤 컨트롤 -->
+            <div class="flex sm:flex-col gap-1.5 sm:w-44 shrink-0">
+                <button id="btn-buy-xp" class="flex-1 flex items-center justify-between px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-800 hover:from-blue-800 hover:to-indigo-700 border border-indigo-400/50 text-xs font-bold shadow transition active:scale-95">
+                    <span>⬆️ Lv.<span id="level-display">4</span></span>
+                    <span class="text-cyan-300">경험치 (<span id="xp-display">0/6</span>)</span>
+                    <span class="text-amber-300">4G</span>
+                </button>
+                <button id="btn-reroll" class="flex-1 flex items-center justify-between px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-700 to-yellow-600 hover:from-amber-600 hover:to-yellow-500 border border-amber-300/70 text-xs font-black text-white shadow-lg shadow-amber-500/20 transition active:scale-95">
+                    <span>🔄 새로고침 (D)</span>
+                    <span class="text-amber-100">2G</span>
+                </button>
+                <div id="odds-display" class="hidden sm:flex justify-between text-[10px] font-bold px-1">
+                    <span class="text-slate-300">1:50%</span>
+                    <span class="text-emerald-400">2:30%</span>
+                    <span class="text-sky-400">3:15%</span>
+                    <span class="text-purple-400">4:4%</span>
+                    <span class="text-amber-300">5:1%</span>
+                </div>
+            </div>
+
+            <!-- 상점 카드 5장 -->
+            <div id="shop-cards" class="flex-1 grid grid-cols-5 gap-1.5 sm:gap-2 min-h-[78px] sm:min-h-[92px]">
+                <!-- JS로 5장 생성 -->
+            </div>
+        </div>
+    </footer>
+
+    <!-- ================= 모달 1: 게임 시작 전 조우자 (Encounter) ================= -->
+    <div id="encounter-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
+        <div class="glass rounded-3xl max-w-2xl w-full p-6 sm:p-8 border-2 border-amber-400/60 shadow-[0_0_60px_rgba(251,191,36,0.3)] text-center relative overflow-hidden">
+            <div class="absolute inset-0 bg-gradient-to-b from-amber-500/10 via-transparent to-cyan-500/10 pointer-events-none"></div>
+            <div class="relative z-10">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-black tracking-widest mb-3">
+                    ✨ 게임 시작 전 조우자 등장 ✨
+                </span>
+                <h2 class="text-2xl sm:text-4xl font-black mb-2 bg-gradient-to-r from-amber-200 via-yellow-300 to-cyan-200 bg-clip-text text-transparent">
+                    운명의 차원문 개방
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-300 mb-6">
+                    이번 판의 규칙을 완전히 바꿀 조우자를 선택하세요!
+                </p>
+
+                <div id="encounter-choices" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                    <!-- JS로 조우자 3장 생성 -->
+                </div>
+
+                <p class="text-[11px] text-slate-400">조우자를 선택하면 바로 <b>빙글빙글 돌아가는 공동 선택(캐러셀)</b>으로 이동합니다!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 모달 2: 빙글빙글 돌아가는 캐릭터 선택 (Carousel) ================= -->
+    <div id="carousel-modal" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/92 backdrop-blur-md p-4">
+        <div class="text-center mb-4">
+            <span class="inline-block px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/60 text-cyan-300 text-xs font-black tracking-widest mb-1">
+                🎡 공동 선택 (Spinning Carousel)
+            </span>
+            <h2 class="text-xl sm:text-3xl font-black text-white">
+                회전하는 챔피언을 클릭하여 영입하세요!
+            </h2>
+            <p class="text-xs text-amber-300 mt-1">※ 5코스트 황금 챔피언을 놓치지 마세요!</p>
+        </div>
+
+        <div id="carousel-ring" class="flex items-center justify-center relative my-2">
+            <!-- 중앙 꼬마 전설이 & 안내 -->
+            <div class="flex flex-col items-center justify-center text-center pointer-events-none z-10">
+                <div class="w-16 h-16 rounded-full bg-gradient-to-tr from-cyan-500 to-amber-300 flex items-center justify-center text-3xl shadow-[0_0_25px_rgba(56,189,248,0.6)] border-2 border-white/80 animate-bounce">
+                    🐧
+                </div>
+                <span class="mt-2 text-[11px] font-black text-amber-200 bg-slate-900/80 px-2.5 py-0.5 rounded-full border border-amber-400/40">
+                    꼬마 전설이
+                </span>
+            </div>
+            <!-- 회전하는 챔피언 노드들이 JS로 배치됨 -->
+        </div>
+
+        <div class="mt-5 flex items-center gap-3">
+            <button id="btn-carousel-skip" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 transition">
+                닫기 / 전장으로 돌아가기
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= 모달 3: 5코스트 3성 역대급 뽕맛 컷신 ================= -->
+    <div id="five-cost-cutscene" class="hidden fixed inset-0 z-[60] flex flex-col items-center justify-center pointer-events-none bg-slate-950/75 backdrop-blur-sm">
+        <div class="banner-pop text-center px-6 py-8 rounded-3xl border-4 border-amber-300 prismatic-bg shadow-[0_0_100px_rgba(251,191,36,0.95)] relative max-w-lg w-[92%]">
+            <div class="text-5xl sm:text-7xl mb-2 drop-shadow-[0_0_25px_rgba(255,255,255,0.95)]" id="cutscene-emoji">🐉</div>
+            <div class="text-xs sm:text-sm font-black tracking-[0.25em] text-slate-950 bg-white/80 inline-block px-3 py-0.5 rounded-full mb-2">
+                ★ ★ ★ 전설 강림 ★ ★ ★
+            </div>
+            <h2 id="cutscene-title" class="text-3xl sm:text-5xl font-black text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)]">
+                5코스트 3성 달성!
+            </h2>
+            <p id="cutscene-subtitle" class="mt-2 text-sm sm:text-base font-black text-yellow-100 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+                아우렐리온 솔 ★★★ — 전장 초토화 준비 완료!
+            </p>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 -->
+    <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-1.5"></div>
+
+    <script>
+        /* =====================================================================
+           1. 사운드 엔진 (Web Audio API - 외부 파일 없이 모든 효과음 합성)
+        ===================================================================== */
+        const SoundEngine = {
+            ctx: null,
+            enabled: true,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            },
+            playTone(freq, type = 'sine', duration = 0.12, vol = 0.08, delay = 0) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            },
+            roll() {
+                this.playTone(320, 'triangle', 0.06, 0.07, 0);
+                this.playTone(460, 'triangle', 0.06, 0.05, 0.04);
+            },
+            buy() {
+                this.playTone(587.33, 'sine', 0.12, 0.09, 0);
+                this.playTone(880, 'sine', 0.18, 0.09, 0.06);
+            },
+            sell() {
+                this.playTone(520, 'square', 0.08, 0.05, 0);
+                this.playTone(360, 'square', 0.12, 0.05, 0.05);
+            },
+            merge(isFiveStar3 = false) {
+                if (isFiveStar3) {
+                    // 5코스트 3성 역대급 팡파르 화음
+                    const chord = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.5];
+                    chord.forEach((f, i) => {
+                        this.playTone(f, 'sawtooth', 1.2, 0.06, i * 0.07);
+                        this.playTone(f * 1.5, 'triangle', 1.0, 0.05, i * 0.07 + 0.15);
+                    });
+                } else {
+                    this.playTone(523.25, 'triangle', 0.2, 0.1, 0);
+                    this.playTone(659.25, 'triangle', 0.2, 0.1, 0.08);
+                    this.playTone(783.99, 'triangle', 0.35, 0.12, 0.16);
+                }
+            },
+            prismatic() {
+                const notes = [440, 554.37, 659.25, 880, 1108.73];
+                notes.forEach((n, i) => this.playTone(n, 'sine', 0.45, 0.07, i * 0.06));
+            },
+            hit(heavy = false) {
+                this.playTone(heavy ? 110 : 180, 'sawtooth', heavy ? 0.25 : 0.08, heavy ? 0.1 : 0.04);
+            },
+            ultimate() {
+                this.playTone(150, 'sawtooth', 0.6, 0.1, 0);
+                this.playTone(880, 'triangle', 0.5, 0.08, 0.1);
+                this.playTone(1320, 'sine', 0.7, 0.08, 0.22);
+            }
+        };
+
+        /* =====================================================================
+           2. 게임 데이터 정의 (챔피언, 시너지, 조우자)
+        ===================================================================== */
+        const TRAITS = {
+            star: { id: 'star', name: '별 수호자', icon: '🌟', tiers: [2, 3, 4], colors: ['amber', 'cyan', 'prismatic'], desc: '공격력 & 마나 회복 폭증 (프리즘: 우주 메테오 지원)' },
+            mecha: { id: 'mecha', name: '메카', icon: '🤖', tiers: [2, 3, 4], colors: ['slate', 'emerald', 'prismatic'], desc: '최대 체력 & 보호막 (프리즘: 시작시 무적 보호막)' },
+            dragon: { id: 'dragon', name: '용의 혈통', icon: '🐉', tiers: [2, 3], colors: ['rose', 'prismatic'], desc: '치명타 & 스킬 피해 (프리즘: 전 아군 광역 화염)' },
+            void: { id: 'void', name: '공허의 군주', icon: '🌀', tiers: [2, 3], colors: ['purple', 'prismatic'], desc: '공격속도 & 고정피해 (프리즘: 적 즉시 처형 강화)' }
+        };
+
+        const COST_STYLES = {
+            1: { border: 'border-slate-400', bg: 'from-slate-800 to-slate-900', text: 'text-slate-200', badge: 'bg-slate-600' },
+            2: { border: 'border-emerald-400', bg: 'from-emerald-950 to-slate-900', text: 'text-emerald-300', badge: 'bg-emerald-600' },
+            3: { border: 'border-sky-400', bg: 'from-sky-950 to-slate-900', text: 'text-sky-300', badge: 'bg-sky-600' },
+            4: { border: 'border-purple-400', bg: 'from-purple-950 to-slate-900', text: 'text-purple-300', badge: 'bg-purple-600' },
+            5: { border: 'border-amber-300', bg: 'from-amber-900/90 to-slate-950', text: 'text-amber-300', badge: 'gold-shimmer text-slate-950 font-black' }
+        };
+
+        const CHAMPIONS = [
+            // 1코스트
+            { id: 'c_zoe', name: '조이', cost: 1, icon: '🧁', traits: ['star'], hp: 520, atk: 42, range: 3, maxMana: 50, skill: '통통별' },
+            { id: 'c_blitz', name: '블리츠', cost: 1, icon: '🛡️', traits: ['mecha'], hp: 740, atk: 34, range: 1, maxMana: 60, skill: '강철 방벽' },
+            { id: 'c_kass', name: '카사딘', cost: 1, icon: '🗡️', traits: ['void'], hp: 620, atk: 48, range: 1, maxMana: 45, skill: '무의 구체' },
+            // 2코스트
+            { id: 'c_ahri', name: '아리', cost: 2, icon: '🦊', traits: ['star'], hp: 610, atk: 58, range: 3, maxMana: 55, skill: '현혹의 구슬' },
+            { id: 'c_shyvana', name: '쉬바나', cost: 2, icon: '🔥', traits: ['dragon'], hp: 820, atk: 55, range: 1, maxMana: 60, skill: '화염 숨결' },
+            { id: 'c_rumble', name: '럼블', cost: 2, icon: '⚙️', traits: ['mecha'], hp: 860, atk: 50, range: 1, maxMana: 55, skill: '화염방사기' },
+            // 3코스트
+            { id: 'c_syndra', name: '신드라', cost: 3, icon: '🔮', traits: ['star', 'void'], hp: 690, atk: 74, range: 3, maxMana: 50, skill: '풀려난 힘' },
+            { id: 'c_jax', name: '잭스', cost: 3, icon: '🔨', traits: ['mecha'], hp: 1050, atk: 72, range: 1, maxMana: 50, skill: '반격의 일격' },
+            { id: 'c_smolder', name: '스몰더', cost: 3, icon: '🐲', traits: ['dragon'], hp: 720, atk: 80, range: 3, maxMana: 45, skill: '엄마야!' },
+            // 4코스트
+            { id: 'c_velkoz', name: '벨코즈', cost: 4, icon: '👁️', traits: ['void', 'star'], hp: 780, atk: 98, range: 4, maxMana: 60, skill: '생물 분해 광선' },
+            { id: 'c_galio', name: '갈리오', cost: 4, icon: '🗿', traits: ['mecha', 'dragon'], hp: 1400, atk: 82, range: 1, maxMana: 65, skill: '영웅출현' },
+            // 5코스트 (역대급 뽕맛!)
+            { id: 'c_asol', name: '아우렐리온 솔', cost: 5, icon: '🌌', traits: ['dragon', 'star'], hp: 1200, atk: 135, range: 4, maxMana: 55, skill: '우주 붕괴 (전멸기)' },
+            { id: 'c_kayle', name: '케일', cost: 5, icon: '👼', traits: ['star', 'mecha'], hp: 1150, atk: 150, range: 3, maxMana: 45, skill: '신성한 심판' },
+            { id: 'c_viego', name: '비에고', cost: 5, icon: '👑', traits: ['void', 'dragon'], hp: 1380, atk: 145, range: 1, maxMana: 40, skill: '심장 파괴자' },
+            { id: 'c_wukong', name: '오공', cost: 5, icon: '🐒', traits: ['mecha', 'void'], hp: 1450, atk: 140, range: 1, maxMana: 50, skill: '회전격 폭풍' }
+        ];
+
+        const ENCOUNTERS = [
+            {
+                id: 'crab_rave',
+                icon: '🦀',
+                title: '크랩 레이브 (바위게 축제)',
+                desc: '시작 골드 +80G! 모든 전투 승리 시 추가 보너스 골드를 획득합니다.',
+                effect: () => { state.gold += 80; state.bonusWinGold = 10; }
+            },
+            {
+                id: 'prismatic_prelude',
+                icon: '🌈',
+                title: '프리즘 서곡',
+                desc: '모든 시너지 달성 요구량이 1명씩 감소! 손쉽게 프리즘 시너지를 터뜨리세요.',
+                effect: () => { state.prismaticDiscount = 1; state.gold += 40; }
+            },
+            {
+                id: 'golden_forge',
+                icon: '⚡',
+                title: '황금 대장간 (5코 대잔치)',
+                desc: '시작 레벨 7 + 5코스트 등장 확률 대폭 상승! 5코스트 3성에 즉시 도전하세요.',
+                effect: () => { state.level = 7; state.gold += 60; state.highOddsMode = true; }
+            }
+        ];
+
+        const LEVEL_ODDS = {
+            4: [50, 30, 15, 4, 1],
+            5: [35, 32, 22, 9, 2],
+            6: [22, 28, 30, 15, 5],
+            7: [15, 22, 30, 23, 10],
+            8: [10, 15, 25, 30, 20],
+            9: [5, 10, 20, 30, 35],
+            10: [2, 5, 13, 25, 55]
+        };
+
+        /* =====================================================================
+           3. 게임 상태 관리
+        ===================================================================== */
+        const state = {
+            hp: 100,
+            gold: 50,
+            level: 4,
+            xp: 0,
+            stage: 1,
+            round: 1,
+            streak: 0,
+            phase: 'prep', // 'prep' | 'combat'
+            bonusWinGold: 0,
+            prismaticDiscount: 0,
+            highOddsMode: false,
+            encounter: null,
+            // 4행 6열 보드 (0~1행: 적, 2~3행: 아군)
+            board: Array.from({ length: 4 }, () => Array(6).fill(null)),
+            bench: Array(8).fill(null),
+            shop: [],
+            selectedBenchIdx: null,
+            selectedBoardPos: null,
+            activeSynergies: {},
+            combatInterval: null,
+            combatUnits: [],
+            snapshotBoard: null, // 전투 끝난 후 원래 배치 복원용
+            uidCounter: 1
+        };
+
+        function createUnitInstance(champDef, star = 1, isEnemy = false) {
+            const mult = star === 1 ? 1 : (star === 2 ? 1.85 : (champDef.cost === 5 ? 8.5 : 3.6));
+            return {
+                uid: state.uidCounter++,
+                ...champDef,
+                star,
+                isEnemy,
+                maxHp: Math.round(champDef.hp * mult),
+                hp: Math.round(champDef.hp * mult),
+                atk: Math.round(champDef.atk * mult),
+                mana: champDef.cost === 5 && star === 3 ? champDef.maxMana : 15,
+                shield: 0,
+                r: 0, c: 0,
+                alive: true,
+                castCount: 0
+            };
+        }
+
+        /* =====================================================================
+           4. 파티클 FX 캔버스 (폭죽, 메테오, 번개, 5코3성 뽕맛)
+        ===================================================================== */
+        const fxCanvas = document.getElementById('fx-canvas');
+        const fxCtx = fxCanvas.getContext('2d');
+        let particles = [];
+
+        function resizeFxCanvas() {
+            fxCanvas.width = window.innerWidth;
+            fxCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeFxCanvas);
+        resizeFxCanvas();
+
+        function spawnBurst(x, y, count = 40, colors = ['#fbbf24', '#38bdf8', '#f472b6', '#ffffff'], speed = 9) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const v = (Math.random() * 0.7 + 0.3) * speed;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * v,
+                    vy: Math.sin(angle) * v - 1.5,
+                    life: 1,
+                    decay: 0.015 + Math.random() * 0.02,
+                    size: 3 + Math.random() * 5,
+                    color: colors[Math.floor(Math.random() * colors.length)]
+                });
+            }
+        }
+
+        function spawnPrismaticStorm() {
+            const cx = window.innerWidth / 2;
+            const cy = window.innerHeight / 2;
+            spawnBurst(cx, cy, 120, ['#fef08a', '#fbbf24', '#00f2fe', '#ff4d4d', '#b465da', '#ffffff'], 16);
+            setTimeout(() => spawnBurst(cx * 0.5, cy * 0.7, 70, ['#fbbf24', '#fde047', '#fff'], 12), 200);
+            setTimeout(() => spawnBurst(cx * 1.5, cy * 0.7, 70, ['#00f2fe', '#f472b6', '#fff'], 12), 380);
+        }
+
+        function animateFx() {
+            fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.16; // gravity
+                p.life -= p.decay;
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+                fxCtx.globalAlpha = Math.max(0, p.life);
+                fxCtx.fillStyle = p.color;
+                fxCtx.beginPath();
+                fxCtx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+                fxCtx.fill();
+            }
+            fxCtx.globalAlpha = 1;
+            requestAnimationFrame(animateFx);
+        }
+        animateFx();
+
+        /* =====================================================================
+           5. 조우자(Encounter) & 빙글빙글 캐러셀(Carousel)
+        ===================================================================== */
+        function renderEncounterModal() {
+            const container = document.getElementById('encounter-choices');
+            container.innerHTML = '';
+            ENCOUNTERS.forEach(enc => {
+                const card = document.createElement('button');
+                card.className = 'glass p-4 rounded-2xl border border-amber-400/40 hover:border-amber-300 hover:bg-amber-500/15 transition text-left flex flex-col gap-2 active:scale-95 shadow-lg';
+                card.innerHTML = `
+                    <div class="text-4xl">${enc.icon}</div>
+                    <div class="text-sm sm:text-base font-black text-amber-300">${enc.title}</div>
+                    <div class="text-xs text-slate-300 leading-relaxed">${enc.desc}</div>
+                `;
+                card.onclick = () => {
+                    SoundEngine.prismatic();
+                    state.encounter = enc;
+                    enc.effect();
+                    document.getElementById('active-encounter-badge').textContent = `조우자: ${enc.icon} ${enc.title}`;
+                    document.getElementById('encounter-modal').classList.add('hidden');
+                    rollShop(true);
+                    renderAll();
+                    openCarousel();
+                };
+                container.appendChild(card);
+            });
+        }
+
+        let carouselAngle = 0;
+        let carouselRaf = null;
+        let carouselItems = [];
+
+        function openCarousel() {
+            const modal = document.getElementById('carousel-modal');
+            modal.classList.remove('hidden');
+            const ring = document.getElementById('carousel-ring');
+            // 기존 노드 제거
+            ring.querySelectorAll('.carousel-node').forEach(n => n.remove());
+
+            // 8명의 무작위 챔피언 (최소 2명은 5코스트 확정!)
+            const fiveCosts = CHAMPIONS.filter(c => c.cost === 5);
+            const others = CHAMPIONS.filter(c => c.cost < 5);
+            carouselItems = [
+                fiveCosts[Math.floor(Math.random() * fiveCosts.length)],
+                others[Math.floor(Math.random() * others.length)],
+                CHAMPIONS[Math.floor(Math.random() * CHAMPIONS.length)],
+                others[Math.floor(Math.random() * others.length)],
+                fiveCosts[Math.floor(Math.random() * fiveCosts.length)],
+                others[Math.floor(Math.random() * others.length)],
+                CHAMPIONS[Math.floor(Math.random() * CHAMPIONS.length)],
+                others[Math.floor(Math.random() * others.length)]
+            ];
+
+            carouselItems.forEach((champ, idx) => {
+                const node = document.createElement('button');
+                const cs = COST_STYLES[champ.cost];
+                node.className = `carousel-node absolute w-16 h-16 sm:w-20 sm:h-20 rounded-full flex flex-col items-center justify-center border-4 ${cs.border} bg-gradient-to-b ${cs.bg} shadow-xl hover:scale-125 transition-transform cursor-pointer z-20`;
+                if (champ.cost === 5) {
+                    node.classList.add('prismatic-border');
+                }
+                node.innerHTML = `
+                    <span class="text-2xl sm:text-3xl leading-none">${champ.icon}</span>
+                    <span class="text-[9px] sm:text-[10px] font-black text-white mt-0.5 truncate max-w-[90%]">${champ.name}</span>
+                    <span class="absolute -top-1 -right-1 px-1.5 rounded-full text-[9px] font-black ${cs.badge}">${champ.cost}G</span>
+                `;
+                node.onclick = () => {
+                    SoundEngine.buy();
+                    const added = addUnitToBench(champ);
+                    if (added) {
+                        showToast(`🎡 공동 선택 완료: ${champ.name} 영입!`, 'amber');
+                        spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 45);
+                        closeCarousel();
+                    } else {
+                        showToast('대기석이 가득 찼습니다! 유닛을 보드에 올리세요.', 'rose');
+                    }
+                };
+                ring.appendChild(node);
+            });
+
+            if (carouselRaf) cancelAnimationFrame(carouselRaf);
+            const animateCarousel = () => {
+                carouselAngle += 0.014;
+                const radius = window.innerWidth < 640 ? 118 : 150;
+                const nodes = ring.querySelectorAll('.carousel-node');
+                nodes.forEach((node, i) => {
+                    const a = carouselAngle + (i * Math.PI * 2) / nodes.length;
+                    const x = Math.cos(a) * radius;
+                    const y = Math.sin(a) * radius;
+                    node.style.left = `calc(50% + ${x}px)`;
+                    node.style.top = `calc(50% + ${y}px)`;
+                    node.style.transform = `translate(-50%, -50%)`;
+                });
+                carouselRaf = requestAnimationFrame(animateCarousel);
+            };
+            animateCarousel();
+        }
+
+        function closeCarousel() {
+            document.getElementById('carousel-modal').classList.add('hidden');
+            if (carouselRaf) {
+                cancelAnimationFrame(carouselRaf);
+                carouselRaf = null;
+            }
+            renderAll();
+        }
+
+        /* =====================================================================
+           6. 상점, 유닛 구매/합체(5코3성!), 시너지 계산
+        ===================================================================== */
+        function getOdds() {
+            if (state.highOddsMode) return [0, 5, 10, 20, 65];
+            return LEVEL_ODDS[Math.min(10, state.level)] || LEVEL_ODDS[4];
+        }
+
+        function rollShop(free = false) {
+            if (state.phase === 'combat') {
+                showToast('전투 중에는 상점을 새로고침할 수 없습니다.', 'rose');
+                return;
+            }
+            if (!free) {
+                if (state.gold < 2) {
+                    showToast('골드가 부족합니다! (필요: 2G)', 'rose');
+                    return;
+                }
+                state.gold -= 2;
+                SoundEngine.roll();
+            }
+
+            const odds = getOdds();
+            state.shop = [];
+            for (let i = 0; i < 5; i++) {
+                const r = Math.random() * 100;
+                let acc = 0, cost = 1;
+                for (let c = 0; c < 5; c++) {
+                    acc += odds[c];
+                    if (r <= acc) { cost = c + 1; break; }
+                }
+                const pool = CHAMPIONS.filter(ch => ch.cost === cost);
+                const pick = pool[Math.floor(Math.random() * pool.length)];
+                state.shop.push({ ...pick, bought: false });
+            }
+            renderAll();
+        }
+
+        function addUnitToBench(champDef) {
+            // 빈 대기석 찾기
+            const emptyIdx = state.bench.findIndex(u => u === null);
+            if (emptyIdx === -1) return false;
+            state.bench[emptyIdx] = createUnitInstance(champDef, 1, false);
+            checkAutoMerge(champDef.id);
+            return true;
+        }
+
+        function getAllOwnedUnits() {
+            const list = [];
+            state.bench.forEach((u, i) => { if (u) list.push({ u, loc: 'bench', i }); });
+            for (let r = 2; r < 4; r++) {
+                for (let c = 0; c < 6; c++) {
+                    if (state.board[r][c]) list.push({ u: state.board[r][c], loc: 'board', r, c });
+                }
+            }
+            return list;
+        }
+
+        function checkAutoMerge(champId) {
+            let merged = true;
+            while (merged) {
+                merged = false;
+                for (let star = 1; star <= 2; star++) {
+                    const matches = getAllOwnedUnits().filter(x => x.u.id === champId && x.u.star === star);
+                    if (matches.length >= 3) {
+                        // 보드 우선 유지
+                        matches.sort((a, b) => (a.loc === 'board' ? -1 : 1));
+                        const keeper = matches[0];
+                        const toRemove = matches.slice(1, 3);
+                        toRemove.forEach(item => {
+                            if (item.loc === 'bench') state.bench[item.i] = null;
+                            else state.board[item.r][item.c] = null;
+                        });
+                        const newStar = star + 1;
+                        const upgraded = createUnitInstance(CHAMPIONS.find(c => c.id === champId), newStar, false);
+                        if (keeper.loc === 'bench') state.bench[keeper.i] = upgraded;
+                        else state.board[keeper.r][keeper.c] = upgraded;
+
+                        merged = true;
+                        const isFiveCostThreeStar = (upgraded.cost === 5 && newStar === 3);
+                        SoundEngine.merge(isFiveCostThreeStar);
+
+                        if (isFiveCostThreeStar) {
+                            triggerFiveCostThreeStarCutscene(upgraded);
+                        } else {
+                            showToast(`✨ ${upgraded.name} ${'★'.repeat(newStar)} 합체 성공!`, 'amber');
+                            spawnBurst(window.innerWidth / 2, window.innerHeight * 0.65, 35, ['#fbbf24', '#fef08a', '#ffffff']);
+                        }
+                    }
+                }
+            }
+        }
+
+        function triggerFiveCostThreeStarCutscene(unit) {
+            const modal = document.getElementById('five-cost-cutscene');
+            document.getElementById('cutscene-emoji').textContent = unit.icon;
+            document.getElementById('cutscene-title').textContent = `${unit.name} ★★★ 강림!`;
+            document.getElementById('cutscene-subtitle').textContent = `5코스트 3성 달성! 전장 궁극기 피해량 99999!`;
+            modal.classList.remove('hidden');
+
+            document.body.classList.add('shake-heavy');
+            spawnPrismaticStorm();
+
+            setTimeout(() => document.body.classList.remove('shake-heavy'), 500);
+            setTimeout(() => modal.classList.add('hidden'), 2600);
+        }
+
+        function calculateSynergies() {
+            const uniqueChamps = new Set();
+            const counts = {};
+            Object.keys(TRAITS).forEach(k => counts[k] = 0);
+
+            for (let r = 2; r < 4; r++) {
+                for (let c = 0; c < 6; c++) {
+                    const u = state.board[r][c];
+                    if (u && !uniqueChamps.has(u.id)) {
+                        uniqueChamps.add(u.id);
+                        u.traits.forEach(t => counts[t] = (counts[t] || 0) + 1);
+                    }
+                }
+            }
+
+            state.activeSynergies = {};
+            let hasPrismatic = false;
+            Object.entries(TRAITS).forEach(([key, trait]) => {
+                const count = counts[key] || 0;
+                const discount = state.prismaticDiscount;
+                let activeTier = 0;
+                let isPrismatic = false;
+                for (let i = 0; i < trait.tiers.length; i++) {
+                    const req = Math.max(1, trait.tiers[i] - discount);
+                    if (count >= req) {
+                        activeTier = i + 1;
+                        if (i === trait.tiers.length - 1) isPrismatic = true;
+                    }
+                }
+                if (isPrismatic) hasPrismatic = true;
+                state.activeSynergies[key] = { count, activeTier, isPrismatic, trait };
+            });
+
+            if (hasPrismatic) {
+                document.getElementById('synergy-buff-toast').textContent = '🌈 프리즘 시너지 가동 중!';
+            } else {
+                document.getElementById('synergy-buff-toast').textContent = '';
+            }
+        }
+
+        /* =====================================================================
+           7. 적 웨이브 생성 & 자동 전투 시뮬레이션
+        ===================================================================== */
+        function spawnEnemyWave() {
+            for (let r = 0; r < 2; r++) {
+                for (let c = 0; c < 6; c++) state.board[r][c] = null;
+            }
+            const enemyCount = Math.min(8, 2 + state.stage + Math.floor(state.round / 2));
+            const maxCost = Math.min(5, 1 + Math.ceil(state.stage * 0.9));
+            const pool = CHAMPIONS.filter(ch => ch.cost <= maxCost);
+            const positions = [];
+            for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) positions.push([r, c]);
+            positions.sort(() => Math.random() - 0.5);
+
+            for (let i = 0; i < enemyCount; i++) {
+                const def = pool[Math.floor(Math.random() * pool.length)];
+                const star = state.stage >= 3 && Math.random() < 0.35 ? 2 : 1;
+                const [r, c] = positions[i];
+                const enemy = createUnitInstance(def, star, true);
+                enemy.r = r; enemy.c = c;
+                state.board[r][c] = enemy;
+            }
+        }
+
+        function startCombat() {
+            if (state.phase === 'combat') return;
+            const playerUnitsOnBoard = [];
+            for (let r = 2; r < 4; r++) {
+                for (let c = 0; c < 6; c++) {
+                    if (state.board[r][c]) playerUnitsOnBoard.push(state.board[r][c]);
+                }
+            }
+            if (playerUnitsOnBoard.length === 0) {
+                showToast('보드에 최소 1명 이상의 유닛을 배치하세요! (⚡자동 배치 클릭)', 'rose');
+                return;
+            }
+
+            state.phase = 'combat';
+            // 원래 보드 상태 저장
+            state.snapshotBoard = state.board.map(row => row.map(cell => cell ? { ...cell } : null));
+            spawnEnemyWave();
+            calculateSynergies();
+
+            // 전투용 유닛 리스트 구성 + 프리즘 시너지 버프 적용
+            state.combatUnits = [];
+            for (let r = 0; r < 4; r++) {
+                for (let c = 0; c < 6; c++) {
+                    const u = state.board[r][c];
+                    if (u) {
+                        u.r = r; u.c = c; u.alive = true; u.hp = u.maxHp;
+                        if (!u.isEnemy) {
+                            if (state.activeSynergies.mecha?.isPrismatic) u.shield = Math.round(u.maxHp * 0.8);
+                            if (state.activeSynergies.star?.isPrismatic) u.atk = Math.round(u.atk * 1.6);
+                            if (state.activeSynergies.dragon?.isPrismatic) u.atk = Math.round(u.atk * 1.5);
+                        }
+                        state.combatUnits.push(u);
+                    }
+                }
+            }
+
+            document.getElementById('phase-display').textContent = '전투 진행중!';
+            document.getElementById('battle-status-badge').textContent = '⚔️ 치열한 전투 중...';
+            document.getElementById('btn-start-combat').disabled = true;
+            document.getElementById('btn-start-combat').classList.add('opacity-50');
+            renderAll();
+
+            // 틱 루프 (450ms마다 공격 & 스킬)
+            state.combatInterval = setInterval(combatTick, 450);
+        }
+
+        function spawnDamageNumber(r, c, dmg, type = 'normal') {
+            const layer = document.getElementById('combat-fx-layer');
+            const el = document.createElement('div');
+            el.className = 'dmg-float';
+            if (type === 'crit') el.classList.add('dmg-crit');
+            if (type === 'god') el.classList.add('dmg-god');
+            el.textContent = type === 'god' ? `${dmg}!!` : `-${dmg}`;
+            el.style.left = `${((c + 0.5) / 6) * 100}%`;
+            el.style.top = `${((r + 0.35) / 4) * 100}%`;
+            layer.appendChild(el);
+            setTimeout(() => el.remove(), 950);
+        }
+
+        function combatTick() {
+            const alivePlayers = state.combatUnits.filter(u => !u.isEnemy && u.alive);
+            const aliveEnemies = state.combatUnits.filter(u => u.isEnemy && u.alive);
+
+            if (alivePlayers.length === 0 || aliveEnemies.length === 0) {
+                endCombat(alivePlayers.length > 0);
+                return;
+            }
+
+            // 프리즘 별 수호자 랜덤 메테오
+            if (state.activeSynergies.star?.isPrismatic && Math.random() < 0.35) {
+                const target = aliveEnemies[Math.floor(Math.random() * aliveEnemies.length)];
+                if (target) {
+                    const dmg = 450;
+                    target.hp -= dmg;
+                    spawnDamageNumber(target.r, target.c, dmg, 'crit');
+                    if (target.hp <= 0) {
+                        target.alive = false;
+                        state.board[target.r][target.c] = null;
+                    }
+                }
+            }
+
+            // 각 유닛 행동
+            state.combatUnits.forEach(attacker => {
+                if (!attacker.alive) return;
+                const foes = state.combatUnits.filter(u => u.isEnemy !== attacker.isEnemy && u.alive);
+                if (foes.length === 0) return;
+
+                // 가장 가까운 적 탐색
+                foes.sort((a, b) => {
+                    const da = Math.abs(a.r - attacker.r) + Math.abs(a.c - attacker.c);
+                    const db = Math.abs(b.r - attacker.r) + Math.abs(b.c - attacker.c);
+                    return da - db;
+                });
+                const target = foes[0];
+
+                // 마나 가득 참 -> 스킬 발동!
+                if (attacker.mana >= attacker.maxMana) {
+                    attacker.mana = 0;
+                    attacker.castCount++;
+
+                    if (!attacker.isEnemy && attacker.cost === 5 && attacker.star === 3) {
+                        // 🔥 5코스트 3성 전멸기!
+                        SoundEngine.ultimate();
+                        document.body.classList.add('shake-heavy');
+                        setTimeout(() => document.body.classList.remove('shake-heavy'), 450);
+                        spawnPrismaticStorm();
+                        showToast(`🌌 ${attacker.name} ★★★: [${attacker.skill}] 발동!!`, 'amber');
+
+                        foes.forEach(f => {
+                            f.hp = 0;
+                            f.alive = false;
+                            state.board[f.r][f.c] = null;
+                            spawnDamageNumber(f.r, f.c, 99999, 'god');
+                        });
+                        return;
+                    } else {
+                        // 일반 스킬
+                        const skillDmg = Math.round(attacker.atk * (attacker.cost === 5 ? 2.8 : 2.1));
+                        SoundEngine.hit(true);
+                        applyDamage(target, skillDmg, 'crit');
+                    }
+                } else {
+                    // 일반 공격
+                    attacker.mana += 15;
+                    const dmg = Math.round(attacker.atk * (0.9 + Math.random() * 0.25));
+                    SoundEngine.hit(false);
+                    applyDamage(target, dmg, 'normal');
+                }
+            });
+
+            renderBoard();
+        }
+
+        function applyDamage(target, dmg, type) {
+            if (target.shield > 0) {
+                const absorbed = Math.min(target.shield, dmg);
+                target.shield -= absorbed;
+                dmg -= absorbed;
+            }
+            target.hp -= dmg;
+            spawnDamageNumber(target.r, target.c, dmg, type);
+            if (target.hp <= 0) {
+                target.hp = 0;
+                target.alive = false;
+                state.board[target.r][target.c] = null;
+            }
+        }
+
+        function endCombat(playerWon) {
+            clearInterval(state.combatInterval);
+            state.combatInterval = null;
+            state.phase = 'prep';
+
+            if (playerWon) {
+                state.streak = state.streak >= 0 ? state.streak + 1 : 1;
+                const reward = 15 + state.bonusWinGold;
+                state.gold += reward;
+                showToast(`🏆 승리! +${reward}G 획득 (연승: ${state.streak})`, 'emerald');
+            } else {
+                state.streak = state.streak <= 0 ? state.streak - 1 : -1;
+                state.hp = Math.max(0, state.hp - 12);
+                state.gold += 10;
+                showToast(`💥 패배... 체력 -12 / 위로금 +10G`, 'rose');
+            }
+
+            // 라운드 진행
+            state.round++;
+            if (state.round > 3) {
+                state.round = 1;
+                state.stage++;
+            }
+
+            // 원래 아군 배치 복원
+            if (state.snapshotBoard) {
+                for (let r = 2; r < 4; r++) {
+                    for (let c = 0; c < 6; c++) {
+                        const saved = state.snapshotBoard[r][c];
+                        state.board[r][c] = saved ? createUnitInstance(CHAMPIONS.find(ch => ch.id === saved.id), saved.star, false) : null;
+                    }
+                }
+            }
+            for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) state.board[r][c] = null;
+
+            document.getElementById('phase-display').textContent = '정비 시간';
+            document.getElementById('battle-status-badge').textContent = '배치 및 상점 구매 단계';
+            document.getElementById('btn-start-combat').disabled = false;
+            document.getElementById('btn-start-combat').classList.remove('opacity-50');
+
+            rollShop(true);
+            renderAll();
+        }
+
+        /* =====================================================================
+           8. UI 렌더링 (보드, 대기석, 상점, 시너지)
+        ===================================================================== */
+        function getDeployedCount() {
+            let cnt = 0;
+            for (let r = 2; r < 4; r++) for (let c = 0; c < 6; c++) if (state.board[r][c]) cnt++;
+            return cnt;
+        }
+
+        function renderAll() {
+            calculateSynergies();
+            renderHUD();
+            renderSynergies();
+            renderBoard();
+            renderBench();
+            renderShop();
+        }
+
+        function renderHUD() {
+            document.getElementById('hp-display').textContent = state.hp;
+            document.getElementById('gold-display').textContent = state.gold;
+            document.getElementById('level-display').textContent = state.level;
+            document.getElementById('xp-display').textContent = `${state.xp}/6`;
+            document.getElementById('cap-display').textContent = `${getDeployedCount()} / ${state.level}`;
+            document.getElementById('stage-display').textContent = `${state.stage}-${state.round}`;
+            document.getElementById('streak-display').textContent = state.streak > 0 ? `🔥 ${state.streak}연승` : (state.streak < 0 ? `❄️ ${Math.abs(state.streak)}연패` : '0');
+
+            const odds = getOdds();
+            document.getElementById('odds-display').innerHTML = `
+                <span class="text-slate-300">1:${odds[0]}%</span>
+                <span class="text-emerald-400">2:${odds[1]}%</span>
+                <span class="text-sky-400">3:${odds[2]}%</span>
+                <span class="text-purple-400">4:${odds[3]}%</span>
+                <span class="text-amber-300 font-black">5:${odds[4]}%</span>
+            `;
+        }
+
+        function renderSynergies() {
+            const list = document.getElementById('synergy-list');
+            list.innerHTML = '';
+            const sorted = Object.values(state.activeSynergies).sort((a, b) => (b.isPrismatic - a.isPrismatic) || (b.count - a.count));
+
+            sorted.forEach(s => {
+                const reqs = s.trait.tiers.map(t => Math.max(1, t - state.prismaticDiscount)).join('/');
+                const el = document.createElement('div');
+                el.className = `px-2.5 py-1.5 rounded-xl border flex items-center justify-between gap-2 text-xs transition ${
+                    s.isPrismatic
+                        ? 'prismatic-border text-white font-black'
+                        : s.activeTier > 0
+                            ? 'bg-slate-800/90 border-amber-400/50 text-amber-100'
+                            : 'bg-slate-900/50 border-slate-700/50 text-slate-400'
+                }`;
+                el.innerHTML = `
+                    <div class="flex items-center gap-1.5 truncate">
+                        <span>${s.trait.icon}</span>
+                        <span class="truncate">${s.trait.name}</span>
+                    </div>
+                    <div class="px-1.5 py-0.5 rounded bg-slate-950/60 text-[10px] font-black">
+                        ${s.count} (${reqs})
+                    </div>
+                `;
+                list.appendChild(el);
+            });
+        }
+
+        function renderBoard() {
+            const boardEl = document.getElementById('game-board');
+            boardEl.innerHTML = '';
+
+            for (let r = 0; r < 4; r++) {
+                for (let c = 0; c < 6; c++) {
+                    const isEnemySide = r < 2;
+                    const cell = document.createElement('div');
+                    cell.className = `board-cell rounded-lg sm:rounded-xl flex items-center justify-center ${isEnemySide ? 'enemy-side' : 'player-side cursor-pointer'}`;
+
+                    const unit = state.board[r][c];
+                    if (unit) {
+                        const hpPct = Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100));
+                        const manaPct = Math.max(0, Math.min(100, (unit.mana / unit.maxMana) * 100));
+                        const isGod = !unit.isEnemy && unit.cost === 5 && unit.star === 3;
+                        const cs = COST_STYLES[unit.cost];
+
+                        cell.innerHTML = `
+                            <div class="w-full h-full p-1 flex flex-col items-center justify-between relative rounded-lg ${isGod ? 'prismatic-border' : ''}">
+                                <!-- HP / Mana 바 -->
+                                <div class="w-full flex flex-col gap-0.5">
+                                    <div class="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden border border-black/50">
+                                        <div class="h-full ${unit.isEnemy ? 'bg-rose-500' : 'bg-emerald-400'} transition-all duration-200" style="width:${hpPct}%"></div>
+                                    </div>
+                                    <div class="w-full h-1 bg-slate-950 rounded-full overflow-hidden">
+                                        <div class="h-full bg-sky-400 transition-all duration-200" style="width:${manaPct}%"></div>
+                                    </div>
+                                </div>
+                                <!-- 유닛 아이콘 -->
+                                <div class="text-xl sm:text-3xl leading-none drop-shadow ${isGod ? 'animate-bounce' : ''}">${unit.icon}</div>
+                                <!-- 별 & 이름 -->
+                                <div class="w-full text-center leading-none">
+                                    <div class="text-[9px] sm:text-[10px] font-black ${unit.star === 3 ? 'text-amber-300' : (unit.star === 2 ? 'text-sky-200' : 'text-slate-300')}">
+                                        ${'★'.repeat(unit.star)}
+                                    </div>
+                                    <div class="text-[9px] font-bold text-white truncate px-0.5">${unit.name}</div>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    // 플레이어 진영 클릭 상호작용
+                    if (!isEnemySide && state.phase === 'prep') {
+                        cell.onclick = () => handleBoardClick(r, c);
+                        cell.oncontextmenu = (e) => {
+                            e.preventDefault();
+                            if (state.board[r][c]) sellUnit('board', r, c);
+                        };
+                    }
+
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function handleBoardClick(r, c) {
+            if (state.selectedBenchIdx !== null) {
+                const benchUnit = state.bench[state.selectedBenchIdx];
+                if (!benchUnit) { state.selectedBenchIdx = null; return; }
+
+                const targetUnit = state.board[r][c];
+                if (!targetUnit && getDeployedCount() >= state.level) {
+                    showToast(`배치 한도 초과! 레벨업을 하세요 (현재 최대 ${state.level}명)`, 'rose');
+                    return;
+                }
+                state.board[r][c] = benchUnit;
+                state.bench[state.selectedBenchIdx] = targetUnit;
+                state.selectedBenchIdx = null;
+                SoundEngine.playTone(420, 'sine', 0.08, 0.06);
+                renderAll();
+            } else if (state.board[r][c]) {
+                // 보드 -> 대기석 회수
+                const emptyIdx = state.bench.findIndex(u => u === null);
+                if (emptyIdx !== -1) {
+                    state.bench[emptyIdx] = state.board[r][c];
+                    state.board[r][c] = null;
+                    renderAll();
+                } else {
+                    showToast('대기석이 가득 찼습니다.', 'rose');
+                }
+            }
+        }
+
+        function renderBench() {
+            const benchEl = document.getElementById('bench-grid');
+            benchEl.innerHTML = '';
+            state.bench.forEach((unit, idx) => {
+                const slot = document.createElement('div');
+                const isSelected = state.selectedBenchIdx === idx;
+                slot.className = `rounded-lg border flex flex-col items-center justify-center relative cursor-pointer transition ${
+                    isSelected
+                        ? 'border-amber-300 bg-amber-500/25 shadow-[0_0_12px_rgba(251,191,36,0.6)] scale-105'
+                        : 'border-slate-700 bg-slate-900/70 hover:border-slate-500'
+                }`;
+                if (unit) {
+                    const isGod = unit.cost === 5 && unit.star === 3;
+                    if (isGod) slot.classList.add('prismatic-border');
+                    slot.innerHTML = `
+                        <span class="text-lg sm:text-xl leading-none">${unit.icon}</span>
+                        <span class="text-[8px] sm:text-[9px] font-black ${unit.star === 3 ? 'text-amber-300' : 'text-slate-200'}">${'★'.repeat(unit.star)}</span>
+                    `;
+                    slot.onclick = () => {
+                        if (state.phase === 'combat') return;
+                        state.selectedBenchIdx = (state.selectedBenchIdx === idx) ? null : idx;
+                        renderBench();
+                    };
+                    slot.oncontextmenu = (e) => {
+                        e.preventDefault();
+                        sellUnit('bench', idx);
+                    };
+                }
+                benchEl.appendChild(slot);
+            });
+        }
+
+        function sellUnit(loc, a, b) {
+            let unit = loc === 'bench' ? state.bench[a] : state.board[a][b];
+            if (!unit) return;
+            const value = unit.cost * (unit.star === 1 ? 1 : (unit.star === 2 ? 3 : 9));
+            state.gold += value;
+            if (loc === 'bench') state.bench[a] = null;
+            else state.board[a][b] = null;
+            SoundEngine.sell();
+            showToast(`🪙 ${unit.name} 판매 완료 (+${value}G)`, 'amber');
+            renderAll();
+        }
+
+        function renderShop() {
+            const container = document.getElementById('shop-cards');
+            container.innerHTML = '';
+
+            state.shop.forEach((item, idx) => {
+                if (item.bought) {
+                    const empty = document.createElement('div');
+                    empty.className = 'rounded-xl border border-dashed border-slate-700/60 bg-slate-900/30 flex items-center justify-center text-[10px] text-slate-600 font-bold';
+                    empty.textContent = '구매 완료';
+                    container.appendChild(empty);
+                    return;
+                }
+
+                const cs = COST_STYLES[item.cost];
+                const card = document.createElement('button');
+                card.className = `rounded-xl border-2 ${cs.border} bg-gradient-to-b ${cs.bg} p-1.5 sm:p-2 flex flex-col justify-between text-left hover:brightness-115 hover:-translate-y-0.5 transition active:scale-95 relative overflow-hidden shadow-lg`;
+                if (item.cost === 5) card.classList.add('prismatic-border');
+
+                const traitIcons = item.traits.map(t => TRAITS[t]?.icon || '').join(' ');
+                card.innerHTML = `
+                    <div class="flex items-start justify-between w-full">
+                        <span class="text-xl sm:text-3xl leading-none">${item.icon}</span>
+                        <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black ${cs.badge}">${item.cost}G</span>
+                    </div>
+                    <div class="w-full mt-1">
+                        <div class="text-[11px] sm:text-xs font-black text-white truncate">${item.name}</div>
+                        <div class="text-[9px] text-slate-300 truncate">${traitIcons} ${item.skill}</div>
+                    </div>
+                `;
+                card.onclick = () => {
+                    if (state.phase === 'combat') {
+                        showToast('전투 중에는 구매할 수 없습니다.', 'rose');
+                        return;
+                    }
+                    if (state.gold < item.cost) {
+                        showToast(`골드가 부족합니다! (필요: ${item.cost}G)`, 'rose');
+                        return;
+                    }
+                    if (!addUnitToBench(item)) {
+                        showToast('대기석이 가득 찼습니다!', 'rose');
+                        return;
+                    }
+                    state.gold -= item.cost;
+                    item.bought = true;
+                    SoundEngine.buy();
+                    renderAll();
+                };
+                container.appendChild(card);
+            });
+        }
+
+        function showToast(msg, color = 'amber') {
+            const box = document.getElementById('toast-box');
+            const el = document.createElement('div');
+            const colorClass = color === 'rose'
+                ? 'bg-rose-950/90 border-rose-400 text-rose-100'
+                : color === 'emerald'
+                    ? 'bg-emerald-950/90 border-emerald-400 text-emerald-100'
+                    : 'bg-amber-950/90 border-amber-400 text-amber-100';
+            el.className = `px-4 py-1.5 rounded-full border text-xs font-black shadow-xl backdrop-blur ${colorClass}`;
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => el.remove(), 2200);
+        }
+
+        /* =====================================================================
+           9. 버튼 이벤트 바인딩 & 단축키 (D: 리롤, F: 레벨업)
+        ===================================================================== */
+        document.getElementById('btn-reroll').onclick = () => rollShop(false);
+        document.getElementById('btn-buy-xp').onclick = () => {
+            if (state.gold < 4 || state.level >= 10) return;
+            state.gold -= 4;
+            state.xp += 4;
+            if (state.xp >= 6) {
+                state.xp -= 6;
+                state.level++;
+                SoundEngine.buy();
+                showToast(`⬆️ 레벨 업! Lv.${state.level}`, 'emerald');
+            }
+            renderAll();
+        };
+        document.getElementById('btn-start-combat').onclick = startCombat;
+        document.getElementById('btn-carousel-open').onclick = openCarousel;
+        document.getElementById('btn-carousel-skip').onclick = closeCarousel;
+        document.getElementById('btn-sound').onclick = (e) => {
+            SoundEngine.enabled = !SoundEngine.enabled;
+            e.target.textContent = SoundEngine.enabled ? '🔊' : '🔇';
+        };
+        document.getElementById('btn-showtime').onclick = () => {
+            state.highOddsMode = true;
+            state.gold += 100;
+            state.level = Math.max(state.level, 9);
+            state.prismaticDiscount = 1;
+            SoundEngine.prismatic();
+            spawnPrismaticStorm();
+            showToast('🔥 쇼타임 모드 발동! 100G + 5코스트 확률 65%!', 'amber');
+            rollShop(true);
+            renderAll();
+        };
+        document.getElementById('btn-auto-deploy').onclick = () => {
+            if (state.phase === 'combat') return;
+            for (let i = 0; i < state.bench.length; i++) {
+                if (getDeployedCount() >= state.level) break;
+                if (!state.bench[i]) continue;
+                for (let r = 2; r < 4; r++) {
+                    let placed = false;
+                    for (let c = 0; c < 6; c++) {
+                        if (!state.board[r][c]) {
+                            state.board[r][c] = state.bench[i];
+                            state.bench[i] = null;
+                            placed = true;
+                            break;
+                        }
+                    }
+                    if (placed) break;
+                }
+            }
+            renderAll();
+        };
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key.toLowerCase() === 'd') rollShop(false);
+            if (e.key.toLowerCase() === 'f') document.getElementById('btn-buy-xp').click();
+        });
+
+        // 초기화 실행
+        window.onload = () => {
+            renderEncounterModal();
+            rollShop(true);
+            renderAll();
+        };
+    </script>
+</body>
+</html>
