@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>샤이닝 비트! K-POP & 보컬로이드 응원봉 리듬게임</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+      background: #05030d; color: #fff; font-family: 'Noto Sans KR', sans-serif;
+      user-select: none; -webkit-user-select: none; touch-action: none;
+    }
+    .font-display { font-family: 'Black Han Sans', sans-serif; letter-spacing: 0.02em; }
+    .glass {
+      background: rgba(14, 12, 34, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .glass-strong {
+      background: rgba(10, 8, 26, 0.92); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    .btn-sekai {
+      background: linear-gradient(125deg, #34e8c9 0%, #4facfe 45%, #ff4fa3 100%);
+      background-size: 180% 180%;
+      box-shadow: 0 8px 26px rgba(52,232,201,0.34), 0 4px 18px rgba(255,79,163,0.3), inset 0 1px 0 rgba(255,255,255,0.55);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .btn-sekai:hover { filter: brightness(1.08); }
+    .btn-sekai:active { transform: scale(0.97); }
+    .btn-gold {
+      background: linear-gradient(135deg, #ffe600 0%, #f59e0b 55%, #fb7185 100%);
+      color: #161000;
+      box-shadow: 0 6px 22px rgba(255,230,0,0.4), inset 0 1px 0 rgba(255,255,255,0.75);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .btn-gold:hover { filter: brightness(1.08); }
+    .btn-gold:active { transform: scale(0.96); }
+    .btn-gacha {
+      background: linear-gradient(125deg, #f43f5e 0%, #a855f7 45%, #38bdf8 100%);
+      background-size: 180% 180%;
+      box-shadow: 0 6px 24px rgba(168,85,247,0.42), inset 0 1px 0 rgba(255,255,255,0.5);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .btn-gacha:hover { filter: brightness(1.1); }
+    .btn-gacha:active { transform: scale(0.97); }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .lane-pad { transition: transform 0.06s ease, filter 0.08s ease; touch-action: none; }
+    .lane-pad.pressed { transform: translateY(3px) scale(0.96); filter: brightness(1.55); }
+
+    .fever-ribbon, .free-pass-badge {
+      background: linear-gradient(90deg, #ffe600, #34e8c9, #ff4fa3, #a855f7, #ffe600);
+      background-size: 240% 100%; animation: rainbowMove 1.8s linear infinite; color: #111;
+    }
+    @keyframes rainbowMove { 0% { background-position: 0% 50%; } 100% { background-position: 240% 50%; } }
+
+    .rarity-BASIC { background: rgba(148,163,184,0.22); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.45); }
+    .rarity-RARE  { background: rgba(56,189,248,0.22); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.6); }
+    .rarity-SR    { background: rgba(192,132,252,0.24); color: #e9d5ff; border: 1px solid rgba(192,132,252,0.7); }
+    .rarity-SSR   { background: linear-gradient(90deg, rgba(255,230,0,0.28), rgba(245,158,11,0.3)); color: #fef08a; border: 1px solid #ffe600; box-shadow: 0 0 10px rgba(255,230,0,0.3); }
+    .rarity-UR    { background: linear-gradient(90deg, rgba(255,79,163,0.35), rgba(52,232,201,0.35), rgba(255,230,0,0.35)); color: #fff; border: 1px solid #fff; box-shadow: 0 0 14px rgba(52,232,201,0.45); }
+
+    .card-UR  { border: 2px solid rgba(255,255,255,0.9); background: linear-gradient(145deg, rgba(255,79,163,0.22), rgba(52,232,201,0.18), rgba(255,230,0,0.2)); box-shadow: 0 0 22px rgba(52,232,201,0.35); }
+    .card-SSR { border: 2px solid #ffe600; background: linear-gradient(145deg, rgba(255,230,0,0.18), rgba(245,158,11,0.14)); box-shadow: 0 0 18px rgba(255,230,0,0.28); }
+    .card-SR  { border: 1.5px solid #c084fc; background: linear-gradient(145deg, rgba(168,85,247,0.18), rgba(14,12,34,0.85)); }
+    .card-RARE{ border: 1.5px solid #38bdf8; background: linear-gradient(145deg, rgba(56,189,248,0.14), rgba(14,12,34,0.85)); }
+
+    .countdown-pop { animation: countPop 0.58s cubic-bezier(0.22, 1.4, 0.36, 1) forwards; }
+    @keyframes countPop { 0% { opacity: 0; transform: scale(2.1); } 35% { opacity: 1; transform: scale(0.95); } 100% { opacity: 0; transform: scale(0.8); } }
+
+    .cheer-pop {
+      position: absolute; pointer-events: none; font-family: 'Black Han Sans', sans-serif;
+      text-shadow: 0 3px 14px rgba(0,0,0,0.88), 0 0 24px rgba(255,230,0,0.85);
+      animation: cheerFloat 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards; white-space: nowrap; z-index: 35;
+    }
+    @keyframes cheerFloat {
+      0% { opacity: 0; transform: translate(-50%, 0) scale(0.55) rotate(var(--rot,0deg)); }
+      18% { opacity: 1; transform: translate(-50%, -24px) scale(1.18) rotate(var(--rot,0deg)); }
+      100% { opacity: 0; transform: translate(-50%, -125px) scale(0.95) rotate(var(--rot,0deg)); }
+    }
+    .shake { animation: shakeX 0.35s ease-in-out; }
+    @keyframes shakeX { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 50%{transform:translateX(8px)} 75%{transform:translateX(-5px)} }
+    .toast-in { animation: toastSlide 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes toastSlide { 0%{opacity:0;transform:translate(-50%,-16px) scale(0.94)} 100%{opacity:1;transform:translate(-50%,0) scale(1)} }
+    input[type="range"] { accent-color: #ffe600; }
+  </style>
+</head>
+<body>
+  <div id="app" class="relative w-full h-[100dvh] overflow-hidden">
+    <!-- 배경 무대 캔버스 (12종 배경 실시간 반영!) -->
+    <canvas id="bgCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-0"></canvas>
+    <!-- 인게임 트랙 + 노트 + 응원봉 + 파티클 -->
+    <canvas id="gameCanvas" class="absolute inset-0 w-full h-full z-10"></canvas>
+    <!-- 응원 구호 레이어 -->
+    <div id="cheerLayer" class="absolute inset-0 pointer-events-none z-30 overflow-hidden"></div>
+    <!-- 토스트 알림 -->
+    <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[120] pointer-events-none flex flex-col items-center gap-2 w-[92vw] max-w-md"></div>
+
+    <!-- ============================================================
+         1. 타이틀 / 선곡 로비
+    ============================================================ -->
+    <div id="lobbyScreen" class="absolute inset-0 z-40 flex flex-col justify-between p-3 sm:p-5 overflow-y-auto no-scrollbar">
+      <header class="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-300 via-emerald-300 to-pink-500 flex items-center justify-center shadow-lg -skew-x-6">
+            <span class="text-xl skew-x-6">⚡</span>
+          </div>
+          <div>
+            <div class="text-[10px] font-black tracking-widest text-yellow-300 leading-none">SHINING BEAT · VOLTAGE 02</div>
+            <h1 class="font-display text-xl sm:text-2xl leading-tight text-white drop-shadow">샤이닝 비트!</h1>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div class="glass rounded-full px-3 py-1.5 flex items-center gap-1.5 border-yellow-300/40 shadow-lg">
+            <span>🪙</span>
+            <span id="headerCoins" class="font-display text-base sm:text-lg text-yellow-300 leading-none">500</span>
+          </div>
+          <div id="freePassBadge" class="hidden free-pass-badge rounded-full px-2.5 py-1 text-[10px] sm:text-xs font-black tracking-wide shadow-lg">FREE PASS · 1227</div>
+          <button id="btnOpenGacha" class="btn-gacha px-3 py-2 rounded-xl text-xs sm:text-sm font-black text-white flex items-center gap-1">🎲 뽑기</button>
+          <button id="btnOpenShop" class="btn-sekai px-3 py-2 rounded-xl text-xs sm:text-sm font-black text-slate-950 flex items-center gap-1">🛍️ 상점·꾸미기</button>
+          <button id="btnOpenCode" class="glass px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-yellow-200 border-yellow-300/40 hover:bg-yellow-400/20">🎁 코드</button>
+          <button id="btnOpenSettings" class="glass px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-cyan-100 hover:bg-white/15">⚙️</button>
+        </div>
+      </header>
+
+      <main class="max-w-6xl w-full mx-auto my-auto py-3 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-center">
+        <!-- 좌측: 수록곡 4곡 -->
+        <section class="lg:col-span-7 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between px-1 gap-2 flex-wrap">
+            <h2 class="text-xs sm:text-sm font-bold text-emerald-200">수록곡 선택 (자체 합성 4곡)</h2>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button id="btnToggleBgModeLobby" class="glass px-2.5 py-1 rounded-xl text-[11px] font-bold text-yellow-200 border-yellow-300/35 hover:bg-white/15">배경: 고정</button>
+              <div class="flex items-center gap-1 bg-black/45 p-1 rounded-xl border border-white/15">
+                <button data-mode="4lane" class="mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">4레인</button>
+                <button data-mode="onebutton" class="mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">원버튼</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="songList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+          <div class="glass rounded-2xl p-2 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-cyan-200 pl-2 whitespace-nowrap">난이도</span>
+            <div class="grid grid-cols-3 gap-1.5 flex-1">
+              <button data-diff="EASY" class="diff-btn py-2 rounded-xl text-xs sm:text-sm font-black transition">EASY <span class="text-[10px] opacity-80">1.0x</span></button>
+              <button data-diff="NORMAL" class="diff-btn py-2 rounded-xl text-xs sm:text-sm font-black transition">NORMAL <span class="text-[10px] opacity-80">1.5x</span></button>
+              <button data-diff="HARD" class="diff-btn py-2 rounded-xl text-xs sm:text-sm font-black transition">HARD <span class="text-[10px] opacity-80">2.2x</span></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 우측: 장착 응원봉 프리뷰 & LIVE START -->
+        <section class="lg:col-span-5 flex flex-col items-center justify-center gap-3">
+          <div class="glass w-full rounded-3xl p-4 flex flex-col items-center relative overflow-hidden">
+            <div class="flex items-center justify-between w-full mb-1 px-1">
+              <span class="text-[10px] font-black tracking-widest text-yellow-300">EQUIPPED STAGE</span>
+              <span id="lobbyBgTag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-emerald-200">야간 스타디움</span>
+            </div>
+            <canvas id="lobbyStickCanvas" width="280" height="220" class="w-60 h-48 cursor-pointer" title="클릭해서 응원봉 흔들어보기!"></canvas>
+            <div class="text-center mt-0.5">
+              <div id="selectedSongTitle" class="font-display text-xl text-white">Sparkling Pop</div>
+              <div id="selectedSongMeta" class="text-[11px] sm:text-xs text-cyan-200/90">112 BPM · NORMAL · 4레인 리듬</div>
+            </div>
+          </div>
+          <button id="btnStartLive" class="btn-sekai w-full py-3.5 rounded-2xl font-display text-2xl sm:text-3xl text-slate-950 tracking-wider -skew-x-3">
+            <span class="inline-block skew-x-3">LIVE START!</span>
+          </button>
+          <div class="text-[11px] text-white/75 text-center leading-relaxed">
+            4레인: <span class="font-bold text-white">D/F/J/K</span> (보조 <span class="font-bold text-white">←↓↑→</span>) · 떼창: <span class="font-bold text-yellow-300">SPACE</span> · <span class="text-yellow-300 font-bold">카가미네 렌(02)</span> & 뽑기 한정 <span class="text-pink-300 font-bold">UR</span> 추가!
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ============================================================
+         2. 인게임 HUD
+    ============================================================ -->
+    <div id="gameHud" class="hidden absolute inset-0 z-20 pointer-events-none flex flex-col justify-between">
+      <div class="w-full px-2.5 sm:px-4 pt-2 sm:pt-3">
+        <div class="max-w-5xl mx-auto flex flex-col gap-1.5">
+          <div class="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
+            <div id="progressBar" class="h-full w-0 bg-gradient-to-r from-yellow-300 via-emerald-300 to-pink-500 transition-[width] duration-100"></div>
+          </div>
+          <div class="flex items-start justify-between gap-2">
+            <div class="glass rounded-2xl px-3 py-1.5 flex items-center gap-2.5">
+              <div id="liveRankBadge" class="w-8 h-8 rounded-lg bg-gradient-to-br from-yellow-300 via-emerald-300 to-pink-500 flex items-center justify-center font-display text-lg text-slate-950">S</div>
+              <div>
+                <div id="hudSongTitle" class="text-xs sm:text-sm font-black text-white leading-tight">Sparkling Pop</div>
+                <div id="hudSongMeta" class="text-[10px] text-emerald-200 leading-tight">NORMAL · 112 BPM</div>
+              </div>
+            </div>
+
+            <div id="feverBanner" class="hidden mt-0.5">
+              <div class="fever-ribbon px-4 py-1 rounded-full font-display text-sm sm:text-base shadow-lg">🔥 FEVER ×3 🔥</div>
+            </div>
+
+            <div class="flex items-center gap-1.5 pointer-events-auto">
+              <!-- 플레이 중 즉시 배경 전환 버튼 -->
+              <button id="btnCycleBgInGame" class="glass rounded-2xl px-2.5 py-2 text-[11px] font-bold text-yellow-200 border-yellow-300/40 hover:bg-white/20 active:scale-95 transition" title="즉시 다음 배경으로 전환">
+                🎨 배경
+              </button>
+              <div class="glass rounded-2xl px-3 py-1.5 text-right">
+                <div id="hudScore" class="font-display text-lg sm:text-2xl text-white leading-none">000000</div>
+                <div class="flex items-center justify-end gap-2 mt-0.5">
+                  <span id="hudAcc" class="text-[10px] font-bold text-cyan-300">100.00%</span>
+                  <span id="hudGoldenCount" class="text-[10px] font-bold text-yellow-300">🪙 0</span>
+                </div>
+              </div>
+              <button id="btnPause" class="glass rounded-2xl px-3 py-2.5 text-sm font-bold text-white hover:bg-white/15">⏸</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 max-w-md mx-auto w-full mt-0.5">
+            <div class="glass rounded-full px-2 py-0.5 flex items-center gap-1.5 flex-1">
+              <span class="text-[10px] font-display text-pink-300">FEVER</span>
+              <div class="flex-1 h-2 rounded-full bg-black/50 overflow-hidden">
+                <div id="hypeBar" class="h-full w-0 rounded-full bg-gradient-to-r from-yellow-300 via-emerald-300 to-pink-500 transition-all duration-100"></div>
+              </div>
+            </div>
+            <div class="glass rounded-full px-2 py-0.5 flex items-center gap-1.5 w-28">
+              <span class="text-[10px] font-display text-emerald-300">LIFE</span>
+              <div class="flex-1 h-2 rounded-full bg-black/50 overflow-hidden">
+                <div id="lifeBar" class="h-full w-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-150"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="countdownBox" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none">
+        <div id="countdownText" class="font-display text-8xl text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-emerald-300 to-pink-500 drop-shadow-[0_0_30px_rgba(255,230,0,0.85)]">3</div>
+      </div>
+
+      <div class="w-full px-2 pb-2 sm:pb-3 pointer-events-auto">
+        <div id="touchPadWrap" class="max-w-lg mx-auto grid grid-cols-4 gap-1.5 sm:gap-2">
+          <button data-lane="0" class="lane-pad h-14 sm:h-16 rounded-2xl border border-pink-400/70 bg-pink-500/25 flex flex-col items-center justify-center shadow-lg"><span class="font-display text-lg text-pink-200">D</span><span class="text-[10px] text-pink-100/70">←</span></button>
+          <button data-lane="1" class="lane-pad h-14 sm:h-16 rounded-2xl border border-cyan-400/70 bg-cyan-500/25 flex flex-col items-center justify-center shadow-lg"><span class="font-display text-lg text-cyan-200">F</span><span class="text-[10px] text-cyan-100/70">↓</span></button>
+          <button data-lane="2" class="lane-pad h-14 sm:h-16 rounded-2xl border border-purple-400/70 bg-purple-500/25 flex flex-col items-center justify-center shadow-lg"><span class="font-display text-lg text-purple-200">J</span><span class="text-[10px] text-purple-100/70">↑</span></button>
+          <button data-lane="3" class="lane-pad h-14 sm:h-16 rounded-2xl border border-yellow-400/70 bg-yellow-500/25 flex flex-col items-center justify-center shadow-lg"><span class="font-display text-lg text-yellow-200">K</span><span class="text-[10px] text-yellow-100/70">→</span></button>
+        </div>
+        <button id="oneButtonPad" class="hidden max-w-sm w-full mx-auto h-16 rounded-2xl border-2 border-yellow-300/80 bg-gradient-to-r from-yellow-400/35 via-emerald-400/35 to-pink-500/35 font-display text-xl text-white flex items-center justify-center shadow-lg active:scale-95 transition">✨ 터치 / SPACE 로 응원하기! ✨</button>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         3. 상점 · 꾸미기 · 도감 모달
+    ============================================================ -->
+    <div id="shopModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/78 backdrop-blur-md p-2 sm:p-4">
+      <div class="glass-strong w-full max-w-6xl max-h-[94dvh] rounded-3xl flex flex-col overflow-hidden border border-white/20 shadow-2xl">
+        <div class="px-4 py-3 border-b border-white/15 flex flex-wrap items-center justify-between gap-2 bg-white/5">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 class="font-display text-xl sm:text-2xl text-emerald-300">🛍️ 상점 · 꾸미기</h2>
+            <div class="glass rounded-full px-2.5 py-1 flex items-center gap-1 border-yellow-300/40"><span>🪙</span><span id="shopCoins" class="font-display text-sm sm:text-base text-yellow-300">500</span></div>
+            <span id="shopFreeBadge" class="hidden free-pass-badge rounded-full px-2 py-0.5 text-[10px] font-black">FREE · 1227</span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <div class="flex items-center gap-1 bg-black/40 border border-white/15 rounded-xl px-2 py-1">
+              <input id="shopCodeInput" type="text" maxlength="10" placeholder="코드 입력" class="bg-transparent text-xs font-bold text-white w-20 focus:outline-none placeholder:text-white/40" />
+              <button id="btnShopApplyCode" class="px-2 py-1 rounded-lg bg-yellow-400 text-black text-[10px] font-black">적용</button>
+            </div>
+            <button id="btnShopToGacha" class="btn-gacha px-3 py-1.5 rounded-xl text-xs font-black text-white">🎲 뽑기</button>
+            <button id="btnCloseShop" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center font-bold">✕</button>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto no-scrollbar p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
+          <!-- 좌측 실시간 미리보기 -->
+          <div class="md:col-span-5 flex flex-col gap-2">
+            <div class="relative rounded-2xl overflow-hidden border border-white/20 shadow-xl bg-black aspect-[4/3] md:aspect-[4/4.1]">
+              <canvas id="previewCanvas" class="w-full h-full block cursor-pointer"></canvas>
+              <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 flex-wrap">
+                <span id="previewRarityTag" class="px-2 py-0.5 rounded-full text-[10px] font-black rarity-BASIC">BASIC</span>
+                <span id="previewStateTag" class="px-2 py-0.5 rounded-full bg-black/70 border border-white/25 text-[10px] font-bold text-emerald-300">장착중</span>
+              </div>
+              <div class="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] font-bold text-white/90 bg-black/60 px-2.5 py-0.5 rounded-full whitespace-nowrap">클릭해서 응원봉 & 타격 이펙트 체험! ✨</div>
+            </div>
+            <div class="glass rounded-2xl p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div id="previewItemName" class="font-display text-lg text-white truncate">별봉</div>
+                <div id="previewItemDesc" class="text-[11px] text-white/75 line-clamp-2">클래식 K-POP 스타 응원봉</div>
+              </div>
+              <button id="btnPreviewAction" class="btn-sekai shrink-0 px-4 py-2 rounded-xl text-xs font-black text-slate-950">장착중</button>
+            </div>
+          </div>
+
+          <!-- 우측 5개 카테고리 탭 & 그리드 -->
+          <div class="md:col-span-7 flex flex-col gap-2.5">
+            <div id="shopTabs" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+              <button data-tab="shape" class="shop-tab py-2 rounded-xl text-[11px] sm:text-xs font-black transition">응원봉 (17)</button>
+              <button data-tab="color" class="shop-tab py-2 rounded-xl text-[11px] sm:text-xs font-black transition">LED (12)</button>
+              <button data-tab="effect" class="shop-tab py-2 rounded-xl text-[11px] sm:text-xs font-black transition">잔상 FX (10)</button>
+              <button data-tab="hitfx" class="shop-tab py-2 rounded-xl text-[11px] sm:text-xs font-black transition">타격 이펙트 (8)</button>
+              <button data-tab="bg" class="shop-tab py-2 rounded-xl text-[11px] sm:text-xs font-black transition">배경·무대 (12)</button>
+            </div>
+            <div id="shopGrid" class="grid grid-cols-2 gap-2 overflow-y-auto pr-0.5 pb-2 max-h-[46vh] md:max-h-[55vh]"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         4. 프세카 스타일 뽑기 (GACHA) 모달
+    ============================================================ -->
+    <div id="gachaModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md p-2 sm:p-4">
+      <div class="glass-strong w-full max-w-5xl max-h-[94dvh] rounded-3xl flex flex-col overflow-hidden border border-purple-400/40 shadow-[0_0_50px_rgba(168,85,247,0.3)]">
+        <div class="px-4 py-3 border-b border-white/15 flex flex-wrap items-center justify-between gap-2 bg-white/5">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 class="font-display text-xl sm:text-2xl text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-pink-400 to-cyan-300">🎲 스페셜 뽑기 (GACHA)</h2>
+            <div class="glass rounded-full px-2.5 py-1 flex items-center gap-1 border-yellow-300/40"><span>🪙</span><span id="gachaCoins" class="font-display text-sm sm:text-base text-yellow-300">500</span></div>
+            <span id="gachaFreeBadge" class="hidden free-pass-badge rounded-full px-2 py-0.5 text-[10px] font-black">무료 뽑기 · 1227</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1 bg-black/40 border border-white/15 rounded-xl px-2 py-1">
+              <input id="gachaCodeInput" type="text" maxlength="10" placeholder="코드 입력" class="bg-transparent text-xs font-bold text-white w-20 focus:outline-none placeholder:text-white/40" />
+              <button id="btnGachaApplyCode" class="px-2 py-1 rounded-lg bg-yellow-400 text-black text-[10px] font-black">적용</button>
+            </div>
+            <button id="btnOpenRates" class="glass px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-cyan-200 hover:bg-white/15">확률표</button>
+            <button id="btnCloseGacha" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center font-bold">✕</button>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto no-scrollbar p-3 sm:p-5 flex flex-col gap-3">
+          <!-- 배너 선택 탭 -->
+          <div class="grid grid-cols-2 gap-2">
+            <button data-banner="allstar" class="banner-tab py-2.5 rounded-2xl text-xs sm:text-sm font-black transition border">🌟 프리미엄 올스타 뽑기</button>
+            <button data-banner="voltage02" class="banner-tab py-2.5 rounded-2xl text-xs sm:text-sm font-black transition border">⚡ 픽업! VOLTAGE 02 · 오버드라이브</button>
+          </div>
+
+          <!-- 배너 비주얼 카드 -->
+          <div id="gachaBannerBox" class="relative rounded-3xl overflow-hidden border border-white/25 p-4 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 min-h-[210px]">
+            <div class="max-w-md z-10 text-center sm:text-left">
+              <div id="bannerTag" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black mb-1.5 bg-yellow-300 text-black">PICKUP UP! · UR 3.5%</div>
+              <h3 id="bannerTitle" class="font-display text-2xl sm:text-4xl text-white drop-shadow mb-1">프리미엄 올스타 뽑기</h3>
+              <p id="bannerDesc" class="text-xs sm:text-sm text-white/85 leading-relaxed">세라핌 아크윙, 셀레스티얼 드래곤, 크로노스 아스트롤라베 등 상점에서 살 수 없는 <b>뽑기 한정 UR / SSR</b>이 총출동!</p>
+            </div>
+            <canvas id="gachaBannerCanvas" width="220" height="190" class="w-48 h-40 shrink-0 z-10"></canvas>
+          </div>
+
+          <!-- 천장(Pity) 게이지 -->
+          <div class="glass rounded-2xl p-3 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs font-bold">
+              <span class="text-yellow-300">👑 MYTHIC (UR) 천장</span>
+              <span id="pityText" class="text-white">0 / 50</span>
+            </div>
+            <div class="flex-1 w-full sm:max-w-md h-3 rounded-full bg-black/60 overflow-hidden border border-white/15">
+              <div id="pityBar" class="h-full w-0 bg-gradient-to-r from-cyan-400 via-pink-500 to-yellow-300 transition-all duration-300"></div>
+            </div>
+            <span class="text-[11px] text-emerald-300 font-bold whitespace-nowrap">50회 도달 시 UR 100% 확정!</span>
+          </div>
+
+          <!-- 뽑기 버튼 -->
+          <div class="grid grid-cols-2 gap-3 mt-1">
+            <button id="btnPull1" class="glass border-cyan-300/60 hover:bg-cyan-500/20 py-3.5 rounded-2xl flex flex-col items-center justify-center active:scale-95 transition">
+              <span class="font-display text-xl sm:text-2xl text-white">1회 뽑기</span>
+              <span id="pull1Cost" class="text-xs font-black text-yellow-300 mt-0.5">🪙 150 코인</span>
+            </button>
+            <button id="btnPull10" class="btn-gold py-3.5 rounded-2xl flex flex-col items-center justify-center">
+              <span class="font-display text-xl sm:text-2xl">10회 연속 뽑기!</span>
+              <span id="pull10Cost" class="text-xs font-black mt-0.5">🪙 1,350 코인 · SR 이상 1개 확정!</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 풀스크린 가챠 연출 오버레이 -->
+    <div id="gachaAnimOverlay" class="hidden fixed inset-0 z-[90] bg-black">
+      <canvas id="gachaAnimCanvas" class="w-full h-full block"></canvas>
+      <button id="btnSkipGachaAnim" class="fixed bottom-6 right-6 glass px-5 py-2.5 rounded-full text-sm font-black text-white border-white/30 hover:bg-white/20">스킵 ▶</button>
+    </div>
+
+    <!-- 가챠 결과 카드 모달 -->
+    <div id="gachaResultModal" class="hidden fixed inset-0 z-[95] flex items-center justify-center bg-black/85 backdrop-blur-md p-3">
+      <div class="glass-strong w-full max-w-4xl max-h-[92dvh] rounded-3xl p-4 sm:p-5 flex flex-col border border-yellow-300/50 shadow-2xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-display text-2xl text-yellow-300">✨ 뽑기 결과</h2>
+          <span id="gachaRefundSummary" class="text-xs font-bold text-emerald-300"></span>
+        </div>
+        <div id="gachaResultGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 overflow-y-auto no-scrollbar pb-2"></div>
+        <div class="grid grid-cols-2 gap-2.5 mt-3">
+          <button id="btnGachaResultAgain" class="btn-gold py-2.5 rounded-2xl font-display text-lg">한 번 더!</button>
+          <button id="btnCloseGachaResult" class="btn-sekai py-2.5 rounded-2xl font-display text-lg text-slate-950">확인</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 확률표 & 도감 모달 -->
+    <div id="ratesModal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3">
+      <div class="glass-strong w-full max-w-lg max-h-[85dvh] rounded-3xl p-5 flex flex-col border border-cyan-300/40">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-display text-xl text-cyan-200">📊 뽑기 확률표 & 한정 아이템</h2>
+          <button id="btnCloseRates" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center font-bold">✕</button>
+        </div>
+        <div class="overflow-y-auto no-scrollbar text-xs space-y-3">
+          <div class="grid grid-cols-4 gap-1.5 text-center font-bold">
+            <div class="rarity-UR rounded-xl py-2">UR<br/>3.5%</div>
+            <div class="rarity-SSR rounded-xl py-2">SSR<br/>8.5%</div>
+            <div class="rarity-SR rounded-xl py-2">SR<br/>25%</div>
+            <div class="rarity-RARE rounded-xl py-2">RARE<br/>63%</div>
+          </div>
+          <div class="text-white/80 leading-relaxed">
+            • 10회 연속 뽑기의 마지막 슬롯은 <b>SR 이상 100% 확정</b>입니다.<br/>
+            • <b>50회 천장</b> 도달 시 <b>MYTHIC (UR) 뽑기 한정 아이템</b>이 확정 지급됩니다.<br/>
+            • 중복 획득 시 자동 코인 환급: R(+40) · SR(+120) · SSR(+350) · UR(+800)
+          </div>
+          <div class="font-bold text-yellow-200 pt-1">🎁 뽑기 한정 아이템 목록</div>
+          <div id="gachaOnlyList" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 시크릿 코드 모달 -->
+    <div id="codeModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+      <div class="glass-strong w-full max-w-sm rounded-3xl p-5 border border-yellow-300/40 text-center shadow-2xl">
+        <div class="text-3xl mb-1">🎁</div>
+        <h2 class="font-display text-2xl text-yellow-300 mb-1">시크릿 코드 입력</h2>
+        <p class="text-xs text-white/75 mb-4">코드를 입력하면 특별한 선물이 열립니다!<br/><span class="text-emerald-300 font-bold">상점 + 카가미네 렌 + 모든 뽑기 한정 무료 해금</span></p>
+        <input id="modalCodeInput" type="text" maxlength="10" placeholder="코드 입력" class="w-full text-center font-display text-2xl tracking-widest py-2.5 px-3 rounded-2xl bg-black/50 border border-white/25 text-white focus:outline-none focus:border-yellow-300 mb-3" />
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnCloseCode" class="glass py-2.5 rounded-xl text-sm font-bold text-white/80">닫기</button>
+          <button id="btnModalApplyCode" class="btn-gold py-2.5 rounded-xl font-display text-lg">코드 적용!</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 설정 모달 -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 overflow-y-auto">
+      <div class="glass-strong w-full max-w-md rounded-3xl p-5 shadow-2xl border border-white/20 my-auto">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-display text-xl text-cyan-200">⚙️ 게임 설정</h2>
+          <button id="btnCloseSettings" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-sm">
+          <div><div class="flex justify-between mb-1"><span class="font-bold">노트 낙하 속도</span><span id="valSpeed" class="font-bold text-yellow-300">1.6x</span></div><input id="optSpeed" type="range" min="1.0" max="3.0" step="0.1" value="1.6" class="w-full" /></div>
+          <div><div class="flex justify-between mb-1"><span class="font-bold">판정 싱크 보정</span><span id="valOffset" class="font-bold text-cyan-300">0ms</span></div><input id="optOffset" type="range" min="-100" max="100" step="5" value="0" class="w-full" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><div class="flex justify-between mb-1 text-xs"><span>BGM</span><span id="valBgmVol" class="text-pink-300">80%</span></div><input id="optBgmVol" type="range" min="0" max="100" step="5" value="80" class="w-full" /></div>
+            <div><div class="flex justify-between mb-1 text-xs"><span>효과음</span><span id="valSfxVol" class="text-cyan-300">85%</span></div><input id="optSfxVol" type="range" min="0" max="100" step="5" value="85" class="w-full" /></div>
+          </div>
+          <div class="flex items-center justify-between bg-white/5 rounded-xl px-3 py-2"><span class="font-bold text-xs text-emerald-300">연습 모드 (No-Fail)</span><input id="optNoFail" type="checkbox" class="w-5 h-5 accent-emerald-400" /></div>
+          <div class="flex items-center justify-between bg-white/5 rounded-xl px-3 py-2"><span class="font-bold text-xs text-yellow-200">전체 음소거</span><input id="optMute" type="checkbox" class="w-5 h-5 accent-pink-500" /></div>
+          <div class="bg-yellow-400/10 border border-yellow-300/30 rounded-xl p-2.5">
+            <div class="text-[11px] font-bold text-yellow-200 mb-1.5">🎁 시크릿 코드 입력</div>
+            <div class="flex gap-1.5"><input id="settingsCodeInput" type="text" maxlength="10" placeholder="코드 입력" class="flex-1 px-2.5 py-1.5 rounded-lg bg-black/50 border border-white/20 text-xs font-bold text-white" /><button id="btnSettingsApplyCode" class="btn-gold px-3 py-1.5 rounded-lg text-xs font-black">적용</button></div>
+          </div>
+          <div class="bg-rose-500/10 border border-rose-400/30 rounded-xl p-2.5 flex items-center justify-between">
+            <span class="text-[11px] text-rose-200 font-bold">저장 데이터 초기화</span>
+            <button id="btnResetData" class="px-3 py-1.5 rounded-lg bg-rose-500/80 text-xs font-black text-white">초기화</button>
+          </div>
+        </div>
+        <button id="btnDoneSettings" class="btn-sekai w-full py-2.5 rounded-xl font-display text-lg text-slate-950 mt-4">저장 및 닫기</button>
+      </div>
+    </div>
+
+    <!-- 일시정지 모달 -->
+    <div id="pauseModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
+      <div class="glass-strong w-full max-w-xs rounded-3xl p-5 text-center border border-white/20">
+        <h2 class="font-display text-3xl text-white mb-3">일시정지</h2>
+        <button id="btnToggleBgModePause" class="glass w-full py-2 rounded-xl text-xs font-bold text-yellow-200 border-yellow-300/40 mb-3">배경 모드: 고정</button>
+        <div class="flex flex-col gap-2">
+          <button id="btnResume" class="btn-sekai w-full py-3 rounded-2xl font-display text-xl text-slate-950">계속하기</button>
+          <button id="btnRestartFromPause" class="glass w-full py-2.5 rounded-2xl font-bold text-sm text-cyan-200">처음부터 다시</button>
+          <button id="btnBackLobbyFromPause" class="glass w-full py-2.5 rounded-2xl font-bold text-sm text-rose-300">선곡 화면으로</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 결과 화면 모달 -->
+    <div id="resultModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md p-3 overflow-y-auto">
+      <div class="glass-strong w-full max-w-lg rounded-3xl p-4 sm:p-5 text-center border border-yellow-300/40 my-auto">
+        <div id="resultClearType" class="text-xs font-black tracking-widest text-emerald-300">STAGE CLEAR!</div>
+        <h2 id="resultSongTitle" class="font-display text-2xl sm:text-3xl text-white">Sparkling Pop</h2>
+        <div id="resultSongMeta" class="text-xs text-cyan-200/90 mb-2">NORMAL · 4레인 리듬</div>
+        <div class="flex items-center justify-center gap-2 mb-2">
+          <div id="resultSpecialBadge" class="hidden px-3 py-0.5 rounded-full bg-gradient-to-r from-yellow-300 via-pink-400 to-cyan-300 text-black font-black text-xs">FULL COMBO!</div>
+          <div id="resultNewRecord" class="hidden px-2.5 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-300/50 text-xs font-black text-yellow-300">★ NEW RECORD ★</div>
+        </div>
+        <div class="flex items-center justify-center gap-4 my-2">
+          <div class="p-3 rounded-2xl bg-gradient-to-br from-yellow-300 via-pink-500 to-purple-600 flex items-center justify-center shadow-xl"><span id="resultGrade" class="font-display text-4xl sm:text-5xl text-white">S+</span></div>
+          <div class="text-left">
+            <div class="text-[11px] text-cyan-200">최종 점수</div>
+            <div id="resultScore" class="font-display text-3xl text-white">0</div>
+            <div class="text-xs font-bold text-emerald-300">정확도 <span id="resultAcc">100%</span> · MAX <span id="resMaxCombo">0</span></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5 my-2 text-[11px]">
+          <div class="bg-white/5 rounded-xl py-1.5"><div class="text-cyan-300 font-black">PERF</div><div id="resPerfect" class="font-display text-base">0</div></div>
+          <div class="bg-white/5 rounded-xl py-1.5"><div class="text-pink-300 font-black">GREAT</div><div id="resGreat" class="font-display text-base">0</div></div>
+          <div class="bg-white/5 rounded-xl py-1.5"><div class="text-amber-300 font-black">GOOD</div><div id="resGood" class="font-display text-base">0</div></div>
+          <div class="bg-white/5 rounded-xl py-1.5"><div class="text-orange-300 font-black">BAD</div><div id="resBad" class="font-display text-base">0</div></div>
+          <div class="bg-white/5 rounded-xl py-1.5"><div class="text-rose-400 font-black">MISS</div><div id="resMiss" class="font-display text-base">0</div></div>
+        </div>
+        <div class="bg-yellow-400/12 border border-yellow-300/35 rounded-2xl p-3 text-left text-xs my-2.5">
+          <div class="flex items-center justify-between mb-1"><span class="font-black text-yellow-200">🪙 스타 코인 정산</span><span class="font-display text-lg text-yellow-300">+<span id="resTotalCoinAnim">0</span></span></div>
+          <div id="rewardBreakdown" class="space-y-1 text-[11px] text-white/85"></div>
+          <div class="mt-2 pt-1.5 border-t border-white/15 flex justify-between text-[11px]"><span>현재 보유 코인</span><span class="font-display text-sm text-yellow-200">🪙 <span id="resBalanceAfter">0</span></span></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-3">
+          <button id="btnRetry" class="btn-sekai py-2.5 rounded-xl font-display text-base text-slate-950">다시 하기</button>
+          <button id="btnResultGacha" class="btn-gacha py-2.5 rounded-xl font-display text-base text-white">뽑기 가기</button>
+          <button id="btnResultLobby" class="glass py-2.5 rounded-xl font-bold text-xs text-white">선곡 화면</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 1. 확장 카탈로그 (응원봉 17, LED 12, FX 10, 타격 8, 배경 12)
+      // =========================================================================
+      const SAVE_KEY = 'shining_beat_v3_voltage02';
+      const SECRET_CODE = '1227';
+      const PITY_MAX = 50;
+      const DUPE_REFUND = { BASIC: 20, RARE: 40, SR: 120, SSR: 350, UR: 800 };
+
+      const SHOP_ITEMS = {
+        shape: [
+          { id:'star', name:'별봉', rarity:'BASIC', src:'shop', price:0, icon:'⭐', desc:'클래식 K-POP 스타 응원봉' },
+          { id:'heart', name:'하트봉', rarity:'BASIC', src:'shop', price:0, icon:'💖', desc:'러블리한 하트 셰이프 응원봉' },
+          { id:'crown', name:'왕관봉', rarity:'RARE', src:'shop', price:300, icon:'👑', desc:'아이돌 응원봉 클래식 골드 왕관' },
+          { id:'planet', name:'행성봉', rarity:'RARE', src:'shop', price:400, icon:'🪐', desc:'고리가 도는 코스믹 플라넷' },
+          { id:'megaphone', name:'메가폰 샤우트봉', rarity:'RARE', src:'shop', price:500, icon:'📣', desc:'콘서트 구호용 네온 메가폰' },
+          { id:'globe', name:'다이아 지구본봉', rarity:'SR', src:'shop', price:750, icon:'🔮', desc:'투명 돔 속 회전 보석/링 응원봉' },
+          { id:'rose', name:'로즈 블러썸봉', rarity:'SR', src:'shop', price:850, icon:'🌹', desc:'유리 돔 속 빛나는 장미 크리스탈' },
+          { id:'neko', name:'네코/토끼 팝봉', rarity:'SR', src:'shop', price:900, icon:'🐱', desc:'발광하는 귀여운 고양이 귀 헤드 팝봉' },
+          { id:'blade', name:'네온 스타 블레이드', rarity:'SR', src:'shop', price:1000, icon:'🗡️', desc:'사이버 아이돌 라이트블레이드' },
+          { id:'saber', name:'로열 세이버', rarity:'SR', src:'shop', price:1100, icon:'⚔️', desc:'화려한 가드와 룬 문양 광선검' },
+          { id:'len02', name:'카가미네 렌 · Twin-Bolt 02', rarity:'SSR', src:'shop', price:1800, icon:'⚡', pickup:true, desc:'12월 27일의 빛나는 볼티지! 노란 번개와 피아노 선율로 무대를 지배하는 전설의 02 응원봉.' },
+          // 뽑기 한정 6종
+          { id:'seraphim', name:'세라핌 아크윙', rarity:'UR', src:'gacha', price:0, icon:'🪽', desc:'6장의 반투명 황금·순백 천사 날개와 회전하는 성좌 헤일로!' },
+          { id:'dragon', name:'셀레스티얼 드래곤', rarity:'UR', src:'gacha', price:0, icon:'🐉', desc:'황금·청옥 용이 감싸고 여의주 코어가 회전하는 최상위 응원봉!' },
+          { id:'chronos', name:'크로노스 아스트롤라베', rarity:'UR', src:'gacha', price:0, icon:'🕰️', desc:'3중 회전 천체 시계 링과 별빛 모래시계 입자의 시공간 응원봉!' },
+          { id:'len_overdrive', name:'일렉트릭 02 · 골든 오버드라이브', rarity:'UR', src:'gacha', price:0, icon:'⚡', pickup:true, desc:'카가미네 렌 응원봉 초각성형! 홀로그램 스피커 윙, 피아노 링, 더블 레이저!' },
+          { id:'supernova', name:'슈퍼노바 프리즘', rarity:'SSR', src:'gacha', price:0, icon:'💎', desc:'거대 크리스탈 다면체와 이중 나선 홀로그램 빔!' },
+          { id:'kitsune', name:'미라클 키츠네', rarity:'SSR', src:'gacha', price:0, icon:'🦊', desc:'여우 귀 실루엣과 공전하는 3개의 도깨비불!' }
+        ],
+        color: [
+          { id:'pink', name:'네온 핑크', rarity:'BASIC', src:'shop', price:0, hex:'#ff2e97', edge:'#a855f7', desc:'시그니처 네온 핑크 발광' },
+          { id:'blue', name:'스카이 블루', rarity:'RARE', src:'shop', price:200, hex:'#38bdf8', edge:'#3b82f6', desc:'맑고 청량한 하늘빛' },
+          { id:'mint', name:'에메랄드 민트', rarity:'RARE', src:'shop', price:200, hex:'#34e8c9', edge:'#0d9488', desc:'세카이 시그니처 민트' },
+          { id:'violet', name:'로열 바이올렛', rarity:'RARE', src:'shop', price:250, hex:'#a855f7', edge:'#4f46e5', desc:'우아하고 깊은 보랏빛' },
+          { id:'cherry', name:'체리 블라썸 듀얼', rarity:'SR', src:'shop', price:400, hex:'#fda4af', edge:'#ec4899', desc:'화사한 벚꽃 투톤 컬러' },
+          { id:'ruby', name:'루비 크림슨', rarity:'SR', src:'shop', price:400, hex:'#ef4444', edge:'#7f1d1d', desc:'강렬한 루비 네온 레드' },
+          { id:'white', name:'퓨어 화이트', rarity:'SR', src:'shop', price:350, hex:'#f8fafc', edge:'#94a3b8', desc:'순백의 크리스탈 라이트' },
+          { id:'len_yellow', name:'렌 시그니처 옐로우(02)', rarity:'SSR', src:'shop', price:650, hex:'#ffe600', edge:'#14141c', pickup:true, desc:'골드+블랙 투톤 그라데이션 & 화이트 펄스' },
+          // 뽑기 한정 4종
+          { id:'prism7', name:'슈퍼노바 프리즘', rarity:'UR', src:'gacha', price:0, hex:'#ff4fa3', edge:'#34e8c9', dynamic:'rainbow', desc:'7색 고속 플래시 프리즘!' },
+          { id:'eclipse', name:'아스트랄 이클립스', rarity:'UR', src:'gacha', price:0, hex:'#a855f7', edge:'#ffe600', dynamic:'eclipse', desc:'심연 보라+금빛 코로나' },
+          { id:'valkyrie', name:'크림슨 발키리', rarity:'SSR', src:'gacha', price:0, hex:'#fb7185', edge:'#1f040a', desc:'흑적 네온+루비 스파크' },
+          { id:'overdrive_bolt', name:'오버드라이브 볼트', rarity:'UR', src:'gacha', price:0, hex:'#ffe600', edge:'#ffffff', dynamic:'bolt', pickup:true, desc:'전광 황금·화이트 번개 스파크!' }
+        ],
+        effect: [
+          { id:'solid', name:'상시 발광', rarity:'BASIC', src:'shop', price:0, icon:'💡', desc:'선명하고 안정적인 발광' },
+          { id:'pulse', name:'비트 펄스', rarity:'RARE', src:'shop', price:250, icon:'〰️', desc:'리듬에 맞춰 뛰는 펄스' },
+          { id:'stardust', name:'별가루 트레일', rarity:'SR', src:'shop', price:450, icon:'✨', desc:'반짝이는 별가루 잔상' },
+          { id:'sakura_fx', name:'벚꽃잎 스월', rarity:'SR', src:'shop', price:500, icon:'🌸', desc:'회전하며 흩날리는 벚꽃잎' },
+          { id:'heart_fx', name:'하트 샤워', rarity:'SR', src:'shop', price:500, icon:'💕', desc:'피어오르는 네온 하트 입자' },
+          { id:'eq_note', name:'음표 & 이퀄라이저 파동', rarity:'SSR', src:'shop', price:750, icon:'🎵', pickup:true, desc:'렌 테마! 음표와 오디오 파동' },
+          // 뽑기 한정 4종
+          { id:'phoenix', name:'피닉스 불꽃 깃털', rarity:'SSR', src:'gacha', price:0, icon:'🔥', desc:'타오르는 불꽃 깃털 잔상' },
+          { id:'rift', name:'시공간 균열 스타더스트', rarity:'UR', src:'gacha', price:0, icon:'🌌', desc:'은하수 시공간 균열 트레일' },
+          { id:'bolt_storm', name:'02 전격 아크 폭풍', rarity:'UR', src:'gacha', price:0, icon:'⚡', pickup:true, desc:'황금 번개 아크가 작렬!' },
+          { id:'angel_fx', name:'천사 깃털 & 골드 헤일로', rarity:'UR', src:'gacha', price:0, icon:'🪽', desc:'성스러운 깃털과 황금 고리' }
+        ],
+        hitfx: [
+          { id:'ring', name:'기본 링', rarity:'BASIC', src:'shop', price:0, icon:'⭕', desc:'깔끔한 원형 타격 링' },
+          { id:'starburst', name:'별빛 폭발', rarity:'RARE', src:'shop', price:300, icon:'🌟', desc:'사방으로 튀는 별빛 파편' },
+          { id:'heartburst', name:'하트 버스트', rarity:'SR', src:'shop', price:450, icon:'💗', desc:'터지는 러블리 하트 웨이브' },
+          { id:'note02', name:'음표 쇼크웨이브 02', rarity:'SSR', src:'shop', price:700, icon:'🎶', pickup:true, desc:'렌 테마 노란 음표 충격파' },
+          // 뽑기 한정 4종
+          { id:'prism_shatter', name:'프리즘 다이아몬드 파쇄', rarity:'SSR', src:'gacha', price:0, icon:'💠', desc:'무지개 크리스탈 파편 폭발' },
+          { id:'dragon_thunder', name:'드래곤 썬더 버스트', rarity:'UR', src:'gacha', price:0, icon:'⛈️', desc:'청옥·황금 번개 낙하 폭발' },
+          { id:'seraph_wave', name:'세라핌 헤일로 웨이브', rarity:'UR', src:'gacha', price:0, icon:'🔆', desc:'이중 황금 헤일로 충격파' },
+          { id:'blackhole', name:'블랙홀 노바', rarity:'UR', src:'gacha', price:0, icon:'🕳️', desc:'시공간이 수축 후 대폭발!' }
+        ],
+        bg: [
+          { id:'stadium', name:'야간 스타디움', rarity:'BASIC', src:'shop', price:0, icon:'🏟️', desc:'밤하늘 스포트라이트와 아레나' },
+          { id:'neoncity', name:'네온 시티 루프탑', rarity:'RARE', src:'shop', price:450, icon:'🌃', desc:'사이버펑크 스카이라인과 그리드' },
+          { id:'sakura', name:'벚꽃 노을 야외무대', rarity:'RARE', src:'shop', price:550, icon:'🌸', desc:'노을빛 하늘과 흩날리는 벚꽃잎' },
+          { id:'aqua', name:'아쿠아 돔 아레나', rarity:'SR', src:'shop', price:700, icon:'🫧', desc:'심해 청록빛 물결과 기포' },
+          { id:'prism_sky', name:'프리즘 스카이 세카이', rarity:'SR', src:'shop', price:850, icon:'☁️', desc:'화이트·민트 하늘과 크리스탈' },
+          { id:'galaxy', name:'은하수 갤럭시 돔', rarity:'SR', src:'shop', price:950, icon:'🌌', desc:'성운, 유성우, 회전 행성 고리' },
+          { id:'bolt02', name:'일렉트릭 02 볼트 아레나', rarity:'SSR', src:'shop', price:1400, icon:'⚡', pickup:true, desc:'카가미네 렌 테마: 노랑·검정 레이저 & EQ월!' },
+          { id:'hanok', name:'달빛 한옥 루프탑', rarity:'SR', src:'shop', price:900, icon:'🏮', desc:'보름달과 청사초롱이 빛나는 밤' },
+          { id:'rosehall', name:'로즈 가든 판타지홀', rarity:'SR', src:'shop', price:1000, icon:'🌹', desc:'붉은 장미 아치와 샹들리에 무대' },
+          // 뽑기 한정 3종
+          { id:'astral_sanctuary', name:'아스트랄 성운 생츄어리', rarity:'UR', src:'gacha', price:0, icon:'🪐', desc:'회전 성운, 천체 아치, 금빛 별비!' },
+          { id:'overdrive_dome', name:'오버드라이브 일렉트릭 돔 02', rarity:'UR', src:'gacha', price:0, icon:'⚡', pickup:true, desc:'황금 번개 기둥 & 초대형 스피커 링!' },
+          { id:'valkyrie_palace', name:'크림슨 발키리 궁전', rarity:'SSR', src:'gacha', price:0, icon:'🏰', desc:'붉은 스테인드글라스 & 흑적 깃털!' }
+        ]
+      };
+
+      const ALL_ITEMS = [];
+      Object.entries(SHOP_ITEMS).forEach(([cat, arr]) => arr.forEach(item => ALL_ITEMS.push({ ...item, cat })));
+
+      const SONGS = [
+        { id:'sparkling_pop', title:'Sparkling Pop', subtitle:'아이돌 신스팝', bpm:112, measures:26, colorFrom:'#ff4fa3', colorTo:'#34e8c9', rootChords:[[60,64,67,71],[57,60,64,67],[53,57,60,64],[55,59,62,67]], bassRoots:[36,33,29,31], melody:[72,74,76,79,76,74,72,69,72,74,76,79,81,79,76,74] },
+        { id:'neon_runway', title:'Neon Runway', subtitle:'네온 일렉트로', bpm:128, measures:32, colorFrom:'#4facfe', colorTo:'#a855f7', rootChords:[[57,60,64,69],[53,57,60,65],[60,64,67,72],[55,59,62,67]], bassRoots:[33,29,36,31], melody:[69,72,76,74,72,76,79,76,72,74,76,81,79,76,74,72] },
+        { id:'galaxy_encore', title:'Galaxy Encore', subtitle:'고속 앙코르', bpm:142, measures:34, colorFrom:'#facc15', colorTo:'#ff4fa3', rootChords:[[58,62,65,70],[60,63,67,72],[55,58,62,67],[53,57,60,65]], bassRoots:[34,36,31,29], melody:[74,77,82,79,77,75,74,72,74,79,82,84,82,79,77,74] },
+        { id:'voltage_02', title:'Voltage 02!!', subtitle:'카가미네 렌 테마 · 신디 록', bpm:150, measures:36, colorFrom:'#ffe600', colorTo:'#14141c', isLen:true, rootChords:[[52,56,59,64],[57,61,64,69],[59,63,66,71],[54,58,61,66]], bassRoots:[28,33,35,30], melody:[76,79,83,81,79,76,74,76,79,83,86,83,81,79,76,74] }
+      ];
+
+      const LANE_COLORS = ['#ff4fa3', '#34e8c9', '#a855f7', '#ffe600'];
+      const DIFF_MULT = { EASY: 1.0, NORMAL: 1.5, HARD: 2.2 };
+      const RANK_BONUS = { 'S+': 200, S: 150, A: 100, B: 60, C: 30, D: 10 };
+      const CHEER_WORDS = ['함성!', '앙코르!', '최고야!', '볼티지 02!', '소리 질러!', '찢었다!', '완벽해!'];
+      const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
+
+      // =========================================================================
+      // 2. 저장 데이터
+      // =========================================================================
+      function createDefaultSave() {
+        return {
+          coins: 500,
+          freeAllUnlocked: false,
+          pity: 0,
+          bgAutoSwitch: false,
+          owned: { shape:['star','heart'], color:['pink'], effect:['solid'], hitfx:['ring'], bg:['stadium'] },
+          equipped: { shape:'star', color:'pink', effect:'solid', hitfx:'ring', bg:'stadium' },
+          records: {},
+          settings: { speed:1.6, offsetMs:0, bgmVol:80, sfxVol:85, noFail:true, mute:false }
+        };
+      }
+
+      let save = createDefaultSave();
+      try {
+        const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+        if (raw) {
+          const def = createDefaultSave();
+          save = { ...def, ...raw, owned:{...def.owned,...(raw.owned||{})}, equipped:{...def.equipped,...(raw.equipped||{})}, settings:{...def.settings,...(raw.settings||{})}, records:raw.records||{} };
+        }
+      } catch {}
+      const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} };
+      const isItemOwned = (cat, id) => save.freeAllUnlocked || (save.owned[cat] || []).includes(id);
+
+      const state = {
+        screen: 'lobby', selectedSongId: SONGS[0].id, difficulty: 'NORMAL', mode: '4lane',
+        activeBgId: save.equipped.bg || 'stadium',
+        shopTab: 'shape', preview: { ...save.equipped }, previewSelected: { cat:'shape', id:save.equipped.shape },
+        previewSwingAngle:0, previewSwingTarget:0, previewTrail:[], previewWaves:[],
+        lobbySwingAngle:0, lobbySwingTarget:0,
+        gachaBanner: 'allstar', lastPullCount: 1, gachaAnimRunning: false, gachaAnimCancel: null,
+        song: SONGS[0], songDuration: 60, audioStartTime:0, pauseStartTime:0, totalPausedTime:0, nextScheduleStep:0, totalSteps:0, schedulerTimer:null,
+        notes:[], lanePressed:[false,false,false,false], laneFlash:[0,0,0,0], activeHolds:[null,null,null,null],
+        score:0, combo:0, maxCombo:0, hype:0, feverActive:false, feverEndTime:0, feverCount:0, goldenHit:0, life:100,
+        judges:{PERFECT:0,GREAT:0,GOOD:0,BAD:0,MISS:0}, lastJudgeText:'', lastJudgeColor:'#fff', lastJudgeTime:-999, lastAutoBgStep: -1,
+        stickAngle:0, stickTargetAngle:0, stickKick:0, trail:[], shockwaves:[], particles:[], confetti:[],
+        crowdDots:[], sakuraPetals:[], bubbles:[], stars:[],
+        keyBuffer:'', resetArmed:false
+      };
+
+      // DOM 캐시
+      const bgCanvas = document.getElementById('bgCanvas'), bgCtx = bgCanvas.getContext('2d');
+      const gameCanvas = document.getElementById('gameCanvas'), gCtx = gameCanvas.getContext('2d');
+      const lobbyStickCanvas = document.getElementById('lobbyStickCanvas'), lCtx = lobbyStickCanvas.getContext('2d');
+      const previewCanvas = document.getElementById('previewCanvas'), pCtx = previewCanvas.getContext('2d');
+      const gachaBannerCanvas = document.getElementById('gachaBannerCanvas'), gbCtx = gachaBannerCanvas.getContext('2d');
+      const gachaAnimCanvas = document.getElementById('gachaAnimCanvas'), gaCtx = gachaAnimCanvas.getContext('2d');
+      const cheerLayer = document.getElementById('cheerLayer'), toastContainer = document.getElementById('toastContainer');
+      const lobbyScreen = document.getElementById('lobbyScreen'), gameHud = document.getElementById('gameHud');
+      const shopModal = document.getElementById('shopModal'), gachaModal = document.getElementById('gachaModal');
+      const codeModal = document.getElementById('codeModal'), settingsModal = document.getElementById('settingsModal');
+      const pauseModal = document.getElementById('pauseModal'), resultModal = document.getElementById('resultModal');
+      const gachaAnimOverlay = document.getElementById('gachaAnimOverlay'), gachaResultModal = document.getElementById('gachaResultModal');
+      const ratesModal = document.getElementById('ratesModal');
+
+      function showToast(msg, type = 'info') {
+        const el = document.createElement('div');
+        const map = {
+          success:'border-emerald-300/70 bg-emerald-950/92 text-emerald-100',
+          gold:'border-yellow-300/90 bg-amber-950/92 text-yellow-100',
+          error:'border-rose-400/70 bg-rose-950/92 text-rose-100',
+          info:'border-cyan-300/60 bg-slate-900/92 text-white'
+        };
+        el.className = `toast-in px-4 py-2.5 rounded-2xl border backdrop-blur-md text-xs sm:text-sm font-bold text-center shadow-2xl ${map[type]||map.info}`;
+        el.textContent = msg;
+        toastContainer.appendChild(el);
+        setTimeout(() => { el.style.opacity='0'; el.style.transform='translateY(-10px)'; el.style.transition='all .3s'; setTimeout(()=>el.remove(),320); }, 3200);
+      }
+
+      // =========================================================================
+      // 3. Web Audio API 자체 합성 엔진
+      // =========================================================================
+      let audioCtx=null, masterGain=null, bgmGain=null, sfxGain=null;
+      function initAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+          audioCtx = new AC(); masterGain = audioCtx.createGain(); bgmGain = audioCtx.createGain(); sfxGain = audioCtx.createGain();
+          bgmGain.connect(masterGain); sfxGain.connect(masterGain); masterGain.connect(audioCtx.destination); updateVolumes();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+        return audioCtx;
+      }
+      function updateVolumes() {
+        if (!masterGain) return;
+        masterGain.gain.value = save.settings.mute ? 0 : 1;
+        bgmGain.gain.value = (save.settings.bgmVol / 100) * 0.72;
+        sfxGain.gain.value = (save.settings.sfxVol / 100) * 0.92;
+      }
+      function playKick(t,d){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(42,t+0.14);g.gain.setValueAtTime(0.55,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.18);o.connect(g);g.connect(d);o.start(t);o.stop(t+0.19);}
+      function playSnare(t,d){const dur=0.11,b=audioCtx.createBuffer(1,Math.floor(audioCtx.sampleRate*dur),audioCtx.sampleRate),da=b.getChannelData(0);for(let i=0;i<da.length;i++)da[i]=(Math.random()*2-1)*Math.pow(1-i/da.length,1.5);const s=audioCtx.createBufferSource();s.buffer=b;const bp=audioCtx.createBiquadFilter();bp.type='bandpass';bp.frequency.setValueAtTime(1700,t);const g=audioCtx.createGain();g.gain.setValueAtTime(0.28,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);s.connect(bp);bp.connect(g);g.connect(d);s.start(t);}
+      function playHat(t,d,op=false){const dur=op?0.11:0.04,b=audioCtx.createBuffer(1,Math.floor(audioCtx.sampleRate*dur),audioCtx.sampleRate),da=b.getChannelData(0);for(let i=0;i<da.length;i++)da[i]=(Math.random()*2-1)*(1-i/da.length);const s=audioCtx.createBufferSource();s.buffer=b;const hp=audioCtx.createBiquadFilter();hp.type='highpass';hp.frequency.setValueAtTime(6500,t);const g=audioCtx.createGain();g.gain.setValueAtTime(op?0.1:0.07,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);s.connect(hp);hp.connect(g);g.connect(d);s.start(t);}
+      function playBass(t,f,dur,d){const o=audioCtx.createOscillator(),fl=audioCtx.createBiquadFilter(),g=audioCtx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(f,t);fl.type='lowpass';fl.frequency.setValueAtTime(750,t);fl.frequency.exponentialRampToValueAtTime(190,t+dur);g.gain.setValueAtTime(0.22,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(fl);fl.connect(g);g.connect(d);o.start(t);o.stop(t+dur+0.02);}
+      function playChord(t,fs,dur,d){fs.forEach(f=>{const o=audioCtx.createOscillator(),fl=audioCtx.createBiquadFilter(),g=audioCtx.createGain();o.type='triangle';o.frequency.setValueAtTime(f,t);fl.type='lowpass';fl.frequency.value=1900;g.gain.setValueAtTime(0.001,t);g.gain.linearRampToValueAtTime(0.055,t+0.04);g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(fl);fl.connect(g);g.connect(d);o.start(t);o.stop(t+dur+0.03);});}
+      function playLead(t,f,dur,d,v=0.09,type='square'){const o=audioCtx.createOscillator(),fl=audioCtx.createBiquadFilter(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);fl.type='lowpass';fl.frequency.setValueAtTime(2600,t);g.gain.setValueAtTime(0.001,t);g.gain.linearRampToValueAtTime(v,t+0.015);g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(fl);fl.connect(g);g.connect(d);o.start(t);o.stop(t+dur+0.02);}
+
+      function playHitSfx(j){if(!audioCtx||save.settings.mute||save.settings.sfxVol<=0)return;const n=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=j==='PERFECT'?'triangle':'sine';const b=j==='PERFECT'?900:j==='GREAT'?680:520;o.frequency.setValueAtTime(b,n);o.frequency.exponentialRampToValueAtTime(b*1.32,n+0.045);g.gain.setValueAtTime(j==='PERFECT'?0.14:0.09,n);g.gain.exponentialRampToValueAtTime(0.001,n+0.075);o.connect(g);g.connect(sfxGain);o.start(n);o.stop(n+0.08);}
+      function playFanfareSfx(isUR=false){initAudio();if(!audioCtx||save.settings.mute)return;const n=audioCtx.currentTime,notes=isUR?[523.25,659.25,783.99,987.77,1046.5,1318.5,1567.98]:[523.25,659.25,783.99,1046.5,1318.5];notes.forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.setValueAtTime(f,n+i*0.05);g.gain.setValueAtTime(0.14,n+i*0.05);g.gain.exponentialRampToValueAtTime(0.001,n+i*0.05+0.55);o.connect(g);g.connect(sfxGain);o.start(n+i*0.05);o.stop(n+i*0.05+0.58);});}
+
+      function scheduleStep(step, t) {
+        const sObj = state.song, six = 60 / sObj.bpm / 4, m = Math.floor(step / 16), s = step % 16, ci = m % sObj.rootChords.length;
+        if (s % 4 === 0) playKick(t, bgmGain);
+        if (s === 4 || s === 12) playSnare(t, bgmGain);
+        if (s % 2 === 1) playHat(t, bgmGain, s === 7 || s === 15);
+        if (s % 2 === 0) playBass(t, midiToFreq(sObj.bassRoots[ci] + (s % 4 === 2 ? 12 : 0)), six * 1.75, bgmGain);
+        if (s === 0) playChord(t, sObj.rootChords[ci].map(midiToFreq), six * 15, bgmGain);
+        if (m >= 2 && (s % 2 === 0 || (sObj.isLen && s % 4 === 3))) {
+          const ch = m >= 8 && m < 22;
+          playLead(t, midiToFreq(sObj.melody[s % sObj.melody.length] + (ch ? 12 : 0)), six * 1.5, bgmGain, ch ? 0.09 : 0.055, sObj.isLen ? 'sawtooth' : 'square');
+        }
+      }
+      function runAudioScheduler() {
+        if (state.screen !== 'playing' || !audioCtx) return;
+        const six = 60 / state.song.bpm / 4, start = state.audioStartTime + state.totalPausedTime;
+        while (state.nextScheduleStep < state.totalSteps) {
+          const nt = start + state.nextScheduleStep * six;
+          if (nt < audioCtx.currentTime + 0.14) { scheduleStep(state.nextScheduleStep, nt); state.nextScheduleStep++; } else break;
+        }
+      }
+
+      // =========================================================================
+      // 4. 12종 배경 무대 렌더러 (후렴/피버 진화 포함!)
+      // =========================================================================
+      function drawStageBackground(ctx, w, h, now, bgId, bpm = 120, fever = false) {
+        const beat = (now / 1000) * (bpm / 60), pulse = Math.pow(1 - (beat % 1), 3);
+
+        if (bgId === 'stadium') {
+          const g = ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,'#060412'); g.addColorStop(0.5,'#110a2d'); g.addColorStop(1,'#04020a'); ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+          drawSpotlights(ctx,w,h,now,pulse,fever,['rgba(255,46,151,0.24)','rgba(52,232,201,0.22)','rgba(168,85,247,0.24)']);
+          drawCrowdWave(ctx,w,h,now,pulse,fever);
+        } else if (bgId === 'neoncity') {
+          const g = ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,'#09021f'); g.addColorStop(0.55,'#1a0a3f'); g.addColorStop(1,'#050112'); ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+          for (let i=0;i<14;i++){const bw=w/14+2,bh=h*(0.2+((i*37)%10)*0.028),bx=i*(w/14),by=h*0.56-bh;ctx.fillStyle='#0d0626';ctx.fillRect(bx,by,bw,bh+10);ctx.strokeStyle=i%2===0?'rgba(52,232,201,0.5)':'rgba(255,79,163,0.5)';ctx.strokeRect(bx,by,bw,bh);}
+          ctx.strokeStyle = fever ? `hsla(${(now*0.25)%360},95%,60%,0.55)` : 'rgba(255,79,163,0.32)';
+          const hy=h*0.56; for(let i=-8;i<=8;i++){ctx.beginPath();ctx.moveTo(w/2+i*24,hy);ctx.lineTo(w/2+i*w*0.14,h);ctx.stroke();}
+          for(let i=0;i<8;i++){const p=((i/8)+now*0.00045)%1,y=hy+Math.pow(p,1.8)*(h-hy);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+          drawSpotlights(ctx,w,h,now,pulse,fever,['rgba(52,232,201,0.22)','rgba(255,79,163,0.24)','rgba(79,172,254,0.22)']);
+        } else if (bgId === 'sakura') {
+          const g = ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,'#3b1c5a'); g.addColorStop(0.5,'#b85183'); g.addColorStop(1,'#f49ca5'); ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+          ctx.fillStyle='rgba(255,224,150,0.38)'; ctx.beginPath(); ctx.arc(w*0.5,h*0.42,Math.min(w,h)*0.18+pulse*12,0,Math.PI*2); ctx.fill();
+          for(let i=0;i<state.sakuraPetals.length;i++){const p=state.sakuraPetals[i],px=((p.x+now*p.spdX)%(w+40))-20,py=((p.y+now*p.spdY)%(h+40))-20;ctx.save();ctx.translate(px,py);ctx.rotate(now*0.002+p.rot);ctx.fillStyle='rgba(255,210,230,0.82)';ctx.beginPath();ctx.ellipse(0,0,p.r,p.r*0.55,0,0,Math.PI*2);ctx.fill();ctx.restore();}
+        } else if (bgId === 'aqua') {
+          const g = ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,'#021c2e'); g.addColorStop(0.5,'#05445e'); g.addColorStop(1,'#021421'); ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+          for(let i=0;i<5;i++){const bx=w*(0.15+i*0.18)+Math.sin(now*0.001+i)*35;ctx.fillStyle=`rgba(52,232,201,${0.09+pulse*0.08})`;ctx.beginPath();ctx.moveTo(bx-20,0);ctx.lineTo(bx+20,0);ctx.lineTo(bx+120,h);ctx.lineTo(bx-120,h);ctx.closePath();ctx.fill();}
+          for(let i=0;i<state.bubbles.length;i++){const b=state.bubbles[i],by=h-((now*b.spd+b.y)%(h+40)),bx=(b.x%w)+Math.sin(now*0.002+b.phase)*14;ctx.strokeStyle='rgba(186,230,253,0.6)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(bx,by,b.r,0,Math.PI*2);ctx.stroke();}
+          drawCrowdWave(ctx,w,h,now,pulse,fever);
+        } else if (bgId === 'prism_sky') {
+          const g = ctx.createLinearGradient(0,0,w,h); g.addColorStop(0,'#c9fff4'); g.addColorStop(0.45,'#dbeafe'); g.addColorStop(0.75,'#fce7f3'); g.addColorStop(1,'#ede9fe'); ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+          for(let i=0;i<10;i++){const cx=w*(0.08+(i*0.095)%0.88)+Math.sin(now*0.001+i)*18,cy=h*(0.18+(i%4)*0.14)+Math.cos(now*0.0013+i)*14,r=14+(i%3)*8+pulse*5;ctx.save();ctx.translate(cx,cy);ctx.rotate(now*0.0006+i);ctx.fillStyle=i%2===0?'rgba(52,232,201,0.4)':'rgba(255,79,163,0.35)';ctx.strokeStyle='#fff';ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r*0.7,0);ctx.lineTo(0,r);ctx.lineTo(-r*0.7,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
+          ctx.fillStyle='rgba(15,23,42,0.18)'; ctx.fillRect(0,0,w,h);
+        } else if (bgId === 'galaxy') {
+          const g = ctx.createRadialGradient(w*0.5,h*0.35,20,w*0.5,h*0.5,Math.max(w,h)*0.8); g.addColorStop(0,'#2e1065'); g.addColorStop(0.5,'#0f0728'); g.addColorStop(1,'#020108'); ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+          for(let i=0;i<state.stars.length;i++){const st=state.stars[i],tw=0.4+0.6*Math.sin(now*0.003+st.p);ctx.fillStyle=`rgba(255,255,255,${tw})`;ctx.beginPath();ctx.arc(st.x%w,st.y%h,st.r,0,Math.PI*2);ctx.fill();}
+          ctx.save();ctx.translate(w*0.5,h*0.28);ctx.rotate(-0.22);ctx.strokeStyle='rgba(250,204,21,0.42)';ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(0,0,Math.min(w,h)*0.34,Math.min(w,h)*0.08,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+        } else if (bgId === 'bolt02' || bgId === 'overdrive_dome') {
+          // 카가미네 렌 테마: 일렉트릭 02 볼트 아레나 / 오버드라이브 일렉트릭 돔
+          const isOD = bgId === 'overdrive_dome';
+          const g = ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,'#09090d'); g.addColorStop(0.55, isOD?'#2b2200':'#1b1600'); g.addColorStop(1,'#050508'); ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+          // 거대 이퀄라이저 LED월
+          const bars = 24, bw = w / bars;
+          for (let i=0;i<bars;i++){
+            const bh = (0.14 + Math.abs(Math.sin(now*0.004 + i*0.7)) * (isOD?0.42:0.28) + pulse*0.14) * h;
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(255,230,0,0.32)' : 'rgba(255,255,255,0.12)';
+            ctx.fillRect(i*bw + 2, h*0.62 - bh, bw - 4, bh);
+          }
+          // 중앙 네온 02 스크린
+          ctx.save();
+          ctx.textAlign='center'; ctx.textBaseline='middle';
+          ctx.font = `900 ${Math.round(Math.min(w,h)*0.24)}px "Black Han Sans"`;
+          ctx.fillStyle = isOD ? 'rgba(255,230,0,0.28)' : 'rgba(255,230,0,0.18)';
+          ctx.shadowBlur = isOD ? 40 : 22; ctx.shadowColor = '#ffe600';
+          ctx.fillText('02', w*0.5, h*0.32);
+          ctx.restore();
+          // 오버드라이브: 황금 번개 기둥
+          if (isOD || fever) {
+            ctx.strokeStyle = 'rgba(255,245,130,0.75)'; ctx.lineWidth = 3;
+            [0.12, 0.88].forEach(rx => {
+              ctx.beginPath(); let x = w*rx, y = 0; ctx.moveTo(x,y);
+              while(y < h*0.75){ x += (Math.sin(now*0.02 + y)*22); y += 36; ctx.lineTo(x,y); }
+              ctx.stroke();
+            });
+          }
+          drawSpotlights(ctx,w,h,now,pulse,fever,['rgba(255,230,0,0.26)','rgba(255,255,255,0.2)','rgba(255,200,0,0.24)']);
+          drawCrowdWave(ctx,w,h,now,pulse,fever);
+        } else if (bgId === 'hanok') {
+          const g = ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,'#0b1437'); g.addColorStop(0.6,'#1e2952'); g.addColorStop(1,'#090d1e'); ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+          ctx.fillStyle='rgba(254,240,138,0.85)'; ctx.shadowBlur=40; ctx.shadowColor='#fde047';
+          ctx.beginPath(); ctx.arc(w*0.5, h*0.24, Math.min(w,h)*0.11, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+          // 한옥 처마 실루엣
+          ctx.fillStyle='#080a16'; ctx.beginPath(); ctx.moveTo(0,h*0.62); ctx.quadraticCurveTo(w*0.18,h*0.56,w*0.32,h*0.48); ctx.lineTo(w*0.68,h*0.48); ctx.quadraticCurveTo(w*0.82,h*0.56,w,h*0.62); ctx.lineTo(w,h); ctx.lineTo(0,h); ctx.closePath(); ctx.fill();
+          // 청사초롱
+          for (let i=0;i<6;i++){const lx=w*(0.12+i*0.15),ly=h*0.15+Math.sin(now*0.002+i)*6;ctx.fillStyle=i%2===0?'rgba(244,63,94,0.8)':'rgba(56,189,248,0.8)';ctx.fillRect(lx-8,ly,16,24);}
+        } else if (bgId === 'rosehall') {
+          const g = ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,'#2b0714'); g.addColorStop(0.55,'#590d22'); g.addColorStop(1,'#18020a'); ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+          drawSpotlights(ctx,w,h,now,pulse,fever,['rgba(251,113,133,0.24)','rgba(254,240,138,0.18)','rgba(244,63,94,0.24)']);
+          drawCrowdWave(ctx,w,h,now,pulse,fever);
+        } else if (bgId === 'astral_sanctuary') {
+          const g = ctx.createRadialGradient(w*0.5,h*0.3,10,w*0.5,h*0.5,Math.max(w,h)*0.85); g.addColorStop(0,'#3b0764'); g.addColorStop(0.45,'#0f172a'); g.addColorStop(1,'#020617'); ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+          ctx.save(); ctx.translate(w*0.5, h*0.36); ctx.rotate(now*0.00025);
+          ctx.strokeStyle='rgba(253,224,71,0.42)'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(0,0,Math.min(w,h)*0.28,0,Math.PI*2); ctx.stroke();
+          ctx.strokeStyle='rgba(52,232,201,0.35)'; ctx.beginPath(); ctx.ellipse(0,0,Math.min(w,h)*0.36,Math.min(w,h)*0.12,0.5,0,Math.PI*2); ctx.stroke();
+          ctx.restore();
+          for(let i=0;i<state.stars.length;i++){const st=state.stars[i];ctx.fillStyle='rgba(254,240,138,0.85)';ctx.beginPath();ctx.arc(st.x%w,((st.y+now*0.04)%h),st.r,0,Math.PI*2);ctx.fill();}
+        } else if (bgId === 'valkyrie_palace') {
+          const g = ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,'#1f040a'); g.addColorStop(0.5,'#4c0519'); g.addColorStop(1,'#090104'); ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+          // 붉은 스테인드글라스 아치
+          ctx.strokeStyle='rgba(251,113,133,0.45)'; ctx.lineWidth=4;
+          ctx.beginPath(); ctx.arc(w*0.5, h*0.35, Math.min(w,h)*0.25, Math.PI, 0); ctx.lineTo(w*0.5+Math.min(w,h)*0.25, h*0.7); ctx.moveTo(w*0.5-Math.min(w,h)*0.25, h*0.35); ctx.lineTo(w*0.5-Math.min(w,h)*0.25, h*0.7); ctx.stroke();
+          drawSpotlights(ctx,w,h,now,pulse,fever,['rgba(225,29,72,0.28)','rgba(255,255,255,0.16)','rgba(225,29,72,0.28)']);
+        }
+      }
+
+      function drawSpotlights(ctx,w,h,now,pulse,fever,cols){
+        [{x:w*0.14,c:cols[0],sw:Math.sin(now*0.0013)*0.28},{x:w*0.5,c:cols[1],sw:Math.cos(now*0.001)*0.22},{x:w*0.86,c:cols[2],sw:-Math.sin(now*0.0014)*0.28}].forEach(b=>{
+          ctx.save(); ctx.translate(b.x,-40); ctx.rotate(b.sw);
+          const g=ctx.createLinearGradient(0,0,0,h*0.95);
+          g.addColorStop(0, fever ? `hsla(${(now*0.22)%360},95%,60%,0.38)` : b.c);
+          g.addColorStop(1,'transparent'); ctx.fillStyle=g;
+          ctx.beginPath(); ctx.moveTo(-18,0); ctx.lineTo(18,0); ctx.lineTo(165+pulse*35,h*0.95); ctx.lineTo(-165-pulse*35,h*0.95); ctx.closePath(); ctx.fill(); ctx.restore();
+        });
+      }
+      function drawCrowdWave(ctx,w,h,now,pulse,fever){
+        const spd=fever?0.012:0.0045;
+        for(let i=0;i<state.crowdDots.length;i++){const d=state.crowdDots[i],wv=Math.sin(now*spd+d.phase);ctx.globalAlpha=0.3+(wv*0.5+0.5)*(fever?0.6:0.38);ctx.fillStyle=fever?`hsl(${(now*0.25+i*8)%360},95%,65%)`:d.color;ctx.beginPath();ctx.arc(d.x+wv*5,d.y-Math.abs(wv)*(4+pulse*5),d.size,0,Math.PI*2);ctx.fill();}
+        ctx.globalAlpha=1;
+      }
+
+      // =========================================================================
+      // 5. 응원봉 17종 정밀 Canvas 2D 작화 (카가미네 렌 & UR 6종 포함!)
+      // =========================================================================
+      function resolveColor(colorId, now) {
+        const c = SHOP_ITEMS.color.find(x => x.id === colorId) || SHOP_ITEMS.color[0];
+        if (c.dynamic === 'rainbow') return { main:`hsl(${(now*0.24)%360},95%,60%)`, edge:`hsl(${(now*0.24+90)%360},90%,55%)` };
+        if (c.dynamic === 'eclipse') return { main:`hsl(${270+Math.sin(now*0.003)*30},90%,60%)`, edge:'#ffe600' };
+        if (c.dynamic === 'bolt') return { main: Math.sin(now*0.025)>0 ? '#ffe600' : '#ffffff', edge:'#f59e0b' };
+        return { main: c.hex, edge: c.edge };
+      }
+
+      function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+
+      function drawLightstick(ctx, px, py, angle, scale, shapeId, colorId, effectId, now, alpha=1, kick=0) {
+        const isLen = shapeId === 'len02' || shapeId === 'len_overdrive';
+        const col = isLen && colorId === 'pink' ? { main:'#ffe600', edge:'#14141c' } : resolveColor(colorId, now);
+
+        ctx.save(); ctx.translate(px, py); ctx.rotate(angle); ctx.scale(scale*(1+kick*0.08), scale*(1+kick*0.08));
+        let glow = 0.4;
+        if (effectId === 'pulse') glow = 0.25 + 0.35*(0.5+0.5*Math.sin(now*0.008));
+        if (effectId === 'bolt_storm' || effectId === 'angel_fx' || effectId === 'rift') glow = 0.55;
+        ctx.globalAlpha = glow * alpha; ctx.fillStyle = col.main; ctx.beginPath(); ctx.arc(0,-172,isLen?82:68,0,Math.PI*2); ctx.fill();
+        ctx.globalAlpha = alpha;
+
+        // 손잡이
+        if (isLen) {
+          // 매트 블랙 손잡이 + 골드 넥타이 스트랩
+          ctx.fillStyle = '#14141c'; ctx.strokeStyle = '#ffe600'; ctx.lineWidth = 2.5;
+          roundRect(ctx, -15, -104, 30, 108, 10); ctx.fill(); ctx.stroke();
+          // 하단 넥타이형 리본 스트랩
+          ctx.save(); ctx.translate(0, 4); ctx.rotate(Math.sin(now*0.008)*0.16);
+          ctx.fillStyle = '#ffe600'; ctx.beginPath(); ctx.moveTo(-6,0); ctx.lineTo(6,0); ctx.lineTo(10,30); ctx.lineTo(0,40); ctx.lineTo(-10,30); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#14141c'; ctx.fillRect(-5, 0, 10, 8); ctx.restore();
+          // 피아노 건반 칼라 + 실시간 오디오 이퀄라이저 바
+          ctx.fillStyle = '#ffffff'; roundRect(ctx, -20, -124, 40, 22, 5); ctx.fill();
+          ctx.fillStyle = '#14141c'; [-14,-5,4,12].forEach(kx => ctx.fillRect(kx, -124, 5, 13));
+          for (let i=0;i<5;i++){const bh=4+Math.abs(Math.sin(now*0.012+i))*12; ctx.fillStyle='#ffe600'; ctx.fillRect(-16+i*7, -126-bh, 4.5, bh);}
+        } else {
+          ctx.fillStyle='#1e1b2e'; ctx.strokeStyle='#c7d2fe'; ctx.lineWidth=2;
+          roundRect(ctx,-14,-98,28,102,11); ctx.fill(); ctx.stroke();
+          ctx.fillStyle='#e5e7eb'; roundRect(ctx,-18,-114,36,18,6); ctx.fill();
+          ctx.fillStyle=col.main; roundRect(ctx,-16,-109,32,7,3); ctx.fill();
+        }
+
+        // 헤드 작화
+        ctx.translate(0, -172);
+        const grad = ctx.createRadialGradient(0,0,5,0,0,54);
+        grad.addColorStop(0,'#ffffff'); grad.addColorStop(0.55,col.main); grad.addColorStop(1,col.edge);
+        ctx.fillStyle = grad; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+
+        if (shapeId === 'len02' || shapeId === 'len_overdrive') {
+          const isOD = shapeId === 'len_overdrive';
+          // 오버드라이브: 홀로그램 네온 스피커 윙 + 공중 피아노 링 + 더블 레이저
+          if (isOD) {
+            ctx.save(); ctx.strokeStyle = 'rgba(255,230,0,0.85)'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(0, 0, 74, 20, now*0.003, 0, Math.PI*2); ctx.stroke();
+            [-1, 1].forEach(dir => {
+              ctx.fillStyle = 'rgba(255,230,0,0.28)'; ctx.strokeStyle = '#ffe600'; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.moveTo(dir*28, -8); ctx.lineTo(dir*88, -42); ctx.lineTo(dir*76, 18); ctx.lineTo(dir*28, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+            });
+            // 더블 레이저 빔
+            ctx.strokeStyle = 'rgba(255,255,150,0.75)'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(-42, -32); ctx.lineTo(-92, -96); ctx.moveTo(42, -32); ctx.lineTo(92, -96); ctx.stroke();
+            ctx.restore();
+          }
+          // 트윈 옐로우 리본/핀 날개
+          [-1, 1].forEach(dir => {
+            ctx.fillStyle = '#ffe600'; ctx.strokeStyle = '#14141c'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(dir*18, -28); ctx.lineTo(dir*56, -54); ctx.lineTo(dir*48, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+          });
+          // 투명 돔 코어
+          ctx.fillStyle = grad; ctx.strokeStyle = '#ffe600'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(0, 0, 39, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+          // 중앙 LED 도트 숫자 "02"
+          ctx.fillStyle = '#14141c'; ctx.font = '900 32px "Black Han Sans"'; ctx.textAlign='center'; ctx.textBaseline='middle';
+          ctx.fillText('02', 0, 2);
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeText('02', 0, 2);
+        } else if (shapeId === 'seraphim') {
+          // 6장 거대 황금·순백 천사 날개 + 회전 성좌 헤일로
+          const flap = Math.sin(now * 0.006) * 0.14;
+          [-1, 1].forEach(dir => {
+            [0, 1, 2].forEach(i => {
+              ctx.save(); ctx.rotate(dir * (0.25 + i*0.28 + flap));
+              ctx.fillStyle = i === 0 ? 'rgba(255,255,255,0.92)' : 'rgba(255,230,110,0.72)';
+              ctx.strokeStyle = '#ffe600'; ctx.lineWidth = 1.8;
+              ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(dir*(78-i*14), -28, dir*(68-i*12), 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+              ctx.restore();
+            });
+          });
+          ctx.strokeStyle = '#ffe600'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, -48, 36, 10, 0, 0, Math.PI*2); ctx.stroke();
+          ctx.fillStyle = grad; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        } else if (shapeId === 'dragon') {
+          // 황금·청옥 용 코일 + 여의주 코어
+          ctx.save(); ctx.strokeStyle = '#34e8c9'; ctx.lineWidth = 8; ctx.lineCap='round';
+          ctx.beginPath(); ctx.arc(0, 0, 48, now*0.003, now*0.003 + Math.PI*1.4); ctx.stroke();
+          ctx.strokeStyle = '#ffe600'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(0, 0, 48, now*0.003 + Math.PI, now*0.003 + Math.PI*2.2); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = grad; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        } else if (shapeId === 'chronos') {
+          // 3중 회전 천체 시계 링
+          [48, 36, 22].forEach((r, i) => {
+            ctx.save(); ctx.rotate(now * 0.0018 * (i%2===0?1:-1.4));
+            ctx.strokeStyle = i===0 ? '#ffe600' : '#34e8c9'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(0, 0, r, r*(i===1?0.45:1), 0, 0, Math.PI*2); ctx.stroke();
+            ctx.restore();
+          });
+          ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(0,0,16,0,Math.PI*2); ctx.fill();
+        } else if (shapeId === 'supernova') {
+          ctx.save(); ctx.rotate(now*0.002); ctx.fillStyle = grad; ctx.strokeStyle='#fff';
+          ctx.beginPath(); ctx.moveTo(0,-52); ctx.lineTo(34,0); ctx.lineTo(0,52); ctx.lineTo(-34,0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+          ctx.strokeStyle='rgba(52,232,201,0.8)'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.ellipse(0,0,58,18,0.4,0,Math.PI*2); ctx.stroke();
+        } else if (shapeId === 'kitsune') {
+          [-1,1].forEach(d=>{ctx.fillStyle='#fff';ctx.strokeStyle='#fb7185';ctx.beginPath();ctx.moveTo(d*14,-24);ctx.lineTo(d*42,-58);ctx.lineTo(d*36,-10);ctx.closePath();ctx.fill();ctx.stroke();});
+          ctx.fillStyle=grad;ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(0,0,34,0,Math.PI*2);ctx.fill();ctx.stroke();
+          [0,1,2].forEach(i=>{const a=now*0.003+i*2.1;ctx.fillStyle=i%2===0?'#38bdf8':'#fb7185';ctx.beginPath();ctx.arc(Math.cos(a)*52,Math.sin(a)*36,8,0,Math.PI*2);ctx.fill();});
+        } else if (shapeId === 'heart') {
+          ctx.beginPath();ctx.moveTo(0,38);ctx.bezierCurveTo(-44,10,-52,-30,-24,-42);ctx.bezierCurveTo(-8,-48,0,-30,0,-22);ctx.bezierCurveTo(0,-30,8,-48,24,-42);ctx.bezierCurveTo(52,-30,44,10,0,38);ctx.fill();ctx.stroke();
+        } else if (shapeId === 'crown') {
+          ctx.beginPath();ctx.moveTo(-40,30);ctx.lineTo(-48,-16);ctx.lineTo(-20,6);ctx.lineTo(0,-38);ctx.lineTo(20,6);ctx.lineTo(48,-16);ctx.lineTo(40,30);ctx.closePath();ctx.fill();ctx.stroke();
+        } else if (shapeId === 'planet') {
+          ctx.beginPath();ctx.arc(0,0,36,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.ellipse(0,3,62,14,-0.28,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.lineWidth=4.5;ctx.stroke();
+        } else if (shapeId === 'blade' || shapeId === 'saber') {
+          roundRect(ctx,-14,-74,28,116,12); ctx.fill(); ctx.stroke();
+          if (shapeId==='saber'){ctx.fillStyle='#ffe600';roundRect(ctx,-36,36,72,12,5);ctx.fill();}
+        } else {
+          ctx.beginPath();for(let i=0;i<10;i++){const r=i%2===0?46:20,a=(i*Math.PI)/5-Math.PI/2;if(i===0)ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);else ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);}ctx.closePath();ctx.fill();ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 6. 시크릿 코드 "1227" & 상점 / 뽑기 로직
+      // =========================================================================
+      function applySecretCode(raw) {
+        if (String(raw || '').trim() === SECRET_CODE) {
+          save.freeAllUnlocked = true;
+          persist();
+          syncAllUI();
+          playFanfareSfx(true);
+          spawnConfetti(100);
+          showToast('1227 시크릿 코드 발동! (12/27 스페셜 패스) 카가미네 렌 & 모든 뽑기 한정 아이템이 전부 해금되었습니다! ⚡', 'gold');
+          return true;
+        }
+        showToast('유효하지 않은 코드입니다.', 'error');
+        return false;
+      }
+
+      function syncAllUI() {
+        document.getElementById('headerCoins').textContent = save.coins.toLocaleString();
+        document.getElementById('shopCoins').textContent = save.coins.toLocaleString();
+        document.getElementById('gachaCoins').textContent = save.coins.toLocaleString();
+        ['freePassBadge','shopFreeBadge','gachaFreeBadge'].forEach(id => document.getElementById(id).classList.toggle('hidden', !save.freeAllUnlocked));
+        document.getElementById('pull1Cost').textContent = save.freeAllUnlocked ? '🎁 FREE (0 코인)' : '🪙 150 코인';
+        document.getElementById('pull10Cost').textContent = save.freeAllUnlocked ? '🎁 FREE (0 코인) · SR+ 확정' : '🪙 1,350 코인 · SR 이상 1개 확정!';
+        document.getElementById('pityText').textContent = `${save.pity} / ${PITY_MAX}`;
+        document.getElementById('pityBar').style.width = `${Math.min(100, (save.pity / PITY_MAX) * 100)}%`;
+
+        const bgObj = SHOP_ITEMS.bg.find(b => b.id === save.equipped.bg) || SHOP_ITEMS.bg[0];
+        document.getElementById('lobbyBgTag').textContent = bgObj.name;
+        const mTxt = `배경: ${save.bgAutoSwitch ? '구간 자동전환' : '고정'}`;
+        document.getElementById('btnToggleBgModeLobby').textContent = mTxt;
+        document.getElementById('btnToggleBgModePause').textContent = mTxt;
+        renderShopGrid();
+        updatePreviewAction();
+      }
+
+      function renderShopGrid() {
+        document.querySelectorAll('.shop-tab').forEach(b => {
+          const a = b.dataset.tab === state.shopTab;
+          b.className = `shop-tab py-2 rounded-xl text-[11px] sm:text-xs font-black transition ${a ? 'bg-gradient-to-r from-yellow-300 to-emerald-300 text-slate-950 shadow' : 'bg-white/10 text-white/75'}`;
+        });
+        const grid = document.getElementById('shopGrid'); grid.innerHTML = '';
+        SHOP_ITEMS[state.shopTab].forEach(item => {
+          const owned = isItemOwned(state.shopTab, item.id);
+          const eq = save.equipped[state.shopTab] === item.id;
+          const prev = state.previewSelected.cat === state.shopTab && state.previewSelected.id === item.id;
+          let badge = '';
+          if (eq) badge = `<span class="px-1.5 py-0.5 rounded bg-emerald-400 text-slate-950 text-[9px] font-black">장착중</span>`;
+          else if (save.freeAllUnlocked) badge = `<span class="px-1.5 py-0.5 rounded bg-yellow-300 text-black text-[9px] font-black">무료</span>`;
+          else if (owned) badge = `<span class="px-1.5 py-0.5 rounded bg-white/15 text-cyan-200 text-[9px] font-bold">보유</span>`;
+          else if (item.src === 'gacha') badge = `<span class="px-1.5 py-0.5 rounded bg-purple-500/40 border border-purple-300/60 text-purple-100 text-[9px] font-black">뽑기 한정</span>`;
+          else badge = `<span class="px-1.5 py-0.5 rounded bg-yellow-400/20 text-yellow-200 text-[9px] font-black">🪙 ${item.price}</span>`;
+
+          const card = document.createElement('button');
+          card.className = `text-left rounded-2xl p-2 border transition flex flex-col gap-1 card-${item.rarity} ${prev ? 'ring-2 ring-emerald-300' : ''}`;
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-black rarity-${item.rarity}">${item.rarity}</span>
+              ${badge}
+            </div>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span class="text-base">${item.icon || '🎨'}</span>
+              <span class="font-bold text-xs text-white truncate">${item.name}</span>
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            state.preview[state.shopTab] = item.id;
+            state.previewSelected = { cat: state.shopTab, id: item.id };
+            state.previewSwingTarget = state.previewSwingTarget > 0 ? -0.42 : 0.42;
+            renderShopGrid(); updatePreviewAction();
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      function updatePreviewAction() {
+        const { cat, id } = state.previewSelected;
+        const item = SHOP_ITEMS[cat].find(x => x.id === id) || SHOP_ITEMS[cat][0];
+        document.getElementById('previewItemName').textContent = item.name;
+        document.getElementById('previewItemDesc').textContent = item.desc;
+        const rt = document.getElementById('previewRarityTag'); rt.textContent = item.rarity; rt.className = `px-2 py-0.5 rounded-full text-[10px] font-black rarity-${item.rarity}`;
+        const st = document.getElementById('previewStateTag'), btn = document.getElementById('btnPreviewAction');
+        if (save.equipped[cat] === id) { st.textContent='장착중'; btn.textContent='장착중'; btn.className='px-4 py-2 rounded-xl text-xs font-black bg-white/15 text-emerald-300'; }
+        else if (isItemOwned(cat, id)) { st.textContent='보유중'; btn.textContent='장착하기'; btn.className='btn-sekai px-4 py-2 rounded-xl text-xs font-black text-slate-950'; }
+        else if (item.src === 'gacha') { st.textContent='뽑기 한정'; btn.textContent='뽑기에서 획득'; btn.className='btn-gacha px-4 py-2 rounded-xl text-xs font-black text-white'; }
+        else { st.textContent='미리보기'; btn.textContent=`🪙 ${item.price} 구매`; btn.className='btn-gold px-4 py-2 rounded-xl text-xs font-black'; }
+      }
+
+      function handlePreviewAction() {
+        const { cat, id } = state.previewSelected;
+        const item = SHOP_ITEMS[cat].find(x => x.id === id); if (!item) return;
+        if (save.equipped[cat] === id) return;
+        if (isItemOwned(cat, id)) {
+          save.equipped[cat] = id; if (cat==='bg') state.activeBgId = id;
+          persist(); playFanfareSfx(); syncAllUI(); showToast(`[${item.name}] 장착 완료!`, 'success'); return;
+        }
+        if (item.src === 'gacha') { shopModal.classList.add('hidden'); gachaModal.classList.remove('hidden'); return; }
+        if (save.coins < item.price) { showToast('스타 코인이 부족합니다!', 'error'); return; }
+        save.coins -= item.price; save.owned[cat].push(id); save.equipped[cat] = id; if (cat==='bg') state.activeBgId = id;
+        persist(); playFanfareSfx(); spawnConfetti(35); syncAllUI(); showToast(`[${item.name}] 구매 및 장착!`, 'gold');
+      }
+
+      // =========================================================================
+      // 7. 뽑기 엔진 + 풀스크린 Canvas 2D 연출
+      // =========================================================================
+      function rollOne(forceMinSR = false) {
+        save.pity++;
+        let rarity = 'RARE';
+        if (save.pity >= PITY_MAX) { rarity = 'UR'; save.pity = 0; }
+        else {
+          const r = Math.random() * 100;
+          if (r < 3.5) { rarity = 'UR'; save.pity = 0; }
+          else if (r < 12.0) rarity = 'SSR';
+          else if (r < 37.0 || forceMinSR) rarity = 'SR';
+        }
+        let pool = ALL_ITEMS.filter(x => x.rarity === rarity);
+        if (state.gachaBanner === 'voltage02' && Math.random() < 0.65) {
+          const pPool = pool.filter(x => x.pickup); if (pPool.length) pool = pPool;
+        }
+        if (!pool.length) pool = ALL_ITEMS.filter(x => x.rarity === 'SR');
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        const isDupe = !save.freeAllUnlocked && (save.owned[chosen.cat] || []).includes(chosen.id);
+        let refund = 0;
+        if (isDupe) { refund = DUPE_REFUND[chosen.rarity] || 40; save.coins += refund; }
+        else if (!save.freeAllUnlocked) { save.owned[chosen.cat].push(chosen.id); }
+        return { item: chosen, isNew: !isDupe, refund };
+      }
+
+      function executePull(count) {
+        state.lastPullCount = count;
+        const cost = save.freeAllUnlocked ? 0 : (count === 10 ? 1350 : 150);
+        if (save.coins < cost) { showToast(`스타 코인이 부족합니다! (필요: ${cost})`, 'error'); return; }
+        save.coins -= cost;
+        const results = [];
+        for (let i = 0; i < count; i++) results.push(rollOne(count === 10 && i === 9));
+        persist(); syncAllUI();
+
+        const hasUR = results.some(r => r.item.rarity === 'UR');
+        const hasSSR = results.some(r => r.item.rarity === 'SSR');
+        const peak = hasUR ? 'UR' : hasSSR ? 'SSR' : 'SR';
+        playGachaAnimation(peak, () => showGachaResults(results));
+      }
+
+      function playGachaAnimation(peak, onDone) {
+        gachaAnimOverlay.classList.remove('hidden');
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth, h = window.innerHeight;
+        gachaAnimCanvas.width = w * dpr; gachaAnimCanvas.height = h * dpr;
+        gaCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const start = performance.now(), dur = 2300;
+        let finished = false;
+        const finish = () => { if (finished) return; finished = true; gachaAnimOverlay.classList.add('hidden'); onDone(); };
+        state.gachaAnimCancel = finish;
+        playFanfareSfx(peak === 'UR');
+
+        function frame(now) {
+          if (finished) return;
+          const p = Math.min(1, (now - start) / dur);
+          gaCtx.fillStyle = '#04020a'; gaCtx.fillRect(0, 0, w, h);
+          const col = p > 0.55 ? (peak==='UR' ? `hsl(${(now*0.4)%360},100%,65%)` : peak==='SSR' ? '#ffe600' : '#c084fc') : '#38bdf8';
+          gaCtx.save(); gaCtx.translate(w/2, h/2); gaCtx.rotate(now * 0.004);
+          gaCtx.strokeStyle = col; gaCtx.lineWidth = 4; gaCtx.shadowBlur = 30; gaCtx.shadowColor = col;
+          gaCtx.beginPath(); gaCtx.arc(0, 0, 60 + p * Math.min(w, h) * 0.35, 0, Math.PI * 2); gaCtx.stroke();
+          gaCtx.restore();
+          if (p > 0.72) {
+            const flash = (p - 0.72) / 0.28;
+            gaCtx.fillStyle = `rgba(255,255,255,${flash * 0.9})`; gaCtx.fillRect(0, 0, w, h);
+          }
+          if (p < 1) requestAnimationFrame(frame); else finish();
+        }
+        requestAnimationFrame(frame);
+      }
+
+      function showGachaResults(results) {
+        const grid = document.getElementById('gachaResultGrid'); grid.innerHTML = '';
+        let totalRef = 0;
+        results.forEach(({ item, isNew, refund }) => {
+          totalRef += refund;
+          const card = document.createElement('div');
+          card.className = `rounded-2xl p-2.5 flex flex-col items-center text-center gap-1 card-${item.rarity}`;
+          card.innerHTML = `
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-black rarity-${item.rarity}">${item.rarity}</span>
+            <div class="text-2xl my-1">${item.icon || '🎨'}</div>
+            <div class="font-bold text-[11px] text-white line-clamp-1">${item.name}</div>
+            <div class="text-[9px] font-black ${isNew ? 'text-yellow-300' : 'text-emerald-300'}">${isNew ? 'NEW!' : `중복 +${refund}🪙`}</div>
+            <button class="mt-1 w-full py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-black text-white">장착하기</button>
+          `;
+          card.querySelector('button').addEventListener('click', () => {
+            save.equipped[item.cat] = item.id; if (item.cat==='bg') state.activeBgId = item.id;
+            persist(); syncAllUI(); showToast(`[${item.name}] 장착 완료!`, 'success');
+          });
+          grid.appendChild(card);
+        });
+        document.getElementById('gachaRefundSummary').textContent = totalRef > 0 ? `중복 페이백 +${totalRef} 코인` : '';
+        gachaResultModal.classList.remove('hidden');
+        spawnConfetti(results.some(r => r.item.rarity === 'UR') ? 90 : 40);
+      }
+
+      // =========================================================================
+      // 8. 리듬게임 본체 (트랙/판정/보상 정산)
+      // =========================================================================
+      function renderSongList() {
+        const el = document.getElementById('songList'); el.innerHTML = '';
+        SONGS.forEach(song => {
+          const sel = song.id === state.selectedSongId, rec = save.records[`${song.id}_${state.difficulty}_${state.mode}`];
+          const b = document.createElement('button');
+          b.className = `w-full text-left glass rounded-2xl p-3 transition flex items-center justify-between gap-2 border ${sel ? 'ring-2 ring-yellow-300 border-yellow-300/80 bg-white/14' : 'border-white/12 hover:bg-white/10'}`;
+          b.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-10 h-10 rounded-xl shrink-0 flex items-center justify-center font-display text-lg text-white shadow" style="background:linear-gradient(135deg,${song.colorFrom},${song.colorTo});">${song.isLen?'⚡':'♪'}</div>
+              <div class="min-w-0"><div class="font-display text-base text-white truncate">${song.title}</div><div class="text-[10px] text-white/70 truncate">${song.bpm} BPM · ${song.subtitle}</div></div>
+            </div>
+            <div class="text-right shrink-0">${rec?`<div class="px-1.5 py-0.5 rounded bg-yellow-400/20 text-yellow-200 font-display text-[11px]">${rec.grade}</div>`:`<div class="text-[9px] font-bold text-emerald-300">NEW</div>`}</div>`;
+          b.addEventListener('click', () => { state.selectedSongId = song.id; renderSongList(); syncLobbySummary(); });
+          el.appendChild(b);
+        });
+      }
+      function syncLobbySummary() {
+        const song = SONGS.find(s => s.id === state.selectedSongId) || SONGS[0];
+        document.getElementById('selectedSongTitle').textContent = song.title;
+        document.getElementById('selectedSongMeta').textContent = `${song.bpm} BPM · ${state.difficulty} · ${state.mode === '4lane' ? '4레인 리듬' : '원버튼 응원'}`;
+        document.querySelectorAll('.diff-btn').forEach(b => { const a=b.dataset.diff===state.difficulty; b.className=`diff-btn py-2 rounded-xl text-xs sm:text-sm font-black transition ${a?'bg-gradient-to-r from-yellow-300 to-emerald-300 text-slate-950 shadow':'bg-white/5 text-white/65'}`; });
+        document.querySelectorAll('.mode-btn').forEach(b => { const a=b.dataset.mode===state.mode; b.className=`mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${a?'bg-pink-500 text-white':'text-white/60'}`; });
+      }
+
+      let width = 0, height = 0;
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth; height = window.innerHeight;
+        [bgCanvas, gameCanvas].forEach(c => { c.width = Math.floor(width*dpr); c.height = Math.floor(height*dpr); c.style.width = width+'px'; c.style.height = height+'px'; });
+        bgCtx.setTransform(dpr,0,0,dpr,0,0); gCtx.setTransform(dpr,0,0,dpr,0,0);
+        state.crowdDots = Array.from({length: 120}, (_,i)=>({x:(i/120)*width,y:height*(0.52+(i%4)*0.065),size:2.5+(i%3)*0.7,phase:i*0.3,color:LANE_COLORS[i%4]}));
+        state.sakuraPetals = Array.from({length:26},()=>({x:Math.random()*width,y:Math.random()*height,r:4+Math.random()*5,spdX:0.03+Math.random()*0.04,spdY:0.03+Math.random()*0.05,rot:Math.random()*6}));
+        state.bubbles = Array.from({length:22},()=>({x:Math.random()*width,y:Math.random()*height,r:4+Math.random()*10,spd:0.03+Math.random()*0.05,phase:Math.random()*6}));
+        state.stars = Array.from({length:65},()=>({x:Math.random()*width,y:Math.random()*height*0.8,r:1+Math.random()*1.8,p:Math.random()*6}));
+      }
+      window.addEventListener('resize', resize); resize();
+
+      function cycleBg(toast=true) {
+        const list = SHOP_ITEMS.bg.filter(b => isItemOwned('bg', b.id));
+        const pool = list.length > 0 ? list : SHOP_ITEMS.bg;
+        const idx = pool.findIndex(b => b.id === state.activeBgId);
+        const next = pool[(idx + 1) % pool.length];
+        state.activeBgId = next.id;
+        if (toast) showToast(`배경 전환: ${next.name}`, 'info');
+      }
+
+      function generateBeatmap(song, diff, mode) {
+        const notes = [], beat = 60 / song.bpm; let id = 1;
+        for (let m = 1; m < song.measures - 1; m++) {
+          const mt = m * 4 * beat;
+          if (m % 4 === 0) { notes.push({id:id++,time:mt,endTime:mt,lane:0,type:'cheer',hit:false,missed:false,holding:false}); continue; }
+          const steps = diff==='EASY' ? [0,2] : diff==='NORMAL' ? [0,1,2,3] : [0,0.5,1,2,2.5,3,3.5];
+          steps.forEach((b, i) => notes.push({id:id++,time:mt+b*beat,endTime:mt+b*beat,lane:mode==='onebutton'?0:(m+i)%4,type:'tap',hit:false,missed:false,holding:false}));
+        }
+        return notes.sort((a,b)=>a.time-b.time);
+      }
+
+      const getSongTime = () => audioCtx ? audioCtx.currentTime - (state.audioStartTime + state.totalPausedTime) : 0;
+      const getTrackGeometry = () => { const lanes = state.mode==='onebutton'?1:4, bottomY=height-96, topY=Math.max(96,height*0.14), bottomW=state.mode==='onebutton'?Math.min(width*0.62,260):Math.min(width*0.92,460); return {lanes,topY,bottomY,topW:bottomW*0.42,bottomW,cx:width/2}; };
+      const getLaneX = (g,li,p) => { const ep=Math.pow(p,1.55), curW=g.topW+(g.bottomW-g.topW)*ep, left=g.cx-curW/2, lw=curW/g.lanes; return {x:left+li*lw,w:lw,curW,left,y:g.topY+(g.bottomY-g.topY)*ep,scale:0.42+0.58*ep}; };
+      function spawnParticles(x,y,c,n=12){for(let i=0;i<n;i++){const a=Math.random()*6.28,sp=2+Math.random()*5.5;state.particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2,life:1,size:3+Math.random()*4,color:i%2===0?c:'#fff'});}}
+      function spawnConfetti(n=50){const pal=['#ff4fa3','#34e8c9','#ffe600','#a855f7','#4facfe','#fff'];for(let i=0;i<n;i++)state.confetti.push({x:Math.random()*width,y:-20-Math.random()*60,vx:(Math.random()-0.5)*3.5,vy:3+Math.random()*4.5,rot:Math.random()*6.28,vRot:(Math.random()-0.5)*0.22,w:7+Math.random()*6,h:4+Math.random()*5,color:pal[i%pal.length]});}
+      function showCheerWord(t){const el=document.createElement('div');el.className='cheer-pop text-3xl sm:text-4xl';el.textContent=t;el.style.left=(width*(0.3+Math.random()*0.4))+'px';el.style.top=(height*(0.34+Math.random()*0.14))+'px';el.style.color='#ffe600';cheerLayer.appendChild(el);setTimeout(()=>el.remove(),950);}
+
+      function registerJudge(j, lane, type) {
+        state.judges[j]++; state.lastJudgeText=j; state.lastJudgeTime=performance.now();
+        if (j==='MISS'||j==='BAD') { state.combo=0; state.life=Math.max(0,state.life-(save.settings.noFail?0:6)); state.lastJudgeColor='#fb7185'; }
+        else {
+          state.combo++; state.maxCombo=Math.max(state.maxCombo,state.combo);
+          state.score += ((j==='PERFECT'?1000:j==='GREAT'?650:300) + (type==='cheer'?500:0)) * (state.feverActive?3:1);
+          state.life=Math.min(100,state.life+2); state.hype=Math.min(100,state.hype+6.5);
+          state.lastJudgeColor = j==='PERFECT'?'#67e8f9':j==='GREAT'?'#f472b6':'#ffe600';
+          playHitSfx(j);
+          state.stickTargetAngle = state.mode==='onebutton' ? (state.combo%2===0?-0.42:0.42) : [-0.46,-0.16,0.16,0.46][lane];
+          state.stickKick = 1;
+          const g=getTrackGeometry(), info=getLaneX(g,state.mode==='onebutton'?0:lane,1);
+          spawnParticles(info.x+info.w/2,g.bottomY,type==='cheer'?'#ffe600':LANE_COLORS[lane],type==='cheer'?24:12);
+          state.shockwaves.push({x:info.x+info.w/2,y:g.bottomY,r:10,life:1,color:LANE_COLORS[lane]});
+          if (type==='cheer'){state.goldenHit++;showCheerWord(CHEER_WORDS[Math.floor(Math.random()*CHEER_WORDS.length)]);spawnConfetti(28);playFanfareSfx();}
+          if (!state.feverActive && state.hype>=100){state.feverActive=true;state.feverCount++;state.feverEndTime=getSongTime()+8.5;document.getElementById('feverBanner').classList.remove('hidden');spawnConfetti(55);playFanfareSfx();showCheerWord('FEVER ×3!');if(save.bgAutoSwitch)cycleBg(false);}
+        }
+        const tot=Object.values(state.judges).reduce((a,b)=>a+b,0)||1;
+        const acc=(state.judges.PERFECT*100+state.judges.GREAT*70+state.judges.GOOD*40+state.judges.BAD*15)/tot;
+        document.getElementById('hudScore').textContent=String(state.score).padStart(6,'0');
+        document.getElementById('hudAcc').textContent=acc.toFixed(2)+'%';
+        document.getElementById('hudGoldenCount').textContent=`🪙 ${state.goldenHit}`;
+        document.getElementById('hypeBar').style.width=`${Math.min(100,state.hype)}%`;
+        document.getElementById('lifeBar').style.width=`${Math.max(0,state.life)}%`;
+      }
+
+      function handleLaneDown(lane) {
+        if (state.screen !== 'playing') return;
+        const el = state.mode==='onebutton'?0:lane;
+        state.lanePressed[el]=true; state.laneFlash[el]=1;
+        const songTime = getSongTime() + save.settings.offsetMs/1000;
+        let best=null, bd=Infinity;
+        for(let i=0;i<state.notes.length;i++){
+          const n=state.notes[i]; if(n.hit||n.missed)continue;
+          if(!(n.type==='cheer'||state.mode==='onebutton'||n.lane===el))continue;
+          const d=Math.abs(songTime-n.time); if(d<=0.185&&d<bd){bd=d;best=n;}
+        }
+        if(best){best.hit=true; registerJudge(bd<=0.048?'PERFECT':bd<=0.095?'GREAT':bd<=0.14?'GOOD':'BAD', el, best.type);}
+      }
+
+      function startGame() {
+        initAudio();
+        const song = SONGS.find(s=>s.id===state.selectedSongId)||SONGS[0];
+        state.song=song; state.activeBgId=save.equipped.bg||'stadium'; state.notes=generateBeatmap(song,state.difficulty,state.mode);
+        state.songDuration=song.measures*4*(60/song.bpm); state.totalSteps=song.measures*16; state.nextScheduleStep=0;
+        state.score=0; state.combo=0; state.maxCombo=0; state.hype=0; state.life=100; state.feverActive=false; state.feverCount=0; state.goldenHit=0;
+        state.judges={PERFECT:0,GREAT:0,GOOD:0,BAD:0,MISS:0}; state.lastAutoBgStep=-1;
+        lobbyScreen.classList.add('hidden'); resultModal.classList.add('hidden'); pauseModal.classList.add('hidden'); gameHud.classList.remove('hidden');
+        document.getElementById('hudSongTitle').textContent=song.title; document.getElementById('hudSongMeta').textContent=`${state.difficulty} · ${song.bpm} BPM`;
+        document.getElementById('touchPadWrap').classList.toggle('hidden',state.mode==='onebutton');
+        document.getElementById('oneButtonPad').classList.toggle('hidden',state.mode!=='onebutton');
+        state.screen='playing'; state.totalPausedTime=0; state.audioStartTime=audioCtx.currentTime+2.0;
+        const cBox=document.getElementById('countdownBox'), cTxt=document.getElementById('countdownText'); cBox.classList.remove('hidden');
+        ['3','2','1','GO!'].forEach((t,i)=>setTimeout(()=>{if(state.screen!=='playing')return;cTxt.textContent=t;cTxt.classList.remove('countdown-pop');void cTxt.offsetWidth;cTxt.classList.add('countdown-pop');if(i===3)setTimeout(()=>cBox.classList.add('hidden'),550);},i*500));
+        if(state.schedulerTimer)clearInterval(state.schedulerTimer); state.schedulerTimer=setInterval(runAudioScheduler,25);
+      }
+
+      function finishGame() {
+        state.screen='result'; if(state.schedulerTimer)clearInterval(state.schedulerTimer);
+        const tot=Object.values(state.judges).reduce((a,b)=>a+b,0)||1;
+        const acc=(state.judges.PERFECT*100+state.judges.GREAT*70+state.judges.GOOD*40+state.judges.BAD*15)/tot;
+        const grade=acc>=98?'S+':acc>=94?'S':acc>=88?'A':acc>=78?'B':acc>=65?'C':'D';
+        const mult=DIFF_MULT[state.difficulty]||1, base=Math.round(120*mult), rb=RANK_BONUS[grade]||10, gb=state.goldenHit*25, fb=state.feverCount*40;
+        const totalCoin = base + rb + gb + fb;
+        save.coins += totalCoin;
+        const key=`${state.song.id}_${state.difficulty}_${state.mode}`, prev=save.records[key];
+        if(!prev||state.score>prev.score) save.records[key]={score:state.score,grade,acc:Number(acc.toFixed(2))};
+        persist(); syncAllUI();
+        document.getElementById('resultSongTitle').textContent=state.song.title; document.getElementById('resultGrade').textContent=grade;
+        document.getElementById('resultScore').textContent=state.score.toLocaleString(); document.getElementById('resultAcc').textContent=acc.toFixed(2)+'%';
+        document.getElementById('resMaxCombo').textContent=state.maxCombo; document.getElementById('resPerfect').textContent=state.judges.PERFECT;
+        document.getElementById('resGreat').textContent=state.judges.GREAT; document.getElementById('resGood').textContent=state.judges.GOOD;
+        document.getElementById('resBad').textContent=state.judges.BAD; document.getElementById('resMiss').textContent=state.judges.MISS;
+        document.getElementById('rewardBreakdown').innerHTML=`<div class="flex justify-between"><span>기본 × 난이도 (${mult}x)</span><span>+${base}</span></div><div class="flex justify-between"><span>랭크 (${grade})</span><span>+${rb}</span></div><div class="flex justify-between"><span>골든/피버 보너스</span><span>+${gb+fb}</span></div>`;
+        document.getElementById('resTotalCoinAnim').textContent=totalCoin.toLocaleString(); document.getElementById('resBalanceAfter').textContent=save.coins.toLocaleString();
+        resultModal.classList.remove('hidden'); spawnConfetti(65); playFanfareSfx();
+      }
+
+      // =========================================================================
+      // 9. 메인 렌더 루프
+      // =========================================================================
+      function renderLoop(now) {
+        drawStageBackground(bgCtx, width, height, now, state.activeBgId, state.song.bpm, state.feverActive);
+
+        if (!lobbyScreen.classList.contains('hidden')) {
+          lCtx.clearRect(0,0,280,220); state.lobbySwingTarget*=0.94; state.lobbySwingAngle+=(state.lobbySwingTarget+Math.sin(now*0.0025)*0.08-state.lobbySwingAngle)*0.16;
+          drawLightstick(lCtx,140,206,state.lobbySwingAngle,0.82,save.equipped.shape,save.equipped.color,save.equipped.effect,now,1,0);
+        }
+        if (!gachaModal.classList.contains('hidden')) {
+          gbCtx.clearRect(0,0,220,190);
+          drawLightstick(gbCtx,110,178,Math.sin(now*0.003)*0.12,0.72,state.gachaBanner==='voltage02'?'len_overdrive':'seraphim',state.gachaBanner==='voltage02'?'overdrive_bolt':'prism7','bolt_storm',now,1,0);
+        }
+        if (!shopModal.classList.contains('hidden')) {
+          const rect=previewCanvas.getBoundingClientRect(), pw=rect.width, ph=rect.height;
+          if(pw>0&&ph>0){
+            const dpr=Math.min(window.devicePixelRatio||1,2);
+            if(previewCanvas.width!==Math.floor(pw*dpr)){previewCanvas.width=Math.floor(pw*dpr);previewCanvas.height=Math.floor(ph*dpr);}
+            pCtx.setTransform(dpr,0,0,dpr,0,0); pCtx.clearRect(0,0,pw,ph);
+            drawStageBackground(pCtx,pw,ph,now,state.preview.bg,120,false);
+            state.previewSwingTarget*=0.93; state.previewSwingAngle+=(state.previewSwingTarget+Math.sin(now*0.003)*0.08-state.previewSwingAngle)*0.2;
+            drawLightstick(pCtx,pw/2,ph-18,state.previewSwingAngle,Math.min(pw/320,ph/250)*0.94,state.preview.shape,state.preview.color,state.preview.effect,now,1,Math.abs(state.previewSwingTarget)*0.5);
+          }
+        }
+
+        gCtx.clearRect(0,0,width,height);
+        if (state.screen === 'playing' || state.screen === 'paused') {
+          const songTime = getSongTime(), g = getTrackGeometry();
+          document.getElementById('progressBar').style.width = `${Math.max(0,Math.min(100,(songTime/state.songDuration)*100))}%`;
+          if (state.feverActive && songTime >= state.feverEndTime) { state.feverActive=false; state.hype=0; document.getElementById('feverBanner').classList.add('hidden'); }
+          if (save.bgAutoSwitch) { const st=Math.floor(songTime/12); if(st!==state.lastAutoBgStep&&st>0){state.lastAutoBgStep=st;cycleBg(false);} }
+
+          // Frosted Neon Glass 반투명 트랙 (배경이 선명하게 비침!)
+          gCtx.save();
+          gCtx.fillStyle='rgba(8,6,24,0.34)';
+          gCtx.beginPath(); gCtx.moveTo(g.cx-g.topW/2,g.topY); gCtx.lineTo(g.cx+g.topW/2,g.topY); gCtx.lineTo(g.cx+g.bottomW/2,g.bottomY+18); gCtx.lineTo(g.cx-g.bottomW/2,g.bottomY+18); gCtx.closePath(); gCtx.fill();
+          for(let i=0;i<g.lanes;i++){const tl=getLaneX(g,i,0),bl=getLaneX(g,i,1);gCtx.strokeStyle='rgba(255,255,255,0.22)';gCtx.lineWidth=1.5;gCtx.beginPath();gCtx.moveTo(tl.x,g.topY);gCtx.lineTo(bl.x,g.bottomY+18);gCtx.stroke();}
+          gCtx.strokeStyle=state.feverActive?'#ffe600':'#34e8c9'; gCtx.lineWidth=4; gCtx.shadowBlur=18; gCtx.shadowColor=gCtx.strokeStyle;
+          gCtx.beginPath(); gCtx.moveTo(g.cx-g.bottomW/2,g.bottomY); gCtx.lineTo(g.cx+g.bottomW/2,g.bottomY); gCtx.stroke();
+          gCtx.restore();
+
+          state.stickAngle+=(state.stickTargetAngle-state.stickAngle)*0.28; state.stickKick*=0.86;
+          drawLightstick(gCtx,width*0.5,height-78,state.stickAngle,Math.min(Math.max(height/760,0.78),1.1),save.equipped.shape,save.equipped.color,save.equipped.effect,now,0.68,state.stickKick);
+
+          const travel=2.0/save.settings.speed;
+          for(let i=0;i<state.notes.length;i++){
+            const n=state.notes[i];
+            if(!n.hit&&!n.missed&&songTime-n.time>0.185+save.settings.offsetMs/1000){n.missed=true;registerJudge('MISS',n.lane,n.type);}
+            if(n.hit||n.missed)continue;
+            const p=1-(n.time-songTime)/travel; if(p<0||p>1.15)continue;
+            const lane=state.mode==='onebutton'?0:n.lane, info=getLaneX(g,lane,p), nh=Math.max(10,18*info.scale);
+            gCtx.save(); gCtx.fillStyle=n.type==='cheer'?'#ffe600':LANE_COLORS[lane]; gCtx.shadowBlur=14; gCtx.shadowColor=gCtx.fillStyle;
+            roundRect(gCtx,info.x+4,info.y-nh/2,info.w-8,nh,7); gCtx.fill(); gCtx.restore();
+          }
+          if(state.combo>=2){gCtx.save();gCtx.textAlign='center';gCtx.font='900 46px "Black Han Sans"';gCtx.fillStyle=state.feverActive?'#ffe600':'#fff';gCtx.fillText(String(state.combo),g.cx,height*0.44);gCtx.restore();}
+          if(now-state.lastJudgeTime<480&&state.lastJudgeText){gCtx.save();gCtx.textAlign='center';gCtx.font='900 32px "Black Han Sans"';gCtx.fillStyle=state.lastJudgeColor;gCtx.fillText(state.lastJudgeText,g.cx,height*0.58);gCtx.restore();}
+          if(state.screen==='playing'&&songTime>=state.songDuration+0.6) finishGame();
+        }
+        for(let i=state.shockwaves.length-1;i>=0;i--){const s=state.shockwaves[i];s.r+=5;s.life-=0.05;if(s.life<=0){state.shockwaves.splice(i,1);continue;}gCtx.save();gCtx.globalAlpha=s.life*0.7;gCtx.strokeStyle=s.color;gCtx.lineWidth=3;gCtx.beginPath();gCtx.arc(s.x,s.y,s.r,0,Math.PI*2);gCtx.stroke();gCtx.restore();}
+        for(let i=state.particles.length-1;i>=0;i--){const p=state.particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=0.16;p.life-=0.032;if(p.life<=0){state.particles.splice(i,1);continue;}gCtx.save();gCtx.globalAlpha=p.life;gCtx.fillStyle=p.color;gCtx.beginPath();gCtx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2);gCtx.fill();gCtx.restore();}
+        for(let i=state.confetti.length-1;i>=0;i--){const c=state.confetti[i];c.x+=c.vx;c.y+=c.vy;c.rot+=c.vRot;if(c.y>height+30){state.confetti.splice(i,1);continue;}gCtx.save();gCtx.translate(c.x,c.y);gCtx.rotate(c.rot);gCtx.fillStyle=c.color;gCtx.fillRect(-c.w/2,-c.h/2,c.w,c.h);gCtx.restore();}
+        requestAnimationFrame(renderLoop);
+      }
+
+      // =========================================================================
+      // 10. 이벤트 바인딩
+      // =========================================================================
+      const KEY_TO_LANE = { KeyD:0, ArrowLeft:0, KeyF:1, ArrowDown:1, KeyJ:2, ArrowUp:2, KeyK:3, ArrowRight:3 };
+      window.addEventListener('keydown', e => {
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (tag !== 'INPUT' && /^[0-9]$/.test(e.key)) {
+          state.keyBuffer = (state.keyBuffer + e.key).slice(-4);
+          if (state.keyBuffer === SECRET_CODE) { state.keyBuffer = ''; applySecretCode(SECRET_CODE); }
+        }
+        if (state.screen === 'playing' && !e.repeat) {
+          if (e.code === 'Space') { e.preventDefault(); handleLaneDown(state.mode==='onebutton'?0:(state.combo%4)); }
+          else if (e.code in KEY_TO_LANE) { e.preventDefault(); handleLaneDown(KEY_TO_LANE[e.code]); }
+        }
+      });
+      document.querySelectorAll('#touchPadWrap .lane-pad').forEach(p => p.addEventListener('pointerdown', e => { e.preventDefault(); handleLaneDown(Number(p.dataset.lane)); }));
+      document.getElementById('oneButtonPad').addEventListener('pointerdown', e => { e.preventDefault(); handleLaneDown(0); });
+      document.getElementById('btnCycleBgInGame').addEventListener('click', () => cycleBg(true));
+      document.getElementById('btnToggleBgModeLobby').addEventListener('click', () => { save.bgAutoSwitch=!save.bgAutoSwitch; persist(); syncAllUI(); });
+      document.getElementById('btnToggleBgModePause').addEventListener('click', () => { save.bgAutoSwitch=!save.bgAutoSwitch; persist(); syncAllUI(); });
+
+      document.querySelectorAll('.diff-btn').forEach(b=>b.addEventListener('click',()=>{state.difficulty=b.dataset.diff;renderSongList();syncLobbySummary();}));
+      document.querySelectorAll('.mode-btn').forEach(b=>b.addEventListener('click',()=>{state.mode=b.dataset.mode;renderSongList();syncLobbySummary();}));
+      document.getElementById('btnStartLive').addEventListener('click', startGame);
+      document.getElementById('btnPause').addEventListener('click', ()=>{if(state.screen==='playing'){state.screen='paused';state.pauseStartTime=audioCtx?audioCtx.currentTime:0;if(audioCtx)audioCtx.suspend();pauseModal.classList.remove('hidden');}});
+      document.getElementById('btnResume').addEventListener('click', ()=>{pauseModal.classList.add('hidden');if(audioCtx)audioCtx.resume().then(()=>{state.totalPausedTime+=(audioCtx.currentTime-state.pauseStartTime);state.screen='playing';});});
+      document.getElementById('btnRestartFromPause').addEventListener('click', startGame);
+      const goLobby = ()=>{state.screen='lobby';if(state.schedulerTimer)clearInterval(state.schedulerTimer);gameHud.classList.add('hidden');pauseModal.classList.add('hidden');resultModal.classList.add('hidden');lobbyScreen.classList.remove('hidden');syncAllUI();renderSongList();};
+      document.getElementById('btnBackLobbyFromPause').addEventListener('click', goLobby);
+      document.getElementById('btnResultLobby').addEventListener('click', goLobby);
+      document.getElementById('btnRetry').addEventListener('click', startGame);
+      document.getElementById('btnResultGacha').addEventListener('click', ()=>{resultModal.classList.add('hidden');goLobby();gachaModal.classList.remove('hidden');});
+
+      // 상점 & 뽑기 버튼
+      document.getElementById('btnOpenShop').addEventListener('click', ()=>{state.preview={...save.equipped};syncAllUI();shopModal.classList.remove('hidden');});
+      document.getElementById('btnCloseShop').addEventListener('click', ()=>shopModal.classList.add('hidden'));
+      document.getElementById('btnShopToGacha').addEventListener('click', ()=>{shopModal.classList.add('hidden');gachaModal.classList.remove('hidden');});
+      document.getElementById('btnPreviewAction').addEventListener('click', handlePreviewAction);
+      document.querySelectorAll('.shop-tab').forEach(b=>b.addEventListener('click',()=>{state.shopTab=b.dataset.tab;state.previewSelected={cat:state.shopTab,id:save.equipped[state.shopTab]};renderShopGrid();updatePreviewAction();}));
+
+      document.getElementById('btnOpenGacha').addEventListener('click', ()=>{syncAllUI();gachaModal.classList.remove('hidden');});
+      document.getElementById('btnCloseGacha').addEventListener('click', ()=>gachaModal.classList.add('hidden'));
+      document.querySelectorAll('.banner-tab').forEach(b=>b.addEventListener('click',()=>{
+        state.gachaBanner=b.dataset.banner;
+        document.getElementById('bannerTitle').textContent = state.gachaBanner==='voltage02' ? '픽업! VOLTAGE 02 · 오버드라이브' : '프리미엄 올스타 뽑기';
+        document.getElementById('bannerDesc').textContent = state.gachaBanner==='voltage02' ? '카가미네 렌 레전더리(02) & 오버드라이브 UR/볼트 아레나 등장 확률 대폭 UP!' : '세라핌 아크윙, 셀레스티얼 드래곤, 크로노스 등 모든 뽑기 한정 UR/SSR 총출동!';
+      }));
+      document.getElementById('btnPull1').addEventListener('click', ()=>executePull(1));
+      document.getElementById('btnPull10').addEventListener('click', ()=>executePull(10));
+      document.getElementById('btnSkipGachaAnim').addEventListener('click', ()=>{if(state.gachaAnimCancel)state.gachaAnimCancel();});
+      document.getElementById('btnCloseGachaResult').addEventListener('click', ()=>gachaResultModal.classList.add('hidden'));
+      document.getElementById('btnGachaResultAgain').addEventListener('click', ()=>{gachaResultModal.classList.add('hidden');executePull(state.lastPullCount);});
+      document.getElementById('btnOpenRates').addEventListener('click', ()=>{
+        const l=document.getElementById('gachaOnlyList');
+        l.innerHTML=ALL_ITEMS.filter(x=>x.src==='gacha').map(x=>`<div class="glass rounded-lg px-2 py-1 text-[10px] flex justify-between"><span>${x.icon||'🎨'} ${x.name}</span><span class="font-black rarity-${x.rarity} px-1 rounded">${x.rarity}</span></div>`).join('');
+        ratesModal.classList.remove('hidden');
+      });
+      document.getElementById('btnCloseRates').addEventListener('click', ()=>ratesModal.classList.add('hidden'));
+
+      // 코드 모달 & 버튼
+      document.getElementById('btnOpenCode').addEventListener('click', ()=>codeModal.classList.remove('hidden'));
+      document.getElementById('btnCloseCode').addEventListener('click', ()=>codeModal.classList.add('hidden'));
+      [['btnModalApplyCode','modalCodeInput',true],['btnShopApplyCode','shopCodeInput',false],['btnGachaApplyCode','gachaCodeInput',false],['btnSettingsApplyCode','settingsCodeInput',false]].forEach(([bid,iid,cl])=>{
+        document.getElementById(bid).addEventListener('click',()=>{const inp=document.getElementById(iid);if(applySecretCode(inp.value)){inp.value='';if(cl)codeModal.classList.add('hidden');}else{inp.classList.add('shake');setTimeout(()=>inp.classList.remove('shake'),360);}});
+      });
+
+      // 설정
+      document.getElementById('btnOpenSettings').addEventListener('click', ()=>settingsModal.classList.remove('hidden'));
+      document.getElementById('btnCloseSettings').addEventListener('click', ()=>settingsModal.classList.add('hidden'));
+      document.getElementById('btnDoneSettings').addEventListener('click', ()=>{
+        save.settings.speed=Number(document.getElementById('optSpeed').value);
+        save.settings.offsetMs=Number(document.getElementById('optOffset').value);
+        save.settings.bgmVol=Number(document.getElementById('optBgmVol').value);
+        save.settings.sfxVol=Number(document.getElementById('optSfxVol').value);
+        save.settings.noFail=document.getElementById('optNoFail').checked;
+        save.settings.mute=document.getElementById('optMute').checked;
+        updateVolumes(); persist(); settingsModal.classList.add('hidden');
+      });
+      document.getElementById('btnResetData').addEventListener('click', ()=>{
+        if(!state.resetArmed){state.resetArmed=true;document.getElementById('btnResetData').textContent='한 번 더 클릭';return;}
+        save=createDefaultSave(); persist(); state.activeBgId='stadium'; syncAllUI(); renderSongList(); state.resetArmed=false; document.getElementById('btnResetData').textContent='초기화'; showToast('초기화 완료','info');
+      });
+      lobbyStickCanvas.addEventListener('click', ()=>{state.lobbySwingTarget=state.lobbySwingTarget>0?-0.42:0.42;playHitSfx('PERFECT');});
+      previewCanvas.addEventListener('click', ()=>{state.previewSwingTarget=state.previewSwingTarget>0?-0.45:0.45;playHitSfx('PERFECT');});
+
+      syncAllUI(); renderSongList(); syncLobbySummary(); requestAnimationFrame(renderLoop);
+    })();
+  </script>
+</body>
+</html>
