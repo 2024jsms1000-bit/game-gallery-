@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T02:06:12.331Z",
+  "updatedAt": "2026-12-30T02:10:31.435Z",
   "games": [
     {
       "id": "1201",
@@ -70,14 +70,14 @@
       "id": "1208",
       "studentNo": "1208",
       "name": "박원찬",
-      "title": "FC 온라인 2D - 웹 축구 게임",
+      "title": "컴프야 2D - 프로야구 웹 게임",
       "file": "1208.html",
-      "driveId": "1Wmfl-magGnRTBkwA4yxumyNeWYP4Wz5g",
+      "driveId": "1QCPSd4JqED0yh-2t5m6GSitUGjEOLcm5",
       "sourceName": "1208박원찬.html",
-      "hash": "ae78e23157f16d70",
-      "size": 78318,
+      "hash": "71bc72e64667a5d4",
+      "size": 71281,
       "addedAt": "2026-12-30T01:56:28.200Z",
-      "updatedAt": "2026-12-30T01:56:28.200Z"
+      "updatedAt": "2026-12-30T02:10:31.435Z"
     },
     {
       "id": "1209",
@@ -236,6 +236,19 @@
       "updatedAt": "2026-12-30T02:02:50.016Z"
     },
     {
+      "id": "1221",
+      "studentNo": "1221",
+      "name": "한우진",
+      "title": "SPACE SUS - 우주선 추리 서바이벌",
+      "file": "1221.html",
+      "driveId": "1RmlbaGqifuTn8A-Q2_pndIg5-SFVLHJv",
+      "sourceName": "1221한우진.html",
+      "hash": "d1e209dbf2556532",
+      "size": 56200,
+      "addedAt": "2026-12-30T02:10:31.435Z",
+      "updatedAt": "2026-12-30T02:10:31.435Z"
+    },
+    {
       "id": "1222",
       "studentNo": "1222",
       "name": "허서하",
@@ -264,7 +277,7 @@
   ],
   "rejected": [
     {
-      "who": "space_sus.html",
+      "who": "monochrome.html",
       "reason": "파일명에서 학번·이름을 찾지 못함",
       "fix": "파일 이름을 내 학번으로 저장해서 다시 올려 주세요. 예) 3115.html"
     }
