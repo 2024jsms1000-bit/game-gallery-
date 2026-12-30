@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T02:44:40.527Z",
+  "updatedAt": "2026-12-30T02:47:57.475Z",
   "games": [
     {
       "id": "1210",
@@ -65,6 +65,19 @@
       "size": 22110,
       "addedAt": "2026-12-30T02:44:40.527Z",
       "updatedAt": "2026-12-30T02:44:40.527Z"
+    },
+    {
+      "id": "1405",
+      "studentNo": "1405",
+      "name": "김채윤",
+      "title": "블록 블라스트 8x8",
+      "file": "1405.html",
+      "driveId": "1UVgIyzNXcdyQaBBw6bhtconTR7tgVVP2",
+      "sourceName": "1405김채윤.html",
+      "hash": "5218af1fe981ecbb",
+      "size": 42945,
+      "addedAt": "2026-12-30T02:47:57.475Z",
+      "updatedAt": "2026-12-30T02:47:57.475Z"
     },
     {
       "id": "1406",
@@ -143,6 +156,19 @@
       "size": 43254,
       "addedAt": "2026-12-30T02:44:21.800Z",
       "updatedAt": "2026-12-30T02:44:21.800Z"
+    },
+    {
+      "id": "1412",
+      "studentNo": "1412",
+      "name": "이서연",
+      "title": "슈의 보글보글 라면가게",
+      "file": "1412.html",
+      "driveId": "1ht4KdfyNNEyo_NV3Ouvy1iivcqgxpuM-",
+      "sourceName": "1412이서연.html",
+      "hash": "3073fddf2bf51dcd",
+      "size": 39951,
+      "addedAt": "2026-12-30T02:47:57.475Z",
+      "updatedAt": "2026-12-30T02:47:57.475Z"
     },
     {
       "id": "1413",
@@ -249,6 +275,19 @@
       "updatedAt": "2026-12-30T02:44:21.800Z"
     },
     {
+      "id": "1421",
+      "studentNo": "1421",
+      "name": "한다원",
+      "title": "서브웨이 러쉬 - 3레인 무한 러너",
+      "file": "1421.html",
+      "driveId": "1ubEm_bWfPhFFl81C6zfJ6NeDi0ERFB1X",
+      "sourceName": "1421한다원.html",
+      "hash": "7066b077f1356378",
+      "size": 61664,
+      "addedAt": "2026-12-30T02:47:57.475Z",
+      "updatedAt": "2026-12-30T02:47:57.475Z"
+    },
+    {
       "id": "1423",
       "studentNo": "1423",
       "name": "홍승현",
@@ -262,11 +301,5 @@
       "updatedAt": "2026-12-30T02:44:21.800Z"
     }
   ],
-  "rejected": [
-    {
-      "who": "1421한ㄷ다원.html",
-      "reason": "파일명에서 학번·이름을 찾지 못함",
-      "fix": "파일 이름을 내 학번으로 저장해서 다시 올려 주세요. 예) 3115.html"
-    }
-  ]
+  "rejected": []
 }

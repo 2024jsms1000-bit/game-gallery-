@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>슈의 보글보글 라면가게</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Jua (귀엽고 둥글둥글한 플래시 게임 감성 폰트) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --pink-main: #ff85a2;
+      --pink-light: #ffe3eb;
+      --yellow-main: #ffd166;
+      --cream-bg: #fff8e7;
+      --brown-border: #6d4c41;
+      --mint-accent: #72efdd;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Jua', sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--cream-bg);
+      background-image:
+        radial-gradient(#ffccd5 2px, transparent 2px),
+        radial-gradient(#ffe5b4 2px, #fff8e7 2px);
+      background-size: 40px 40px;
+      background-position: 0 0, 20px 20px;
+      color: #4a332d;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* 2000년대 플래시 게임 느낌의 둥근 카드 & 테두리 */
+    .retro-box {
+      border: 4px solid var(--brown-border);
+      box-shadow: 0 6px 0 var(--brown-border);
+      border-radius: 24px;
+    }
+
+    .retro-btn {
+      border: 3px solid var(--brown-border);
+      box-shadow: 0 4px 0 var(--brown-border);
+      border-radius: 18px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.1s;
+      cursor: pointer;
+    }
+
+    .retro-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--brown-border);
+    }
+
+    .retro-btn.selected {
+      transform: translateY(-4px) scale(1.05);
+      box-shadow: 0 0 0 4px #ff477e, 0 6px 0 var(--brown-border);
+      background-color: #fff3b0 !important;
+    }
+
+    /* 보글보글 애니메이션 */
+    @keyframes boilBubble {
+      0% { transform: translateY(0) scale(0.5); opacity: 0.9; }
+      50% { transform: translateY(-14px) scale(1.1); opacity: 1; }
+      100% { transform: translateY(-28px) scale(0.3); opacity: 0; }
+    }
+
+    .bubble {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1.5px solid #e0f7fa;
+      border-radius: 50%;
+      animation: boilBubble 0.9s infinite ease-in;
+      pointer-events: none;
+    }
+
+    /* 김 / 연기 애니메이션 */
+    @keyframes steamRise {
+      0% { transform: translateY(0) scale(0.7); opacity: 0; }
+      40% { opacity: 0.7; }
+      100% { transform: translateY(-45px) scale(1.4); opacity: 0; }
+    }
+
+    .steam {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      background: rgba(255, 255, 255, 0.75);
+      border-radius: 50%;
+      filter: blur(2px);
+      animation: steamRise 1.6s infinite ease-out;
+      pointer-events: none;
+    }
+
+    .smoke {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      background: rgba(60, 60, 60, 0.75);
+      border-radius: 50%;
+      filter: blur(3px);
+      animation: steamRise 1.2s infinite ease-out;
+      pointer-events: none;
+    }
+
+    /* 불꽃 애니메이션 */
+    @keyframes flicker {
+      0%, 100% { transform: scaleY(1) scaleX(1); }
+      50% { transform: scaleY(1.18) scaleX(0.92); }
+    }
+
+    .flame-active {
+      animation: flicker 0.25s infinite alternate;
+      transform-origin: bottom center;
+    }
+
+    /* 반짝이 완성 효과 */
+    @keyframes sparklePop {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(1.15) rotate(6deg); }
+    }
+
+    .sparkle-badge {
+      animation: sparklePop 0.7s infinite ease-in-out;
+    }
+
+    /* 떠올라 사라지는 텍스트 (+1500원, COMBO 등) */
+    @keyframes floatUpFade {
+      0% { transform: translate(-50%, 0) scale(0.8); opacity: 1; }
+      100% { transform: translate(-50%, -65px) scale(1.2); opacity: 0; }
+    }
+
+    .floating-text {
+      position: absolute;
+      pointer-events: none;
+      font-size: 1.4rem;
+      font-weight: bold;
+      white-space: nowrap;
+      z-index: 40;
+      text-shadow: -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 2px 2px 0 #fff;
+      animation: floatUpFade 1.1s forwards ease-out;
+    }
+
+    /* 양은냄비 안쪽 스타일 */
+    .pot-interior {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 0.78;
+      border-radius: 50% / 45%;
+      border: 6px solid #e6b800;
+      box-shadow: inset 0 10px 18px rgba(0, 0, 0, 0.25), 0 6px 0 #b8860b;
+      overflow: visible;
+      transition: background-color 0.4s ease;
+    }
+
+    .pot-body {
+      position: relative;
+      background: linear-gradient(180deg, #ffe066 0%, #f5b700 100%);
+      border: 4px solid var(--brown-border);
+      border-radius: 46% 46% 42% 42%;
+      box-shadow: 0 8px 0 var(--brown-border);
+    }
+
+    /* 양은냄비 손잡이 */
+    .pot-handle-left, .pot-handle-right {
+      position: absolute;
+      top: 30%;
+      width: 22px;
+      height: 44px;
+      border: 4px solid var(--brown-border);
+      background: #ffd166;
+      z-index: -1;
+    }
+    .pot-handle-left {
+      left: -18px;
+      border-radius: 16px 0 0 16px;
+    }
+    .pot-handle-right {
+      right: -18px;
+      border-radius: 0 16px 16px 0;
+    }
+
+    /* 흔들림 (실패/탄 라면) */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    .shake-anim {
+      animation: shake 0.3s ease-in-out;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center p-2 sm:p-4">
+
+  <!-- 메인 게임 컨테이너 -->
+  <div id="game-wrapper" class="relative w-full max-w-4xl retro-box bg-[#fff0f5] p-3 sm:p-5 overflow-hidden">
+
+    <!-- 상단 HUD (플레이 중에 주로 사용) -->
+    <header class="flex flex-wrap items-center justify-between gap-2 mb-3 bg-[#ffe3eb] border-4 border-[#6d4c41] rounded-2xl p-2 sm:p-3">
+      <!-- 남은 시간 -->
+      <div class="flex items-center gap-2 min-w-[140px] flex-1">
+        <span class="text-xl sm:text-2xl">⏰</span>
+        <div class="flex-1">
+          <div class="flex justify-between text-xs sm:text-sm mb-0.5">
+            <span>남은 시간</span>
+            <span id="time-text" class="text-[#ff477e]">90초</span>
+          </div>
+          <div class="w-full h-4 bg-white border-2 border-[#6d4c41] rounded-full overflow-hidden">
+            <div id="time-bar" class="h-full bg-gradient-to-r from-[#ff85a2] to-[#ffd166] transition-all duration-200" style="width: 100%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 수익 / 목표 -->
+      <div class="flex items-center gap-2 bg-white border-3 border-[#6d4c41] rounded-xl px-3 py-1.5 shadow-sm">
+        <span class="text-xl">💰</span>
+        <div class="text-sm sm:text-lg leading-tight">
+          <span id="money-text" class="text-[#e67e22]">0원</span>
+          <span class="text-xs sm:text-sm text-[#8d6e63]"> / 10,000원</span>
+        </div>
+      </div>
+
+      <!-- 콤보 & 소리 버튼 -->
+      <div class="flex items-center gap-2">
+        <div id="combo-badge" class="hidden bg-[#ffd166] border-2 border-[#6d4c41] rounded-xl px-2.5 py-1 text-sm sm:text-base text-[#d90429] sparkle-badge">
+          🔥 <span id="combo-text">0</span> 콤보!
+        </div>
+        <button id="mute-btn" type="button" class="retro-btn bg-white px-3 py-1.5 text-lg sm:text-xl flex items-center gap-1" title="소리 켜기/끄기">
+          <span id="mute-icon">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 손님 주문 말풍선 영역 -->
+    <section class="relative flex items-center justify-between gap-2 bg-[#fff9db] border-3 border-[#6d4c41] rounded-2xl px-3 py-2 mb-3">
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div id="customer-avatar" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#ffccd5] border-3 border-[#6d4c41] flex items-center justify-center text-2xl sm:text-3xl shrink-0">
+          👧
+        </div>
+        <div class="relative bg-white border-2 border-[#6d4c41] rounded-2xl px-3 py-1.5 text-sm sm:text-base leading-snug">
+          <span id="customer-request" class="text-[#4a332d]">맛있는 라면 한 그릇 끓여주세요~!</span>
+        </div>
+      </div>
+      <div class="text-right shrink-0">
+        <div class="text-xs text-[#8d6e63]">판매 그릇</div>
+        <div class="text-lg sm:text-xl text-[#ff477e]"><span id="served-count">0</span>그릇</div>
+      </div>
+    </section>
+
+    <!-- 중앙: 가스레인지 & 3개의 냄비 -->
+    <main class="bg-[#e8dcc8] border-4 border-[#6d4c41] rounded-3xl p-3 sm:p-5 mb-3 shadow-inner">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
+        <!-- 냄비 0, 1, 2는 JS에서 동적으로 렌더링 -->
+        <div id="pots-container" class="contents"></div>
+      </div>
+    </main>
+
+    <!-- 하단: 재료 패널 & 현재 선택 안내 -->
+    <section class="bg-[#ffe3eb] border-4 border-[#6d4c41] rounded-3xl p-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+        <div class="text-sm sm:text-base">
+          선택한 도구: <span id="selected-tool-label" class="bg-white border-2 border-[#6d4c41] rounded-lg px-2 py-0.5 text-[#ff477e]">없음 (재료를 클릭하세요!)</span>
+        </div>
+        <div class="text-xs sm:text-sm text-[#6d4c41]">
+          💡 완성된 냄비는 그냥 클릭하면 서빙돼요!
+        </div>
+      </div>
+
+      <div class="grid grid-cols-5 gap-2 sm:gap-3" id="tools-panel">
+        <button type="button" data-tool="water" class="tool-btn retro-btn bg-[#d0f4de] p-2 sm:p-3 flex flex-col items-center justify-center gap-1">
+          <span class="text-2xl sm:text-4xl">🫖</span>
+          <span class="text-xs sm:text-base">물 붓기</span>
+        </button>
+        <button type="button" data-tool="noodle" class="tool-btn retro-btn bg-[#fff3b0] p-2 sm:p-3 flex flex-col items-center justify-center gap-1">
+          <span class="text-2xl sm:text-4xl">🍜</span>
+          <span class="text-xs sm:text-base">면사리</span>
+        </button>
+        <button type="button" data-tool="soup" class="tool-btn retro-btn bg-[#ffccd5] p-2 sm:p-3 flex flex-col items-center justify-center gap-1">
+          <span class="text-2xl sm:text-4xl">🧂</span>
+          <span class="text-xs sm:text-base">스프</span>
+        </button>
+        <button type="button" data-tool="egg" class="tool-btn retro-btn bg-[#fff8e7] p-2 sm:p-3 flex flex-col items-center justify-center gap-1">
+          <span class="text-2xl sm:text-4xl">🥚</span>
+          <span class="text-xs sm:text-base">계란</span>
+        </button>
+        <button type="button" data-tool="greenOnion" class="tool-btn retro-btn bg-[#c7f9cc] p-2 sm:p-3 flex flex-col items-center justify-center gap-1">
+          <span class="text-2xl sm:text-4xl">🥬</span>
+          <span class="text-xs sm:text-base">대파</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 시작 화면 오버레이 -->
+    <div id="start-overlay" class="absolute inset-0 bg-[#fff0f5]/95 backdrop-blur-xs z-50 flex flex-col items-center justify-center p-4 text-center rounded-[20px]">
+      <div class="bg-white retro-box p-5 sm:p-7 max-w-md w-full">
+        <div class="text-5xl sm:text-6xl mb-2 animate-bounce">🍜✨</div>
+        <h1 class="text-3xl sm:text-4xl text-[#ff477e] mb-2 drop-shadow-sm">슈의 보글보글<br class="sm:hidden"> 라면가게</h1>
+        <p class="text-sm sm:text-base text-[#6d4c41] mb-4">
+          90초 안에 <span class="text-[#e67e22] font-bold">10,000원</span>을 벌어 가게를 지켜라!
+        </p>
+
+        <div class="bg-[#fff8e7] border-3 border-[#6d4c41] rounded-2xl p-3 text-left text-xs sm:text-sm space-y-1.5 mb-5">
+          <div>1️⃣ <b>주전자</b>로 물을 붓고 버너 <b>불을 켜세요!</b></div>
+          <div>2️⃣ 물이 끓으면 <b>면사리 + 스프</b>를 꼭 넣으세요!</div>
+          <div>3️⃣ <b>계란, 대파</b>를 추가하면 보너스 팁이 팡팡!</div>
+          <div>4️⃣ <b>완성!</b> 배지가 뜨면 냄비를 클릭해 서빙!</div>
+          <div>5️⃣ 너무 오래 두면 타버려요! <b>쓰레기통</b>으로 비우세요!</div>
+        </div>
+
+        <button id="start-btn" type="button" class="retro-btn w-full bg-[#ff85a2] hover:bg-[#ff7096] text-white text-2xl sm:text-3xl py-3">
+          게임 시작! ▶
+        </button>
+      </div>
+    </div>
+
+    <!-- 종료 화면 오버레이 -->
+    <div id="end-overlay" class="hidden absolute inset-0 bg-[#fff0f5]/95 backdrop-blur-xs z-50 flex flex-col items-center justify-center p-4 text-center rounded-[20px]">
+      <div class="bg-white retro-box p-5 sm:p-7 max-w-md w-full">
+        <div id="end-emoji" class="text-6xl mb-2">🎉</div>
+        <h2 id="end-title" class="text-3xl sm:text-4xl text-[#ff477e] mb-2">영업 성공!</h2>
+        <p id="end-message" class="text-sm sm:text-base text-[#6d4c41] mb-4">목표 금액을 멋지게 달성했어요!</p>
+
+        <div class="bg-[#fff8e7] border-3 border-[#6d4c41] rounded-2xl p-4 space-y-2 mb-5 text-base sm:text-lg">
+          <div class="flex justify-between">
+            <span>최종 수익</span>
+            <span id="end-money" class="text-[#e67e22]">0원</span>
+          </div>
+          <div class="flex justify-between">
+            <span>판매한 라면</span>
+            <span id="end-served" class="text-[#ff477e]">0그릇</span>
+          </div>
+          <div class="flex justify-between">
+            <span>최고 콤보</span>
+            <span id="end-max-combo" class="text-[#d90429]">0콤보</span>
+          </div>
+        </div>
+
+        <button id="restart-btn" type="button" class="retro-btn w-full bg-[#ffd166] hover:bg-[#ffc43d] text-[#4a332d] text-2xl py-3">
+          다시 도전하기! 🔄
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /**
+     * ============================================================
+     *  슈의 보글보글 라면가게 - 게임 로직 & Web Audio API 사운드
+     * ============================================================
+     */
+
+    // --- 게임 설정 상수 ---
+    const GAME_DURATION = 90;         // 제한 시간 (초)
+    const TARGET_MONEY = 10000;       // 목표 금액 (원)
+    const BASE_PRICE = 1500;          // 기본 라면 가격
+    const TOPPING_BONUS = 250;        // 계란/대파 각 추가 보너스
+    const REQUEST_TIP = 500;          // 손님 주문 일치 팁
+
+    // 조리 시간 상수 (초)
+    const TIME_TO_BOIL = 3.5;         // 물 끓는 시간
+    const TIME_TO_COOK = 4.5;         // 면+스프 넣고 익는 시간
+    const TIME_TO_OVERCOOK = 7.0;     // 완성 후 타기까지 남은 시간
+    const TIME_DRY_BURN = 4.5;        // 물 없이 불 켰을 때 타는 시간
+
+    // 도구 이름 매핑
+    const TOOL_LABELS = {
+      water: '🫖 물 붓기',
+      noodle: '🍜 면사리',
+      soup: '🧂 스프',
+      egg: '🥚 계란',
+      greenOnion: '🥬 대파'
+    };
+
+    // 손님 주문 템플릿
+    const CUSTOMER_ORDERS = [
+      { avatar: '👧', text: '기본 라면 맛있게 끓여주세요~!', needEgg: false, needOnion: false },
+      { avatar: '👦', text: '계란 꼭 넣어주세요! 반숙으로요!', needEgg: true, needOnion: false },
+      { avatar: '👩‍🦰', text: '파 많이 주세요! 시원하게요~', needEgg: false, needOnion: true },
+      { avatar: '🐻', text: '계란이랑 대파 둘 다 넣어주세요!', needEgg: true, needOnion: true },
+      { avatar: '🐱', text: '빨리 먹고 싶어요! 얼른 끓여주세요!', needEgg: false, needOnion: false },
+      { avatar: '👨‍🦱', text: '든든하게 계란 하나 톡 넣어주세요!', needEgg: true, needOnion: false }
+    ];
+
+    // --- 게임 상태 ---
+    let gameRunning = false;
+    let timeLeft = GAME_DURATION;
+    let money = 0;
+    let servedCount = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let selectedTool = null;
+    let currentOrder = CUSTOMER_ORDERS[0];
+    let lastTick = 0;
+    let animFrameId = null;
+
+    // 3개의 냄비 상태 배열
+    let pots = [];
+
+    function createEmptyPot(id) {
+      return {
+        id,
+        hasWater: false,
+        flameOn: false,
+        waterTemp: 0,       // 0 ~ TIME_TO_BOIL
+        boiling: false,
+        hasNoodle: false,
+        hasSoup: false,
+        hasEgg: false,
+        hasOnion: false,
+        cookProgress: 0,    // 0 ~ TIME_TO_COOK
+        ready: false,
+        readyTimer: 0,      // 0 ~ TIME_TO_OVERCOOK
+        dryTimer: 0,        // 0 ~ TIME_DRY_BURN
+        burnt: false
+      };
+    }
+
+    // --- Web Audio API 사운드 매니저 ---
+    const Sound = {
+      ctx: null,
+      muted: false,
+      bgmInterval: null,
+      bgmStep: 0,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+
+      tone(freq, type = 'sine', duration = 0.12, vol = 0.12, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+
+      click() { this.tone(660, 'triangle', 0.08, 0.1); },
+      water() {
+        this.tone(380, 'sine', 0.1, 0.08, 0);
+        this.tone(480, 'sine', 0.12, 0.08, 0.08);
+        this.tone(600, 'sine', 0.15, 0.08, 0.16);
+      },
+      plop() { this.tone(280, 'sine', 0.12, 0.15); },
+      flame() { this.tone(180, 'sawtooth', 0.14, 0.07); },
+      boil() { this.tone(520 + Math.random() * 120, 'sine', 0.07, 0.04); },
+      ready() {
+        this.tone(523.25, 'triangle', 0.12, 0.14, 0);
+        this.tone(659.25, 'triangle', 0.12, 0.14, 0.09);
+        this.tone(783.99, 'triangle', 0.22, 0.14, 0.18);
+      },
+      sell() {
+        this.tone(587.33, 'triangle', 0.1, 0.15, 0);
+        this.tone(880, 'triangle', 0.22, 0.15, 0.09);
+      },
+      burn() {
+        this.tone(160, 'sawtooth', 0.25, 0.12, 0);
+        this.tone(120, 'sawtooth', 0.35, 0.12, 0.15);
+      },
+      clear() {
+        const notes = [523, 659, 784, 1046];
+        notes.forEach((n, i) => this.tone(n, 'triangle', 0.25, 0.15, i * 0.12));
+      },
+      fail() {
+        const notes = [392, 349, 311, 261];
+        notes.forEach((n, i) => this.tone(n, 'sawtooth', 0.25, 0.1, i * 0.16));
+      },
+
+      // 귀엽고 경쾌한 배경음악 루프
+      startBGM() {
+        this.stopBGM();
+        const melody = [523, 0, 659, 587, 523, 0, 392, 0, 440, 523, 659, 0, 587, 0, 523, 0];
+        this.bgmStep = 0;
+        this.bgmInterval = setInterval(() => {
+          if (this.muted || !gameRunning) return;
+          const note = melody[this.bgmStep % melody.length];
+          if (note > 0) this.tone(note, 'sine', 0.18, 0.035);
+          this.bgmStep++;
+        }, 280);
+      },
+      stopBGM() {
+        if (this.bgmInterval) {
+          clearInterval(this.bgmInterval);
+          this.bgmInterval = null;
+        }
+      }
+    };
+
+    // --- DOM 요소 참조 ---
+    const potsContainer = document.getElementById('pots-container');
+    const timeText = document.getElementById('time-text');
+    const timeBar = document.getElementById('time-bar');
+    const moneyText = document.getElementById('money-text');
+    const servedCountEl = document.getElementById('served-count');
+    const comboBadge = document.getElementById('combo-badge');
+    const comboText = document.getElementById('combo-text');
+    const selectedToolLabel = document.getElementById('selected-tool-label');
+    const customerAvatar = document.getElementById('customer-avatar');
+    const customerRequest = document.getElementById('customer-request');
+    const startOverlay = document.getElementById('start-overlay');
+    const endOverlay = document.getElementById('end-overlay');
+    const muteBtn = document.getElementById('mute-btn');
+    const muteIcon = document.getElementById('mute-icon');
+
+    // --- 냄비 HTML 생성 ---
+    function renderPotSkeletons() {
+      potsContainer.innerHTML = '';
+      pots.forEach((pot, idx) => {
+        const card = document.createElement('div');
+        card.id = `pot-card-${idx}`;
+        card.className = 'relative flex flex-col items-center bg-[#f4ead5] border-3 border-[#6d4c41] rounded-2xl p-2.5 sm:p-3';
+        card.innerHTML = `
+          <!-- 상태 배지 -->
+          <div id="pot-badge-${idx}" class="h-7 flex items-center justify-center mb-1 text-xs sm:text-sm font-bold text-[#6d4c41]">
+            빈 냄비
+          </div>
+
+          <!-- 양은 냄비 -->
+          <div id="pot-click-area-${idx}" class="relative w-full max-w-[190px] cursor-pointer mb-2" data-pot-id="${idx}">
+            <div class="pot-handle-left"></div>
+            <div class="pot-handle-right"></div>
+            <div class="pot-body p-1.5">
+              <div id="pot-liquid-${idx}" class="pot-interior bg-[#d9d9d9] flex items-center justify-center">
+                <!-- 재료 레이어 -->
+                <div id="pot-contents-${idx}" class="relative w-full h-full flex items-center justify-center pointer-events-none"></div>
+                <!-- 보글보글/김/연기 레이어 -->
+                <div id="pot-fx-${idx}" class="absolute inset-0 pointer-events-none"></div>
+              </div>
+            </div>
+            <!-- 진행 게이지 바 -->
+            <div class="w-4/5 mx-auto h-2.5 bg-white border-2 border-[#6d4c41] rounded-full overflow-hidden mt-2">
+              <div id="pot-progress-${idx}" class="h-full bg-[#4cc9f0] transition-all duration-100" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- 가스 불꽃 -->
+          <div class="h-7 flex items-end justify-center mb-1">
+            <div id="pot-flame-${idx}" class="hidden text-2xl flame-active">🔥🔥🔥</div>
+            <div id="pot-burner-${idx}" class="w-24 h-2.5 bg-[#5c5c5c] border-2 border-[#6d4c41] rounded-full"></div>
+          </div>
+
+          <!-- 불 조절 & 쓰레기통 버튼 -->
+          <div class="flex items-center justify-center gap-2 w-full">
+            <button type="button" id="flame-btn-${idx}" class="retro-btn flex-1 bg-[#ffb703] text-[#4a332d] py-1.5 text-xs sm:text-sm">
+              🔥 불 켜기
+            </button>
+            <button type="button" id="trash-btn-${idx}" class="retro-btn bg-[#ffccd5] px-3 py-1.5 text-sm sm:text-base" title="냄비 비우기">
+              🗑️
+            </button>
+          </div>
+        `;
+        potsContainer.appendChild(card);
+
+        // 이벤트 바인딩
+        document.getElementById(`pot-click-area-${idx}`).addEventListener('click', () => onPotClick(idx));
+        document.getElementById(`flame-btn-${idx}`).addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleFlame(idx);
+        });
+        document.getElementById(`trash-btn-${idx}`).addEventListener('click', (e) => {
+          e.stopPropagation();
+          trashPot(idx);
+        });
+      });
+    }
+
+    // --- 떠오르는 텍스트 효과 ---
+    function showFloatingText(potId, text, color = '#ff477e') {
+      const card = document.getElementById(`pot-card-${potId}`);
+      if (!card) return;
+      const el = document.createElement('div');
+      el.className = 'floating-text';
+      el.style.left = '50%';
+      el.style.top = '30%';
+      el.style.color = color;
+      el.textContent = text;
+      card.appendChild(el);
+      setTimeout(() => el.remove(), 1100);
+    }
+
+    // --- 손님 주문 갱신 ---
+    function pickNewOrder() {
+      currentOrder = CUSTOMER_ORDERS[Math.floor(Math.random() * CUSTOMER_ORDERS.length)];
+      customerAvatar.textContent = currentOrder.avatar;
+      customerRequest.textContent = currentOrder.text;
+    }
+
+    // --- 도구 선택 ---
+    function selectTool(tool) {
+      Sound.init();
+      Sound.click();
+      if (selectedTool === tool) {
+        selectedTool = null;
+      } else {
+        selectedTool = tool;
+      }
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.tool === selectedTool);
+      });
+      selectedToolLabel.textContent = selectedTool ? TOOL_LABELS[selectedTool] : '없음 (재료를 클릭하세요!)';
+    }
+
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => selectTool(btn.dataset.tool));
+    });
+
+    // --- 버너 불 켜기/끄기 ---
+    function toggleFlame(idx) {
+      if (!gameRunning) return;
+      Sound.init();
+      const pot = pots[idx];
+      pot.flameOn = !pot.flameOn;
+      Sound.flame();
+      updatePotVisual(idx);
+    }
+
+    // --- 냄비 비우기(쓰레기통) ---
+    function trashPot(idx) {
+      if (!gameRunning) return;
+      Sound.init();
+      Sound.click();
+      const pot = pots[idx];
+      const wasEmpty = !pot.hasWater && !pot.hasNoodle && !pot.hasSoup && !pot.burnt;
+      pots[idx] = createEmptyPot(idx);
+      if (!wasEmpty) {
+        combo = 0;
+        updateHUD();
+        showFloatingText(idx, '비웠어요!', '#6d4c41');
+      }
+      updatePotVisual(idx);
+    }
+
+    // --- 냄비 클릭 처리 (재료 넣기 또는 완성 서빙) ---
+    function onPotClick(idx) {
+      if (!gameRunning) return;
+      Sound.init();
+      const pot = pots[idx];
+
+      // 1) 탄 냄비는 클릭 시 안내
+      if (pot.burnt) {
+        const card = document.getElementById(`pot-card-${idx}`);
+        card.classList.remove('shake-anim');
+        void card.offsetWidth;
+        card.classList.add('shake-anim');
+        showFloatingText(idx, '🗑️ 버려주세요!', '#333');
+        return;
+      }
+
+      // 2) 완성된 라면 클릭 -> 서빙!
+      if (pot.ready) {
+        servePot(idx);
+        return;
+      }
+
+      // 3) 선택한 도구가 없으면 안내
+      if (!selectedTool) {
+        showFloatingText(idx, '재료를 선택해요!', '#ff477e');
+        return;
+      }
+
+      // 4) 재료 투입 로직
+      if (selectedTool === 'water') {
+        if (pot.hasWater) {
+          showFloatingText(idx, '이미 물 있어요!', '#4cc9f0');
+          return;
+        }
+        pot.hasWater = true;
+        pot.dryTimer = 0;
+        Sound.water();
+        showFloatingText(idx, '💧 콸콸!', '#0096c7');
+      } else {
+        // 물이 없으면 재료 넣기 불가
+        if (!pot.hasWater) {
+          showFloatingText(idx, '먼저 물을 부어요!', '#e63946');
+          return;
+        }
+        if (selectedTool === 'noodle') {
+          if (pot.hasNoodle) return;
+          pot.hasNoodle = true;
+          Sound.plop();
+          showFloatingText(idx, '🍜 면 풍덩!', '#d97706');
+        } else if (selectedTool === 'soup') {
+          if (pot.hasSoup) return;
+          pot.hasSoup = true;
+          Sound.plop();
+          showFloatingText(idx, '🧂 스프 톡톡!', '#d90429');
+        } else if (selectedTool === 'egg') {
+          if (pot.hasEgg) return;
+          pot.hasEgg = true;
+          Sound.plop();
+          showFloatingText(idx, '🥚 계란 톡!', '#f59e0b');
+        } else if (selectedTool === 'greenOnion') {
+          if (pot.hasOnion) return;
+          pot.hasOnion = true;
+          Sound.plop();
+          showFloatingText(idx, '🥬 대파 송송!', '#2a9d8f');
+        }
+      }
+
+      updatePotVisual(idx);
+    }
+
+    // --- 완성 라면 서빙 ---
+    function servePot(idx) {
+      const pot = pots[idx];
+      let earned = BASE_PRICE;
+
+      if (pot.hasEgg) earned += TOPPING_BONUS;
+      if (pot.hasOnion) earned += TOPPING_BONUS;
+
+      // 손님 주문 일치 여부 확인
+      const matchedEgg = !currentOrder.needEgg || pot.hasEgg;
+      const matchedOnion = !currentOrder.needOnion || pot.hasOnion;
+      let gotTip = false;
+      if (matchedEgg && matchedOnion && (currentOrder.needEgg || currentOrder.needOnion)) {
+        earned += REQUEST_TIP;
+        gotTip = true;
+      }
+
+      // 콤보 증가 및 보너스
+      combo++;
+      if (combo > maxCombo) maxCombo = combo;
+      if (combo >= 2) {
+        earned += (combo - 1) * 200;
+      }
+
+      money += earned;
+      servedCount++;
+      Sound.sell();
+
+      let msg = `+${earned.toLocaleString()}원!`;
+      if (gotTip) msg += ' (팁+500!)';
+      showFloatingText(idx, msg, '#e67e22');
+
+      // 냄비 초기화 & 다음 손님 주문
+      pots[idx] = createEmptyPot(idx);
+      pickNewOrder();
+      updateHUD();
+      updatePotVisual(idx);
+
+      // 목표 금액 달성 즉시 클리어!
+      if (money >= TARGET_MONEY) {
+        endGame(true);
+      }
+    }
+
+    // --- 냄비 시각 효과 업데이트 ---
+    function updatePotVisual(idx) {
+      const pot = pots[idx];
+      const badge = document.getElementById(`pot-badge-${idx}`);
+      const liquid = document.getElementById(`pot-liquid-${idx}`);
+      const contents = document.getElementById(`pot-contents-${idx}`);
+      const fx = document.getElementById(`pot-fx-${idx}`);
+      const progressBar = document.getElementById(`pot-progress-${idx}`);
+      const flameEl = document.getElementById(`pot-flame-${idx}`);
+      const burnerEl = document.getElementById(`pot-burner-${idx}`);
+      const flameBtn = document.getElementById(`flame-btn-${idx}`);
+
+      // 불꽃 UI
+      if (pot.flameOn) {
+        flameEl.classList.remove('hidden');
+        burnerEl.classList.add('hidden');
+        flameBtn.textContent = '⏹️ 불 끄기';
+        flameBtn.className = 'retro-btn flex-1 bg-[#ff6b6b] text-white py-1.5 text-xs sm:text-sm';
+      } else {
+        flameEl.classList.add('hidden');
+        burnerEl.classList.remove('hidden');
+        flameBtn.textContent = '🔥 불 켜기';
+        flameBtn.className = 'retro-btn flex-1 bg-[#ffb703] text-[#4a332d] py-1.5 text-xs sm:text-sm';
+      }
+
+      // 국물 색상
+      if (pot.burnt) {
+        liquid.style.backgroundColor = '#2b2b2b';
+      } else if (!pot.hasWater) {
+        liquid.style.backgroundColor = '#d9d9d9';
+      } else if (pot.hasSoup) {
+        liquid.style.backgroundColor = '#e63946';
+      } else {
+        liquid.style.backgroundColor = '#90e0ef';
+      }
+
+      // 재료 아이콘 조합
+      let html = '';
+      if (pot.hasNoodle && !pot.burnt) {
+        html += `<span class="text-4xl sm:text-5xl drop-shadow">🍜</span>`;
+      }
+      if (pot.hasEgg && !pot.burnt) {
+        html += `<span class="absolute top-2 right-4 text-2xl sm:text-3xl drop-shadow">🍳</span>`;
+      }
+      if (pot.hasOnion && !pot.burnt) {
+        html += `<span class="absolute bottom-2 left-4 text-xl sm:text-2xl drop-shadow">🥬</span>`;
+      }
+      if (pot.burnt) {
+        html += `<span class="text-4xl sm:text-5xl">💀</span>`;
+      }
+      contents.innerHTML = html;
+
+      // 상태 배지 & 진행 게이지
+      if (pot.burnt) {
+        badge.innerHTML = `<span class="text-[#333] bg-[#ccc] px-2 py-0.5 rounded-full border border-[#6d4c41]">🔥 타버림! 버리세요!</span>`;
+        progressBar.style.width = '100%';
+        progressBar.style.backgroundColor = '#333';
+      } else if (pot.ready) {
+        const remainPct = Math.max(0, 100 - (pot.readyTimer / TIME_TO_OVERCOOK) * 100);
+        badge.innerHTML = `<span class="sparkle-badge bg-[#ffd166] text-[#d90429] px-2.5 py-0.5 rounded-full border-2 border-[#6d4c41]">✨ 완성! 클릭!</span>`;
+        progressBar.style.width = `${remainPct}%`;
+        progressBar.style.backgroundColor = remainPct < 35 ? '#e63946' : '#06d6a0';
+      } else if (!pot.hasWater) {
+        if (pot.flameOn) {
+          badge.innerHTML = `<span class="text-[#e63946]">⚠️ 물이 없어요!</span>`;
+          progressBar.style.width = `${Math.min(100, (pot.dryTimer / TIME_DRY_BURN) * 100)}%`;
+          progressBar.style.backgroundColor = '#e63946';
+        } else {
+          badge.textContent = '빈 냄비 (물 붓기)';
+          progressBar.style.width = '0%';
+        }
+      } else if (!pot.boiling) {
+        badge.textContent = pot.flameOn ? '💧 물 끓이는 중...' : '불을 켜주세요!';
+        progressBar.style.width = `${Math.min(100, (pot.waterTemp / TIME_TO_BOIL) * 100)}%`;
+        progressBar.style.backgroundColor = '#4cc9f0';
+      } else if (!pot.hasNoodle || !pot.hasSoup) {
+        const need = [];
+        if (!pot.hasNoodle) need.push('면');
+        if (!pot.hasSoup) need.push('스프');
+        badge.innerHTML = `<span class="text-[#d90429]">보글보글! ${need.join('+')} 넣기</span>`;
+        progressBar.style.width = '15%';
+        progressBar.style.backgroundColor = '#ffd166';
+      } else {
+        badge.innerHTML = `<span class="text-[#e67e22]">🍜 맛있게 익는 중...</span>`;
+        progressBar.style.width = `${Math.min(100, (pot.cookProgress / TIME_TO_COOK) * 100)}%`;
+        progressBar.style.backgroundColor = '#ff9f1c';
+      }
+
+      // 이펙트 (보글보글, 김, 연기)
+      let fxHtml = '';
+      if (pot.burnt) {
+        fxHtml = `<div class="smoke" style="left:30%; top:10%;"></div><div class="smoke" style="left:55%; top:5%; animation-delay:0.4s;"></div>`;
+      } else if (pot.boiling || pot.ready) {
+        fxHtml = `
+          <div class="bubble w-3 h-3" style="left:25%; top:55%;"></div>
+          <div class="bubble w-2.5 h-2.5" style="left:60%; top:60%; animation-delay:0.3s;"></div>
+          <div class="bubble w-3.5 h-3.5" style="left:45%; top:45%; animation-delay:0.6s;"></div>
+          <div class="steam" style="left:35%; top:0%;"></div>
+          <div class="steam" style="left:55%; top:5%; animation-delay:0.7s;"></div>
+        `;
+      }
+      fx.innerHTML = fxHtml;
+    }
+
+    // --- 상단 HUD 업데이트 ---
+    function updateHUD() {
+      const displayTime = Math.max(0, Math.ceil(timeLeft));
+      timeText.textContent = `${displayTime}초`;
+      timeBar.style.width = `${Math.max(0, (timeLeft / GAME_DURATION) * 100)}%`;
+      moneyText.textContent = `${money.toLocaleString()}원`;
+      servedCountEl.textContent = servedCount;
+
+      if (combo >= 2) {
+        comboBadge.classList.remove('hidden');
+        comboText.textContent = combo;
+      } else {
+        comboBadge.classList.add('hidden');
+      }
+    }
+
+    // --- 메인 게임 루프 ---
+    let boilSoundTimer = 0;
+
+    function gameLoop(timestamp) {
+      if (!gameRunning) return;
+      if (!lastTick) lastTick = timestamp;
+      const dt = Math.min(0.1, (timestamp - lastTick) / 1000);
+      lastTick = timestamp;
+
+      // 제한 시간 감소
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        updateHUD();
+        endGame(money >= TARGET_MONEY);
+        return;
+      }
+
+      let anyBoiling = false;
+
+      // 각 냄비 상태 업데이트
+      pots.forEach((pot, idx) => {
+        if (pot.burnt) return;
+
+        if (!pot.hasWater) {
+          if (pot.flameOn) {
+            pot.dryTimer += dt;
+            if (pot.dryTimer >= TIME_DRY_BURN) {
+              pot.burnt = true;
+              pot.flameOn = false;
+              combo = 0;
+              Sound.burn();
+              showFloatingText(idx, '앗! 냄비가 탔어요!', '#333');
+            }
+          }
+        } else {
+          if (pot.flameOn) {
+            if (!pot.boiling) {
+              pot.waterTemp += dt;
+              if (pot.waterTemp >= TIME_TO_BOIL) {
+                pot.boiling = true;
+                Sound.boil();
+              }
+            } else {
+              anyBoiling = true;
+              if (pot.hasNoodle && pot.hasSoup && !pot.ready) {
+                pot.cookProgress += dt;
+                if (pot.cookProgress >= TIME_TO_COOK) {
+                  pot.ready = true;
+                  Sound.ready();
+                  showFloatingText(idx, '✨ 완성!', '#06d6a0');
+                }
+              } else if (pot.ready) {
+                pot.readyTimer += dt;
+                if (pot.readyTimer >= TIME_TO_OVERCOOK) {
+                  pot.ready = false;
+                  pot.burnt = true;
+                  pot.flameOn = false;
+                  combo = 0;
+                  Sound.burn();
+                  showFloatingText(idx, '불어서 타버렸어요!', '#333');
+                }
+              }
+            }
+          } else {
+            // 불 끄면 천천히 식음 (완성 상태에서도 타지 않음)
+            if (pot.ready) {
+              pot.readyTimer = Math.max(0, pot.readyTimer - dt * 0.5);
+            }
+          }
+        }
+
+        updatePotVisual(idx);
+      });
+
+      // 가끔 보글보글 소리
+      if (anyBoiling) {
+        boilSoundTimer += dt;
+        if (boilSoundTimer > 1.4) {
+          boilSoundTimer = 0;
+          Sound.boil();
+        }
+      }
+
+      updateHUD();
+      animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    // --- 게임 시작 ---
+    function startGame() {
+      Sound.init();
+      Sound.click();
+      gameRunning = true;
+      timeLeft = GAME_DURATION;
+      money = 0;
+      servedCount = 0;
+      combo = 0;
+      maxCombo = 0;
+      selectedTool = null;
+      lastTick = 0;
+
+      document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('selected'));
+      selectedToolLabel.textContent = '없음 (재료를 클릭하세요!)';
+
+      pots = [createEmptyPot(0), createEmptyPot(1), createEmptyPot(2)];
+      renderPotSkeletons();
+      pots.forEach((_, idx) => updatePotVisual(idx));
+      pickNewOrder();
+      updateHUD();
+
+      startOverlay.classList.add('hidden');
+      endOverlay.classList.add('hidden');
+
+      Sound.startBGM();
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    // --- 게임 종료 ---
+    function endGame(isSuccess) {
+      gameRunning = false;
+      Sound.stopBGM();
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+
+      if (isSuccess) {
+        Sound.clear();
+        document.getElementById('end-emoji').textContent = '🎉🍜✨';
+        document.getElementById('end-title').textContent = '영업 대성공!';
+        document.getElementById('end-message').textContent = '와~ 목표 금액 10,000원을 멋지게 달성했어요!';
+      } else {
+        Sound.fail();
+        document.getElementById('end-emoji').textContent = '😭';
+        document.getElementById('end-title').textContent = '아쉬운 타임오버!';
+        document.getElementById('end-message').textContent = '조금만 더 서둘러서 다시 도전해봐요!';
+      }
+
+      document.getElementById('end-money').textContent = `${money.toLocaleString()}원`;
+      document.getElementById('end-served').textContent = `${servedCount}그릇`;
+      document.getElementById('end-max-combo').textContent = `${maxCombo}콤보`;
+
+      endOverlay.classList.remove('hidden');
+    }
+
+    // --- 버튼 이벤트 연결 ---
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+    muteBtn.addEventListener('click', () => {
+      Sound.init();
+      Sound.muted = !Sound.muted;
+      muteIcon.textContent = Sound.muted ? '🔇' : '🔊';
+    });
+
+    // 초기 화면 렌더링
+    window.addEventListener('load', () => {
+      pots = [createEmptyPot(0), createEmptyPot(1), createEmptyPot(2)];
+      renderPotSkeletons();
+    });
+  </script>
+</body>
+</html>

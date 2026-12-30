@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>서브웨이 러쉬 - 3레인 무한 러너</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #1e293b;
+      font-family: 'Noto Sans KR', sans-serif;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .font-title {
+      font-family: 'Black Han Sans', sans-serif;
+    }
+
+    .font-game {
+      font-family: 'Jua', sans-serif;
+    }
+
+    /* 유리 질감 HUD 카드 */
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+    }
+
+    /* 입체 게임 버튼 */
+    .arcade-btn {
+      position: relative;
+      transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.1s ease;
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28), 0 10px 22px rgba(0, 0, 0, 0.35);
+    }
+    .arcade-btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+    .arcade-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28), 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    /* 키캡 안내 스타일 */
+    .keycap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 28px;
+      padding: 0 7px;
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 7px;
+      font-weight: 800;
+      font-size: 12px;
+      box-shadow: 0 3px 0 #cbd5e1;
+    }
+  </style>
+</head>
+<body class="relative">
+
+  <!-- 메인 게임 캔버스 -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 상단 인게임 HUD -->
+  <div id="hud" class="pointer-events-none fixed inset-x-0 top-0 z-20 p-3 sm:p-5 flex flex-col gap-2.5 opacity-0 transition-opacity duration-300">
+    <div class="flex items-start justify-between gap-2 w-full max-w-5xl mx-auto">
+      <!-- 좌측: 점수 & 코인 -->
+      <div class="flex flex-col sm:flex-row gap-2">
+        <div class="hud-pill rounded-2xl px-4 py-1.5 sm:py-2 flex items-center gap-2.5 text-white">
+          <span class="text-xs font-bold text-sky-300 uppercase tracking-wider">점수</span>
+          <span id="scoreDisplay" class="font-game text-2xl sm:text-3xl leading-none tabular-nums">0</span>
+        </div>
+        <div class="hud-pill rounded-2xl px-4 py-1.5 sm:py-2 flex items-center gap-2 text-amber-300">
+          <!-- 코인 SVG 아이콘 -->
+          <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="10" fill="#fbbf24" stroke="#b45309" stroke-width="2"/>
+            <circle cx="12" cy="12" r="6.5" fill="#fde047" opacity="0.8"/>
+            <text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" fill="#92400e">$</text>
+          </svg>
+          <span id="coinDisplay" class="font-game text-2xl sm:text-3xl leading-none tabular-nums">0</span>
+        </div>
+      </div>
+
+      <!-- 우측: 최고점수 & 사운드/일시정지 버튼 -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <div class="hud-pill rounded-2xl px-3.5 py-1.5 hidden sm:flex items-center gap-2 text-white">
+          <svg class="w-5 h-5 text-yellow-400" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/>
+          </svg>
+          <span id="bestHudDisplay" class="font-game text-xl tabular-nums text-yellow-200">0</span>
+        </div>
+
+        <button id="soundToggleBtn" class="hud-pill w-11 h-11 rounded-2xl flex items-center justify-center text-white hover:bg-slate-800/70 active:scale-95 transition" title="사운드 켜기/끄기">
+          <svg id="soundOnIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="soundOffIcon" class="w-5 h-5 hidden text-rose-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <button id="pauseBtn" class="hud-pill w-11 h-11 rounded-2xl flex items-center justify-center text-white hover:bg-slate-800/70 active:scale-95 transition" title="일시정지">
+          <svg id="pauseIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16" rx="1.5"/>
+            <rect x="14" y="4" width="4" height="16" rx="1.5"/>
+          </svg>
+          <svg id="playSmallIcon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6,4 20,12 6,20"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 파워업 활성 게이지 바 -->
+    <div id="powerupBars" class="flex flex-col sm:flex-row justify-center items-center gap-2 w-full max-w-md mx-auto">
+      <!-- 자석 게이지 -->
+      <div id="magnetGauge" class="hidden hud-pill rounded-full px-3 py-1.5 w-full max-w-[200px] flex items-center gap-2">
+        <span class="text-sm leading-none">🧲</span>
+        <div class="flex-1 h-2.5 bg-slate-900/80 rounded-full overflow-hidden">
+          <div id="magnetBarFill" class="h-full bg-gradient-to-r from-rose-500 to-pink-400 rounded-full transition-all duration-75" style="width: 100%"></div>
+        </div>
+      </div>
+      <!-- 쉴드 게이지 -->
+      <div id="shieldGauge" class="hidden hud-pill rounded-full px-3 py-1.5 w-full max-w-[200px] flex items-center gap-2">
+        <span class="text-sm leading-none">🛡️</span>
+        <div class="flex-1 h-2.5 bg-slate-900/80 rounded-full overflow-hidden">
+          <div id="shieldBarFill" class="h-full bg-gradient-to-r from-sky-400 to-cyan-300 rounded-full transition-all duration-75" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 시작 화면 오버레이 -->
+  <div id="startOverlay" class="fixed inset-0 z-30 flex flex-col items-center justify-center p-4 bg-gradient-to-b from-sky-900/35 via-slate-900/45 to-slate-950/75 backdrop-blur-[2px]">
+    <div class="w-full max-w-md text-center flex flex-col items-center gap-5">
+      <!-- 타이틀 -->
+      <div>
+        <div class="inline-block px-3.5 py-1 rounded-full bg-amber-400 text-slate-900 font-black text-xs tracking-widest uppercase shadow-md mb-2">
+          3-Lane Endless Runner
+        </div>
+        <h1 class="font-title text-5xl sm:text-7xl tracking-wide text-white drop-shadow-[0_6px_0_rgba(15,23,42,0.85)]">
+          서브웨이 <span class="text-yellow-300">러쉬</span>
+        </h1>
+        <p class="mt-2 text-sky-100 font-semibold text-sm sm:text-base drop-shadow">
+          열차와 바리케이드를 피해 끝없이 질주하세요!
+        </p>
+      </div>
+
+      <!-- 최고 기록 표시 -->
+      <div class="hud-pill rounded-2xl px-5 py-2 flex items-center gap-2 text-yellow-200">
+        <svg class="w-5 h-5 text-yellow-400" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/>
+        </svg>
+        <span class="text-sm font-bold text-white/90">최고 점수</span>
+        <span id="startBestDisplay" class="font-game text-2xl tabular-nums">0</span>
+      </div>
+
+      <!-- 시작 버튼 -->
+      <button id="startBtn" class="arcade-btn w-60 py-4 rounded-3xl bg-gradient-to-b from-emerald-400 to-green-600 text-white font-title text-3xl tracking-wider cursor-pointer border-2 border-emerald-200">
+        게임 시작
+      </button>
+
+      <!-- 조작법 안내 카드 -->
+      <div class="hud-pill rounded-2xl p-4 w-full text-white/95 text-xs sm:text-sm">
+        <div class="font-bold text-amber-300 mb-2.5 text-center">조작 방법 (키보드 / 터치 스와이프)</div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-white/10 rounded-xl p-2 flex flex-col items-center gap-1">
+            <div class="flex gap-1"><span class="keycap">←</span><span class="keycap">→</span></div>
+            <span class="font-bold text-[11px] text-sky-100">레인 이동 (A/D)</span>
+          </div>
+          <div class="bg-white/10 rounded-xl p-2 flex flex-col items-center gap-1">
+            <div class="flex gap-1"><span class="keycap">↑</span><span class="keycap">Space</span></div>
+            <span class="font-bold text-[11px] text-sky-100">점프 (W)</span>
+          </div>
+          <div class="bg-white/10 rounded-xl p-2 flex flex-col items-center gap-1">
+            <span class="keycap">↓</span>
+            <span class="font-bold text-[11px] text-sky-100">슬라이딩 (S)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 일시정지 오버레이 -->
+  <div id="pauseOverlay" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div class="w-full max-w-xs rounded-3xl bg-slate-900/95 border-2 border-white/20 p-6 text-center shadow-2xl">
+      <h2 class="font-title text-4xl text-white mb-5">일시정지</h2>
+      <div class="flex flex-col gap-3">
+        <button id="resumeBtn" class="arcade-btn w-full py-3 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 text-white font-game text-2xl border border-sky-200">
+          계속하기
+        </button>
+        <button id="pauseRestartBtn" class="arcade-btn w-full py-3 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 font-game text-xl border border-amber-200">
+          처음부터 다시
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 게임 오버 오버레이 -->
+  <div id="gameOverOverlay" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-3xl bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-white/20 p-6 text-center shadow-2xl">
+      <div id="newRecordBadge" class="hidden inline-block px-3 py-1 rounded-full bg-yellow-400 text-slate-900 font-black text-xs mb-2 animate-bounce">
+        🎉 신기록 달성!
+      </div>
+      <h2 class="font-title text-4xl sm:text-5xl text-rose-400 drop-shadow mb-4">게임 오버</h2>
+
+      <div class="grid grid-cols-3 gap-2.5 mb-6">
+        <div class="bg-slate-950/60 border border-white/10 rounded-2xl p-3">
+          <div class="text-[11px] font-bold text-sky-300">점수</div>
+          <div id="finalScore" class="font-game text-2xl text-white tabular-nums mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-950/60 border border-amber-400/25 rounded-2xl p-3">
+          <div class="text-[11px] font-bold text-amber-300">코인</div>
+          <div id="finalCoins" class="font-game text-2xl text-amber-300 tabular-nums mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-950/60 border border-yellow-400/25 rounded-2xl p-3">
+          <div class="text-[11px] font-bold text-yellow-300">최고</div>
+          <div id="finalBest" class="font-game text-2xl text-yellow-300 tabular-nums mt-0.5">0</div>
+        </div>
+      </div>
+
+      <button id="retryBtn" class="arcade-btn w-full py-3.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 text-white font-title text-2xl tracking-wider border-2 border-emerald-200">
+        다시 하기
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ==========================================
+      // 1. 캔버스 및 기본 상수 설정
+      // ==========================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const BEST_SCORE_KEY = 'subway_rush_best_score_v1';
+
+      // 월드 좌표계 상수 (가상 3D 공간)
+      // x: 레인 위치 (-1: 왼쪽, 0: 중앙, 1: 오른쪽)
+      // y: 높이 (0: 지면, 양수: 위쪽)
+      // z: 깊이 (0: 플레이어 위치, 큰 값: 먼 지평선)
+      const WORLD_MAX_Z = 180;          // 시야 거리
+      const LANE_WIDTH_WORLD = 3.2;     // 월드 상 레인 간격
+      const CAMERA_HEIGHT = 4.6;        // 카메라 높이
+      const CAMERA_Z = -6.5;            // 카메라 Z 위치 (플레이어 뒤)
+      const BASE_SPEED = 42;            // 시작 속도
+      const MAX_SPEED = 92;             // 최대 속도
+
+      let vw = window.innerWidth;
+      let vh = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resize() {
+        vw = window.innerWidth;
+        vh = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = vw * dpr;
+        canvas.height = vh * dpr;
+        canvas.style.width = vw + 'px';
+        canvas.style.height = vh + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      // 원근 투영 함수 (월드 좌표 -> 화면 좌표)
+      function project(wx, wy, wz) {
+        const dz = wz - CAMERA_Z;
+        if (dz <= 0.2) return null;
+
+        const fov = Math.min(vw, vh) * 0.92;
+        const horizonY = vh * 0.31;
+        const scale = fov / dz;
+
+        return {
+          x: vw * 0.5 + wx * scale,
+          y: horizonY + (CAMERA_HEIGHT - wy) * scale,
+          scale,
+          dz
+        };
+      }
+
+      // ==========================================
+      // 2. Web Audio API 효과음 매니저
+      // ==========================================
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+        }
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        }
+        toggle() {
+          this.enabled = !this.enabled;
+          return this.enabled;
+        }
+        tone(freq, dur, type = 'sine', vol = 0.12, endFreq = null, delay = 0) {
+          if (!this.enabled) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const start = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, start);
+          if (endFreq !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + dur);
+          }
+          gain.gain.setValueAtTime(vol, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + dur);
+        }
+        coin() {
+          this.tone(980, 0.08, 'sine', 0.1, 1320);
+          this.tone(1320, 0.12, 'triangle', 0.08, 1760, 0.05);
+        }
+        jump() {
+          this.tone(260, 0.16, 'triangle', 0.13, 620);
+        }
+        slide() {
+          this.tone(360, 0.14, 'sawtooth', 0.06, 120);
+        }
+        lane() {
+          this.tone(240, 0.06, 'sine', 0.07, 320);
+        }
+        powerup() {
+          [523, 659, 784, 1046].forEach((f, i) => {
+            this.tone(f, 0.14, 'triangle', 0.11, f * 1.04, i * 0.055);
+          });
+        }
+        shieldBreak() {
+          this.tone(480, 0.18, 'square', 0.1, 140);
+          this.tone(720, 0.14, 'sawtooth', 0.08, 220, 0.04);
+        }
+        crash() {
+          this.tone(170, 0.32, 'sawtooth', 0.18, 45);
+          this.tone(110, 0.38, 'square', 0.12, 35, 0.03);
+        }
+      }
+      const sfx = new SoundFX();
+
+      // ==========================================
+      // 3. DOM 요소 참조
+      // ==========================================
+      const hudEl = document.getElementById('hud');
+      const scoreDisplay = document.getElementById('scoreDisplay');
+      const coinDisplay = document.getElementById('coinDisplay');
+      const bestHudDisplay = document.getElementById('bestHudDisplay');
+      const startBestDisplay = document.getElementById('startBestDisplay');
+      const startOverlay = document.getElementById('startOverlay');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const newRecordBadge = document.getElementById('newRecordBadge');
+      const finalScoreEl = document.getElementById('finalScore');
+      const finalCoinsEl = document.getElementById('finalCoins');
+      const finalBestEl = document.getElementById('finalBest');
+
+      const magnetGauge = document.getElementById('magnetGauge');
+      const magnetBarFill = document.getElementById('magnetBarFill');
+      const shieldGauge = document.getElementById('shieldGauge');
+      const shieldBarFill = document.getElementById('shieldBarFill');
+
+      const startBtn = document.getElementById('startBtn');
+      const retryBtn = document.getElementById('retryBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const resumeBtn = document.getElementById('resumeBtn');
+      const pauseRestartBtn = document.getElementById('pauseRestartBtn');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const playSmallIcon = document.getElementById('playSmallIcon');
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+      const soundOnIcon = document.getElementById('soundOnIcon');
+      const soundOffIcon = document.getElementById('soundOffIcon');
+
+      // ==========================================
+      // 4. 게임 상태 변수
+      // ==========================================
+      let gameState = 'START'; // 'START' | 'PLAYING' | 'PAUSED' | 'GAMEOVER'
+      let score = 0;
+      let distance = 0;
+      let coins = 0;
+      let bestScore = parseInt(localStorage.getItem(BEST_SCORE_KEY) || '0', 10) || 0;
+      let speed = BASE_SPEED;
+      let timeElapsed = 0;
+      let screenShake = 0;
+      let hitFlash = 0;
+
+      // 플레이어 상태
+      const player = {
+        lane: 0,           // 목표 레인: -1, 0, 1
+        x: 0,              // 현재 부드럽게 보간된 월드 X
+        y: 0,              // 높이 (점프)
+        vy: 0,             // 수직 속도
+        isJumping: false,
+        slideTimer: 0,     // 슬라이딩 남은 시간
+        runCycle: 0,       // 달리기 애니메이션 위상
+        magnetTimer: 0,    // 자석 파워업 남은 시간
+        magnetMax: 9.0,
+        shieldTimer: 0,    // 쉴드 파워업 남은 시간
+        shieldMax: 12.0,
+        invulnTimer: 0     // 쉴드 깨진 후 짧은 무적
+      };
+
+      // 월드 오브젝트 배열
+      let obstacles = [];   // 열차, 낮은 바리케이드, 높은 바리케이드
+      let pickups = [];     // 코인, 자석, 쉴드
+      let props = [];       // 배경 나무, 가로등, 빌딩
+      let particles = [];   // 파티클
+      let spawnTimer = 0;
+      let propTimer = 0;
+      let trackOffset = 0;
+
+      // 초기 최고 점수 UI 표시
+      startBestDisplay.textContent = bestScore.toLocaleString();
+      bestHudDisplay.textContent = bestScore.toLocaleString();
+
+      // ==========================================
+      // 5. 배경 오브젝트(나무, 가로등, 빌딩) 초기화
+      // ==========================================
+      function spawnSideProp(z) {
+        [-1, 1].forEach((side) => {
+          const baseX = side * 6.8;
+          // 가로등
+          if (Math.random() < 0.7) {
+            props.push({ type: 'lamp', side, x: side * 5.7, z });
+          }
+          // 나무
+          if (Math.random() < 0.65) {
+            props.push({
+              type: 'tree',
+              side,
+              x: baseX + side * (1.2 + Math.random() * 2.5),
+              z: z + Math.random() * 4,
+              scale: 0.85 + Math.random() * 0.45
+            });
+          }
+          // 도시 빌딩
+          const buildingColors = ['#60a5fa', '#818cf8', '#f472b6', '#fbbf24', '#34d399', '#94a3b8'];
+          props.push({
+            type: 'building',
+            side,
+            x: side * (13.5 + Math.random() * 4),
+            z: z + Math.random() * 5,
+            width: 5.5 + Math.random() * 4,
+            height: 11 + Math.random() * 16,
+            color: buildingColors[Math.floor(Math.random() * buildingColors.length)]
+          });
+        });
+      }
+
+      function initProps() {
+        props = [];
+        for (let z = 0; z <= WORLD_MAX_Z; z += 18) {
+          spawnSideProp(z);
+        }
+      }
+
+      // ==========================================
+      // 6. 장애물 / 코인 / 파워업 패턴 생성
+      // ==========================================
+      function spawnPattern() {
+        const zStart = WORLD_MAX_Z;
+        const lanes = [-1, 0, 1];
+        const trainColors = [
+          { front: '#ef4444', side: '#b91c1c', roof: '#fca5a5', stripe: '#fef08a' }, // 레드
+          { front: '#3b82f6', side: '#1d4ed8', roof: '#93c5fd', stripe: '#ffffff' }, // 블루
+          { front: '#10b981', side: '#047857', roof: '#6ee7b7', stripe: '#fde047' }, // 그린
+          { front: '#f59e0b', side: '#b45309', roof: '#fcd34d', stripe: '#ffffff' }  // 오렌지
+        ];
+
+        const patternRoll = Math.random();
+
+        // 최소 1개의 열린 레인을 보장하는 패턴들
+        if (patternRoll < 0.28) {
+          // 패턴 1: 2개 레인에 정지 열차, 1개 레인에 코인 라인
+          const shuffled = lanes.slice().sort(() => Math.random() - 0.5);
+          const openLane = shuffled[0];
+          const trainLen = 14 + Math.random() * 8;
+          [shuffled[1], shuffled[2]].forEach((lane) => {
+            const color = trainColors[Math.floor(Math.random() * trainColors.length)];
+            obstacles.push({
+              type: 'train',
+              lane,
+              z: zStart,
+              length: trainLen,
+              height: 4.1,
+              speed: 0,
+              color
+            });
+          });
+          spawnCoinLine(openLane, zStart - 2, 5, 3.2, 0.8);
+        } else if (patternRoll < 0.52) {
+          // 패턴 2: 다가오는 열차 + 낮은 바리케이드
+          const shuffled = lanes.slice().sort(() => Math.random() - 0.5);
+          const color = trainColors[Math.floor(Math.random() * trainColors.length)];
+          obstacles.push({
+            type: 'train',
+            lane: shuffled[0],
+            z: zStart + 10,
+            length: 14,
+            height: 4.1,
+            speed: 18 + Math.random() * 14, // 플레이어 쪽으로 다가옴!
+            color
+          });
+          obstacles.push({
+            type: 'low_barrier',
+            lane: shuffled[1],
+            z: zStart,
+            length: 1.0,
+            height: 1.5
+          });
+          spawnCoinArc(shuffled[1], zStart, 5);
+          spawnCoinLine(shuffled[2], zStart, 4, 3.4, 0.8);
+        } else if (patternRoll < 0.74) {
+          // 패턴 3: 높은 바리케이드 (슬라이딩으로 통과) + 코인
+          const shuffled = lanes.slice().sort(() => Math.random() - 0.5);
+          obstacles.push({
+            type: 'high_barrier',
+            lane: shuffled[0],
+            z: zStart,
+            length: 1.0,
+            height: 4.2,
+            clearance: 1.75
+          });
+          obstacles.push({
+            type: 'high_barrier',
+            lane: shuffled[1],
+            z: zStart,
+            length: 1.0,
+            height: 4.2,
+            clearance: 1.75
+          });
+          spawnCoinLine(shuffled[0], zStart - 3, 4, 3.2, 0.65);
+        } else {
+          // 패턴 4: 낮은 바리케이드 2개 + 열차 1개 조합
+          const shuffled = lanes.slice().sort(() => Math.random() - 0.5);
+          obstacles.push({
+            type: 'low_barrier',
+            lane: shuffled[0],
+            z: zStart,
+            length: 1.0,
+            height: 1.5
+          });
+          spawnCoinArc(shuffled[0], zStart, 5);
+          obstacles.push({
+            type: 'low_barrier',
+            lane: shuffled[1],
+            z: zStart,
+            length: 1.0,
+            height: 1.5
+          });
+          const color = trainColors[Math.floor(Math.random() * trainColors.length)];
+          obstacles.push({
+            type: 'train',
+            lane: shuffled[2],
+            z: zStart + 4,
+            length: 14,
+            height: 4.1,
+            speed: 0,
+            color
+          });
+        }
+
+        // 일정 확률로 파워업 아이템 (자석 or 쉴드) 스폰
+        if (Math.random() < 0.22) {
+          const pLane = lanes[Math.floor(Math.random() * lanes.length)];
+          const pType = Math.random() < 0.5 ? 'magnet' : 'shield';
+          pickups.push({
+            type: pType,
+            lane: pLane,
+            x: pLane * LANE_WIDTH_WORLD,
+            y: 1.25,
+            z: zStart - 10,
+            rot: 0
+          });
+        }
+      }
+
+      function spawnCoinLine(lane, zStart, count, spacing, y) {
+        for (let i = 0; i < count; i++) {
+          pickups.push({
+            type: 'coin',
+            lane,
+            x: lane * LANE_WIDTH_WORLD,
+            y,
+            z: zStart + i * spacing,
+            rot: i * 0.4
+          });
+        }
+      }
+
+      function spawnCoinArc(lane, zCenter, count) {
+        const half = (count - 1) / 2;
+        for (let i = 0; i < count; i++) {
+          const t = (i - half) / half; // -1 ~ 1
+          const y = 0.8 + (1 - t * t) * 2.4;
+          pickups.push({
+            type: 'coin',
+            lane,
+            x: lane * LANE_WIDTH_WORLD,
+            y,
+            z: zCenter + (i - half) * 2.8,
+            rot: i * 0.4
+          });
+        }
+      }
+
+      // ==========================================
+      // 7. 파티클 생성 & 업데이트
+      // ==========================================
+      function emitParticles(x, y, z, color, count = 12, speedScale = 1) {
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x,
+            y,
+            z,
+            vx: (Math.random() - 0.5) * 9 * speedScale,
+            vy: (Math.random() * 7 + 2) * speedScale,
+            vz: (Math.random() - 0.5) * 6,
+            size: 0.2 + Math.random() * 0.28,
+            color,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8
+          });
+        }
+      }
+
+      // ==========================================
+      // 8. 조작 처리 (키보드 + 터치/마우스 스와이프)
+      // ==========================================
+      function moveLeft() {
+        if (gameState !== 'PLAYING') return;
+        if (player.lane > -1) {
+          player.lane -= 1;
+          sfx.lane();
+        }
+      }
+
+      function moveRight() {
+        if (gameState !== 'PLAYING') return;
+        if (player.lane < 1) {
+          player.lane += 1;
+          sfx.lane();
+        }
+      }
+
+      function jump() {
+        if (gameState !== 'PLAYING') return;
+        if (!player.isJumping) {
+          player.isJumping = true;
+          player.vy = 18.5;
+          player.slideTimer = 0;
+          sfx.jump();
+          emitParticles(player.x, 0.1, 0, '#e2e8f0', 6, 0.5);
+        }
+      }
+
+      function slide() {
+        if (gameState !== 'PLAYING') return;
+        if (player.isJumping) {
+          // 공중에서 빠르게 내려찍기(패스트 폴) + 슬라이딩
+          player.vy = -26;
+        }
+        player.slideTimer = 0.72;
+        sfx.slide();
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+          e.preventDefault();
+        }
+        if (gameState === 'START' && (e.code === 'Space' || e.code === 'Enter')) {
+          startGame();
+          return;
+        }
+        if (e.code === 'Escape' || e.code === 'KeyP') {
+          if (gameState === 'PLAYING' || gameState === 'PAUSED') togglePause();
+          return;
+        }
+        if (gameState !== 'PLAYING') return;
+
+        switch (e.code) {
+          case 'ArrowLeft':
+          case 'KeyA':
+            moveLeft();
+            break;
+          case 'ArrowRight':
+          case 'KeyD':
+            moveRight();
+            break;
+          case 'ArrowUp':
+          case 'KeyW':
+          case 'Space':
+            jump();
+            break;
+          case 'ArrowDown':
+          case 'KeyS':
+            slide();
+            break;
+        }
+      });
+
+      // 스와이프(터치 & 마우스) 처리
+      let swipeStartX = 0;
+      let swipeStartY = 0;
+      let swipeActive = false;
+
+      function onSwipeStart(x, y) {
+        swipeStartX = x;
+        swipeStartY = y;
+        swipeActive = true;
+      }
+
+      function onSwipeMove(x, y) {
+        if (!swipeActive || gameState !== 'PLAYING') return;
+        const dx = x - swipeStartX;
+        const dy = y - swipeStartY;
+        const threshold = 32;
+
+        if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+          if (Math.abs(dx) > Math.abs(dy)) {
+            if (dx > 0) moveRight();
+            else moveLeft();
+          } else {
+            if (dy < 0) jump();
+            else slide();
+          }
+          swipeActive = false;
+        }
+      }
+
+      function onSwipeEnd() {
+        swipeActive = false;
+      }
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) onSwipeStart(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) {
+          e.preventDefault();
+          onSwipeMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+      canvas.addEventListener('touchend', onSwipeEnd);
+
+      canvas.addEventListener('mousedown', (e) => onSwipeStart(e.clientX, e.clientY));
+      window.addEventListener('mousemove', (e) => onSwipeMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onSwipeEnd);
+
+      // 버튼 이벤트
+      startBtn.addEventListener('click', startGame);
+      retryBtn.addEventListener('click', startGame);
+      pauseBtn.addEventListener('click', togglePause);
+      resumeBtn.addEventListener('click', togglePause);
+      pauseRestartBtn.addEventListener('click', startGame);
+      soundToggleBtn.addEventListener('click', () => {
+        const on = sfx.toggle();
+        soundOnIcon.classList.toggle('hidden', !on);
+        soundOffIcon.classList.toggle('hidden', on);
+      });
+
+      // ==========================================
+      // 9. 게임 흐름 제어
+      // ==========================================
+      function resetWorld() {
+        score = 0;
+        distance = 0;
+        coins = 0;
+        speed = BASE_SPEED;
+        timeElapsed = 0;
+        screenShake = 0;
+        hitFlash = 0;
+
+        player.lane = 0;
+        player.x = 0;
+        player.y = 0;
+        player.vy = 0;
+        player.isJumping = false;
+        player.slideTimer = 0;
+        player.runCycle = 0;
+        player.magnetTimer = 0;
+        player.shieldTimer = 0;
+        player.invulnTimer = 0;
+
+        obstacles = [];
+        pickups = [];
+        particles = [];
+        spawnTimer = 0.8;
+        propTimer = 0;
+        trackOffset = 0;
+        initProps();
+        updateHUD();
+      }
+
+      function startGame() {
+        sfx.init();
+        resetWorld();
+        gameState = 'PLAYING';
+        startOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        gameOverOverlay.classList.remove('flex');
+        pauseOverlay.classList.add('hidden');
+        pauseOverlay.classList.remove('flex');
+        pauseIcon.classList.remove('hidden');
+        playSmallIcon.classList.add('hidden');
+        hudEl.classList.remove('opacity-0');
+      }
+
+      function togglePause() {
+        if (gameState === 'PLAYING') {
+          gameState = 'PAUSED';
+          pauseOverlay.classList.remove('hidden');
+          pauseOverlay.classList.add('flex');
+          pauseIcon.classList.add('hidden');
+          playSmallIcon.classList.remove('hidden');
+        } else if (gameState === 'PAUSED') {
+          gameState = 'PLAYING';
+          pauseOverlay.classList.add('hidden');
+          pauseOverlay.classList.remove('flex');
+          pauseIcon.classList.remove('hidden');
+          playSmallIcon.classList.add('hidden');
+          lastTime = performance.now();
+        }
+      }
+
+      function triggerGameOver() {
+        gameState = 'GAMEOVER';
+        sfx.crash();
+        screenShake = 18;
+        hitFlash = 0.7;
+        emitParticles(player.x, player.y + 1.2, 0, '#ef4444', 28, 1.4);
+
+        const finalScoreVal = Math.floor(score);
+        let isNewRecord = false;
+        if (finalScoreVal > bestScore) {
+          bestScore = finalScoreVal;
+          localStorage.setItem(BEST_SCORE_KEY, String(bestScore));
+          isNewRecord = true;
+        }
+
+        finalScoreEl.textContent = finalScoreVal.toLocaleString();
+        finalCoinsEl.textContent = coins.toLocaleString();
+        finalBestEl.textContent = bestScore.toLocaleString();
+        bestHudDisplay.textContent = bestScore.toLocaleString();
+        startBestDisplay.textContent = bestScore.toLocaleString();
+        newRecordBadge.classList.toggle('hidden', !isNewRecord);
+
+        setTimeout(() => {
+          gameOverOverlay.classList.remove('hidden');
+          gameOverOverlay.classList.add('flex');
+        }, 420);
+      }
+
+      function updateHUD() {
+        scoreDisplay.textContent = Math.floor(score).toLocaleString();
+        coinDisplay.textContent = coins.toLocaleString();
+
+        if (player.magnetTimer > 0) {
+          magnetGauge.classList.remove('hidden');
+          magnetBarFill.style.width = `${Math.max(0, (player.magnetTimer / player.magnetMax) * 100)}%`;
+        } else {
+          magnetGauge.classList.add('hidden');
+        }
+
+        if (player.shieldTimer > 0) {
+          shieldGauge.classList.remove('hidden');
+          shieldBarFill.style.width = `${Math.max(0, (player.shieldTimer / player.shieldMax) * 100)}%`;
+        } else {
+          shieldGauge.classList.add('hidden');
+        }
+      }
+
+      // ==========================================
+      // 10. 게임 로직 업데이트
+      // ==========================================
+      function update(dt) {
+        if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 42);
+        if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt * 2.2);
+
+        if (gameState === 'START') {
+          trackOffset = (trackOffset + 22 * dt) % 4;
+          player.runCycle += dt * 9;
+          for (let i = props.length - 1; i >= 0; i--) {
+            props[i].z -= 22 * dt;
+            if (props[i].z < -10) props[i].z += WORLD_MAX_Z + 12;
+          }
+          return;
+        }
+
+        if (gameState !== 'PLAYING') {
+          // 게임 오버 중 파티클만 계속 갱신
+          updateParticles(dt);
+          return;
+        }
+
+        timeElapsed += dt;
+        // 시간이 지날수록 속도 점진적 증가
+        speed = Math.min(MAX_SPEED, BASE_SPEED + timeElapsed * 1.15);
+        distance += speed * dt;
+        score += speed * dt * 0.45;
+        trackOffset = (trackOffset + speed * dt) % 4;
+
+        // 플레이어 레인 보간
+        const targetX = player.lane * LANE_WIDTH_WORLD;
+        player.x += (targetX - player.x) * Math.min(1, dt * 16);
+
+        // 점프 물리
+        if (player.isJumping) {
+          player.y += player.vy * dt;
+          player.vy -= 50 * dt; // 중력
+          if (player.y <= 0) {
+            player.y = 0;
+            player.vy = 0;
+            player.isJumping = false;
+            emitParticles(player.x, 0.1, 0, '#cbd5e1', 5, 0.45);
+          }
+        }
+
+        // 타이머 감소
+        if (player.slideTimer > 0) player.slideTimer = Math.max(0, player.slideTimer - dt);
+        if (player.magnetTimer > 0) player.magnetTimer = Math.max(0, player.magnetTimer - dt);
+        if (player.shieldTimer > 0) player.shieldTimer = Math.max(0, player.shieldTimer - dt);
+        if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+
+        // 달리기 애니메이션
+        player.runCycle += dt * (speed * 0.34);
+
+        // 장애물 패턴 스폰
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnPattern();
+          const interval = Math.max(0.78, 1.55 - (speed - BASE_SPEED) * 0.015);
+          spawnTimer = interval;
+        }
+
+        // 배경 소품 이동 및 재생성
+        propTimer -= dt;
+        if (propTimer <= 0) {
+          spawnSideProp(WORLD_MAX_Z);
+          propTimer = 18 / speed;
+        }
+        for (let i = props.length - 1; i >= 0; i--) {
+          props[i].z -= speed * dt;
+          if (props[i].z < -12) props.splice(i, 1);
+        }
+
+        // 플레이어 충돌 박스 높이
+        const isSliding = player.slideTimer > 0 && !player.isJumping;
+        const playerBottom = player.y;
+        const playerTop = player.y + (isSliding ? 1.15 : 2.7);
+        const playerHalfW = 0.72;
+
+        // 장애물 이동 & 충돌 체크
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const ob = obstacles[i];
+          ob.z -= (speed + (ob.speed || 0)) * dt;
+
+          if (ob.z + ob.length < -8) {
+            obstacles.splice(i, 1);
+            continue;
+          }
+
+          // Z축 충돌 범위
+          const hitZ = ob.z < 1.1 && ob.z + ob.length > -0.7;
+          if (hitZ && player.invulnTimer <= 0) {
+            const obX = ob.lane * LANE_WIDTH_WORLD;
+            const hitX = Math.abs(player.x - obX) < (1.05 + playerHalfW);
+
+            if (hitX) {
+              let collided = false;
+              if (ob.type === 'train') {
+                if (playerBottom < ob.height - 0.3) collided = true;
+              } else if (ob.type === 'low_barrier') {
+                if (playerBottom < ob.height - 0.15) collided = true;
+              } else if (ob.type === 'high_barrier') {
+                if (playerTop > ob.clearance) collided = true;
+              }
+
+              if (collided) {
+                if (player.shieldTimer > 0) {
+                  // 쉴드로 1회 방어!
+                  player.shieldTimer = 0;
+                  player.invulnTimer = 1.25;
+                  screenShake = 11;
+                  hitFlash = 0.35;
+                  sfx.shieldBreak();
+                  emitParticles(player.x, player.y + 1.4, 0, '#38bdf8', 22, 1.2);
+                  obstacles.splice(i, 1);
+                } else {
+                  triggerGameOver();
+                  return;
+                }
+              }
+            }
+          }
+        }
+
+        // 코인 & 파워업 이동 & 획득 체크
+        for (let i = pickups.length - 1; i >= 0; i--) {
+          const pk = pickups[i];
+          pk.z -= speed * dt;
+          pk.rot += dt * 4.5;
+
+          if (pk.z < -8) {
+            pickups.splice(i, 1);
+            continue;
+          }
+
+          // 자석 활성화 시 주변 코인 자동 흡수
+          if (pk.type === 'coin' && player.magnetTimer > 0 && pk.z < 36 && pk.z > -3) {
+            pk.x += (player.x - pk.x) * Math.min(1, dt * 13);
+            pk.y += ((player.y + 1.3) - pk.y) * Math.min(1, dt * 13);
+            pk.z -= dt * 18;
+          }
+
+          const distZ = Math.abs(pk.z);
+          const distX = Math.abs(player.x - pk.x);
+          const distY = Math.abs((player.y + (isSliding ? 0.6 : 1.25)) - pk.y);
+
+          if (distZ < 2.2 && distX < 1.55 && distY < 1.85) {
+            if (pk.type === 'coin') {
+              coins += 1;
+              score += 15;
+              sfx.coin();
+              emitParticles(pk.x, pk.y, pk.z, '#fde047', 6, 0.6);
+            } else if (pk.type === 'magnet') {
+              player.magnetTimer = player.magnetMax;
+              score += 50;
+              sfx.powerup();
+              emitParticles(pk.x, pk.y, pk.z, '#f472b6', 14, 0.9);
+            } else if (pk.type === 'shield') {
+              player.shieldTimer = player.shieldMax;
+              score += 50;
+              sfx.powerup();
+              emitParticles(pk.x, pk.y, pk.z, '#38bdf8', 14, 0.9);
+            }
+            pickups.splice(i, 1);
+          }
+        }
+
+        updateParticles(dt);
+        updateHUD();
+      }
+
+      function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.z += p.vz * dt;
+          p.vy -= 18 * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+      }
+
+      // ==========================================
+      // 11. 렌더링 (하늘, 도시, 3레인 철도, 입체 장애물, 캐릭터)
+      // ==========================================
+      function drawSkyAndHorizon() {
+        const horizonY = vh * 0.31;
+
+        // 밝고 경쾌한 낮 하늘 그라데이션
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+        skyGrad.addColorStop(0, '#0ea5e9');
+        skyGrad.addColorStop(0.55, '#38bdf8');
+        skyGrad.addColorStop(1, '#bae6fd');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, vw, horizonY + 2);
+
+        // 태양
+        const sunX = vw * 0.78;
+        const sunY = horizonY * 0.38;
+        const sunGrad = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 72);
+        sunGrad.addColorStop(0, '#fef9c3');
+        sunGrad.addColorStop(0.35, 'rgba(254, 240, 138, 0.75)');
+        sunGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 72, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 구름
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        const cloudPositions = [
+          [0.18, 0.28, 36],
+          [0.44, 0.22, 46],
+          [0.65, 0.44, 30],
+          [0.86, 0.56, 38]
+        ];
+        cloudPositions.forEach(([cx, cy, r]) => {
+          const x = vw * cx + Math.sin(timeElapsed * 0.2 + r) * 14;
+          const y = horizonY * cy;
+          ctx.beginPath();
+          ctx.arc(x, y, r * 0.65, 0, Math.PI * 2);
+          ctx.arc(x + r * 0.5, y - r * 0.15, r * 0.5, 0, Math.PI * 2);
+          ctx.arc(x + r * 0.95, y, r * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 원경 실루엣 산/도시 스카이라인
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.moveTo(0, horizonY);
+        const peaks = [0, 0.12, 0.22, 0.35, 0.48, 0.62, 0.76, 0.9, 1];
+        const heights = [28, 52, 34, 64, 38, 56, 32, 48, 26];
+        peaks.forEach((p, idx) => {
+          ctx.lineTo(vw * p, horizonY - heights[idx]);
+        });
+        ctx.lineTo(vw, horizonY);
+        ctx.closePath();
+        ctx.fill();
+
+        // 지면(잔디/도시 바닥)
+        const groundGrad = ctx.createLinearGradient(0, horizonY, 0, vh);
+        groundGrad.addColorStop(0, '#4ade80');
+        groundGrad.addColorStop(0.35, '#22c55e');
+        groundGrad.addColorStop(1, '#15803d');
+        ctx.fillStyle = groundGrad;
+        ctx.fillRect(0, horizonY, vw, vh - horizonY);
+      }
+
+      function drawTracks() {
+        const zNear = -4;
+        const zFar = WORLD_MAX_Z;
+
+        // 전체 철도 자갈길 바닥
+        const leftNear = project(-5.2, 0, zNear);
+        const rightNear = project(5.2, 0, zNear);
+        const leftFar = project(-5.2, 0, zFar);
+        const rightFar = project(5.2, 0, zFar);
+
+        if (leftNear && rightNear && leftFar && rightFar) {
+          const roadGrad = ctx.createLinearGradient(0, leftFar.y, 0, leftNear.y);
+          roadGrad.addColorStop(0, '#64748b');
+          roadGrad.addColorStop(0.4, '#475569');
+          roadGrad.addColorStop(1, '#334155');
+          ctx.fillStyle = roadGrad;
+          ctx.beginPath();
+          ctx.moveTo(leftNear.x, leftNear.y);
+          ctx.lineTo(rightNear.x, rightNear.y);
+          ctx.lineTo(rightFar.x, rightFar.y);
+          ctx.lineTo(leftFar.x, leftFar.y);
+          ctx.closePath();
+          ctx.fill();
+
+          // 양옆 콘크리트 연석
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(leftNear.x, leftNear.y);
+          ctx.lineTo(leftFar.x, leftFar.y);
+          ctx.moveTo(rightNear.x, rightNear.y);
+          ctx.lineTo(rightFar.x, rightFar.y);
+          ctx.stroke();
+        }
+
+        // 각 레인의 침목 (나무 막대)
+        const spacing = 4;
+        for (let z = zFar - (zFar % spacing) - trackOffset; z >= zNear; z -= spacing) {
+          [-1, 0, 1].forEach((lane) => {
+            const cx = lane * LANE_WIDTH_WORLD;
+            const p1 = project(cx - 1.15, 0.02, z);
+            const p2 = project(cx + 1.15, 0.02, z);
+            const p3 = project(cx + 1.15, 0.02, z + 0.55);
+            const p4 = project(cx - 1.15, 0.02, z + 0.55);
+            if (!p1 || !p2 || !p3 || !p4) return;
+            ctx.fillStyle = '#78350f';
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.lineTo(p3.x, p3.y);
+            ctx.lineTo(p4.x, p4.y);
+            ctx.closePath();
+            ctx.fill();
+          });
+        }
+
+        // 3개 레인 강철 선로(레일)
+        [-1, 0, 1].forEach((lane) => {
+          const cx = lane * LANE_WIDTH_WORLD;
+          [-0.88, 0.88].forEach((offset) => {
+            const pNear = project(cx + offset, 0.05, zNear);
+            const pFar = project(cx + offset, 0.05, zFar);
+            if (!pNear || !pFar) return;
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.moveTo(pNear.x, pNear.y);
+            ctx.lineTo(pFar.x, pFar.y);
+            ctx.stroke();
+          });
+        });
+      }
+
+      // 3D 박스 그리기 헬퍼
+      function drawProp(prop) {
+        const p = project(prop.x, 0, prop.z);
+        if (!p) return;
+
+        if (prop.type === 'lamp') {
+          const top = project(prop.x, 6.2, prop.z);
+          if (!top) return;
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = Math.max(1.5, 0.22 * p.scale);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(top.x, top.y);
+          ctx.stroke();
+
+          // 램프 머리
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(top.x, top.y, Math.max(2, 0.35 * top.scale), 0, Math.PI * 2);
+          ctx.fill();
+        } else if (prop.type === 'tree') {
+          const trunkTop = project(prop.x, 2.2 * prop.scale, prop.z);
+          if (!trunkTop) return;
+          ctx.strokeStyle = '#713f12';
+          ctx.lineWidth = Math.max(2, 0.55 * p.scale);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(trunkTop.x, trunkTop.y);
+          ctx.stroke();
+
+          ctx.fillStyle = '#16a34a';
+          ctx.beginPath();
+          ctx.arc(trunkTop.x, trunkTop.y - 0.6 * trunkTop.scale, Math.max(3, 1.8 * prop.scale * trunkTop.scale), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#4ade80';
+          ctx.beginPath();
+          ctx.arc(trunkTop.x - 0.3 * trunkTop.scale, trunkTop.y - 1.1 * trunkTop.scale, Math.max(2, 1.1 * prop.scale * trunkTop.scale), 0, Math.PI * 2);
+          ctx.fill();
+        } else if (prop.type === 'building') {
+          const w = prop.width * p.scale;
+          const h = prop.height * p.scale;
+          ctx.fillStyle = prop.color;
+          ctx.fillRect(p.x - w / 2, p.y - h, w, h);
+
+          // 창문 패턴
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+          const cols = 3;
+          const rows = 5;
+          const ww = w * 0.18;
+          const wh = h * 0.08;
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const wx = p.x - w * 0.36 + c * w * 0.27;
+              const wy = p.y - h * 0.9 + r * h * 0.16;
+              ctx.fillRect(wx, wy, ww, wh);
+            }
+          }
+        }
+      }
+
+      function drawTrain(ob) {
+        const halfW = 1.26;
+        const cx = ob.lane * LANE_WIDTH_WORLD;
+        const zFront = Math.max(CAMERA_Z + 0.5, ob.z);
+        const zBack = ob.z + ob.length;
+        if (zBack <= CAMERA_Z + 0.5) return;
+
+        const fl = project(cx - halfW, 0, zFront);
+        const fr = project(cx + halfW, 0, zFront);
+        const flt = project(cx - halfW, ob.height, zFront);
+        const frt = project(cx + halfW, ob.height, zFront);
+
+        const bl = project(cx - halfW, 0, zBack);
+        const br = project(cx + halfW, 0, zBack);
+        const blt = project(cx - halfW, ob.height, zBack);
+        const brt = project(cx + halfW, ob.height, zBack);
+
+        if (!fl || !fr || !flt || !frt || !bl || !br || !blt || !brt) return;
+
+        // 옆면 그리기 (원근에 따라 보이는 면만)
+        ctx.fillStyle = ob.color.side;
+        if (ob.lane >= 0) {
+          ctx.beginPath();
+          ctx.moveTo(fl.x, fl.y);
+          ctx.lineTo(bl.x, bl.y);
+          ctx.lineTo(blt.x, blt.y);
+          ctx.lineTo(flt.x, flt.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        if (ob.lane <= 0) {
+          ctx.beginPath();
+          ctx.moveTo(fr.x, fr.y);
+          ctx.lineTo(br.x, br.y);
+          ctx.lineTo(brt.x, brt.y);
+          ctx.lineTo(frt.x, frt.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 지붕
+        ctx.fillStyle = ob.color.roof;
+        ctx.beginPath();
+        ctx.moveTo(flt.x, flt.y);
+        ctx.lineTo(frt.x, frt.y);
+        ctx.lineTo(brt.x, brt.y);
+        ctx.lineTo(blt.x, blt.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // 앞면
+        const fw = fr.x - fl.x;
+        const fh = fl.y - flt.y;
+        ctx.fillStyle = ob.color.front;
+        ctx.beginPath();
+        ctx.roundRect(fl.x, flt.y, fw, fh, Math.max(2, fw * 0.08));
+        ctx.fill();
+
+        // 앞유리
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.roundRect(fl.x + fw * 0.12, flt.y + fh * 0.16, fw * 0.76, fh * 0.3, Math.max(2, fw * 0.05));
+        ctx.fill();
+
+        // 앞유리 반사광
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.beginPath();
+        ctx.moveTo(fl.x + fw * 0.18, flt.y + fh * 0.44);
+        ctx.lineTo(fl.x + fw * 0.42, flt.y + fh * 0.18);
+        ctx.lineTo(fl.x + fw * 0.56, flt.y + fh * 0.18);
+        ctx.lineTo(fl.x + fw * 0.32, flt.y + fh * 0.44);
+        ctx.closePath();
+        ctx.fill();
+
+        // 포인트 스트라이프
+        ctx.fillStyle = ob.color.stripe;
+        ctx.fillRect(fl.x, flt.y + fh * 0.58, fw, fh * 0.11);
+
+        // 헤드라이트
+        ctx.fillStyle = ob.speed > 0 ? '#fef08a' : '#e2e8f0';
+        const lr = Math.max(2, fw * 0.1);
+        ctx.beginPath();
+        ctx.arc(fl.x + fw * 0.22, flt.y + fh * 0.8, lr, 0, Math.PI * 2);
+        ctx.arc(fl.x + fw * 0.78, flt.y + fh * 0.8, lr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawLowBarrier(ob) {
+        const cx = ob.lane * LANE_WIDTH_WORLD;
+        const fl = project(cx - 1.25, 0, ob.z);
+        const fr = project(cx + 1.25, 0, ob.z);
+        const flt = project(cx - 1.25, ob.height, ob.z);
+        if (!fl || !fr || !flt) return;
+
+        const w = fr.x - fl.x;
+        const h = fl.y - flt.y;
+
+        // 기둥
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(fl.x + w * 0.08, flt.y, w * 0.12, h);
+        ctx.fillRect(fr.x - w * 0.2, flt.y, w * 0.12, h);
+
+        // 경고 줄무늬 판
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.roundRect(fl.x, flt.y, w, h * 0.58, 4);
+        ctx.fill();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(fl.x + w * 0.12, flt.y + h * 0.1, w * 0.18, h * 0.38);
+        ctx.fillRect(fl.x + w * 0.44, flt.y + h * 0.1, w * 0.18, h * 0.38);
+        ctx.fillRect(fl.x + w * 0.74, flt.y + h * 0.1, w * 0.16, h * 0.38);
+      }
+
+      function drawHighBarrier(ob) {
+        const cx = ob.lane * LANE_WIDTH_WORLD;
+        const fl = project(cx - 1.3, 0, ob.z);
+        const fr = project(cx + 1.3, 0, ob.z);
+        const fClear = project(cx - 1.3, ob.clearance, ob.z);
+        const fTop = project(cx - 1.3, ob.height, ob.z);
+        if (!fl || !fr || !fClear || !fTop) return;
+
+        const w = fr.x - fl.x;
+        const totalH = fl.y - fTop.y;
+        const boardH = fClear.y - fTop.y;
+
+        // 양쪽 기둥
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(fl.x, fTop.y, w * 0.1, totalH);
+        ctx.fillRect(fr.x - w * 0.1, fTop.y, w * 0.1, totalH);
+
+        // 상단 오버헤드 표지판
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath();
+        ctx.roundRect(fl.x, fTop.y, w, boardH, 4);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(fl.x + w * 0.08, fTop.y + boardH * 0.18, w * 0.84, boardH * 0.2);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(fl.x + w * 0.18, fTop.y + boardH * 0.56, w * 0.64, boardH * 0.22);
+      }
+
+      function drawPickup(pk) {
+        const bob = Math.sin(timeElapsed * 5 + pk.rot) * 0.18;
+        const p = project(pk.x, pk.y + bob, pk.z);
+        if (!p) return;
+
+        const r = Math.max(4, 0.52 * p.scale);
+
+        // 그림자
+        const sh = project(pk.x, 0.04, pk.z);
+        if (sh) {
+          ctx.fillStyle = 'rgba(0,0,0,0.28)';
+          ctx.beginPath();
+          ctx.ellipse(sh.x, sh.y, r * 0.75, r * 0.28, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (pk.type === 'coin') {
+          const sx = Math.max(0.25, Math.abs(Math.cos(pk.rot)));
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.scale(sx, 1);
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.76, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (pk.type === 'magnet') {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.fillStyle = 'rgba(244, 114, 182, 0.35)';
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ec4899';
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.05, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = `bold ${Math.max(10, Math.floor(r * 1.25))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🧲', 0, 1);
+          ctx.restore();
+        } else if (pk.type === 'shield') {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0284c7';
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.05, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = `bold ${Math.max(10, Math.floor(r * 1.25))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🛡️', 0, 1);
+          ctx.restore();
+        }
+      }
+
+      function drawPlayer() {
+        const ground = project(player.x, 0, 0);
+        const base = project(player.x, player.y, 0);
+        if (!ground || !base) return;
+
+        // 무적 깜빡임
+        if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.45;
+        } else {
+          ctx.save();
+        }
+
+        // 그림자 (높이에 따라 작아짐)
+        const shadowScale = Math.max(0.35, 1 - player.y * 0.14);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(ground.x, ground.y, 0.92 * ground.scale * shadowScale, 0.32 * ground.scale * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const isSliding = player.slideTimer > 0 && !player.isJumping;
+        const s = base.scale * 0.95;
+        const swing = Math.sin(player.runCycle);
+
+        ctx.translate(base.x, base.y);
+
+        // 슬라이딩일 때 웅크림
+        if (isSliding) {
+          ctx.scale(1.12, 0.52);
+        }
+
+        // 다리 애니메이션
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(4, 0.38 * s);
+        // 왼다리
+        ctx.strokeStyle = '#1e3a8a';
+        ctx.beginPath();
+        ctx.moveTo(-0.32 * s, -1.1 * s);
+        ctx.lineTo(-0.36 * s, (-0.12 + swing * 0.38) * s);
+        ctx.stroke();
+        // 오른다리
+        ctx.strokeStyle = '#1e40af';
+        ctx.beginPath();
+        ctx.moveTo(0.32 * s, -1.1 * s);
+        ctx.lineTo(0.36 * s, (-0.12 - swing * 0.38) * s);
+        ctx.stroke();
+
+        // 몸통 (재킷)
+        ctx.fillStyle = '#0ea5e9';
+        ctx.beginPath();
+        ctx.roundRect(-0.56 * s, -2.1 * s, 1.12 * s, 1.18 * s, 0.25 * s);
+        ctx.fill();
+
+        // 백팩
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.roundRect(-0.42 * s, -1.98 * s, 0.84 * s, 0.82 * s, 0.2 * s);
+        ctx.fill();
+
+        // 팔 애니메이션
+        ctx.lineWidth = Math.max(4, 0.3 * s);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(-0.56 * s, -1.9 * s);
+        ctx.lineTo(-0.85 * s, (-1.2 - swing * 0.45) * s);
+        ctx.moveTo(0.56 * s, -1.9 * s);
+        ctx.lineTo(0.85 * s, (-1.2 + swing * 0.45) * s);
+        ctx.stroke();
+
+        // 머리 & 모자
+        ctx.fillStyle = '#fed7aa';
+        ctx.beginPath();
+        ctx.arc(0, -2.55 * s, 0.46 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(0, -2.62 * s, 0.48 * s, Math.PI, Math.PI * 2);
+        ctx.fill();
+        // 모자 챙
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-0.52 * s, -2.66 * s, 1.04 * s, 0.14 * s);
+
+        // 쉴드 버블 표시
+        if (player.shieldTimer > 0) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, -1.55 * s, 1.55 * s, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawParticles() {
+        particles.forEach((pt) => {
+          const p = project(pt.x, pt.y, pt.z);
+          if (!p) return;
+          const alpha = Math.max(0, pt.life / pt.maxLife);
+          const sz = Math.max(2, pt.size * p.scale);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+          ctx.restore();
+        });
+      }
+
+      function render() {
+        ctx.save();
+        if (screenShake > 0) {
+          const sx = (Math.random() - 0.5) * screenShake;
+          const sy = (Math.random() - 0.5) * screenShake;
+          ctx.translate(sx, sy);
+        }
+
+        drawSkyAndHorizon();
+        drawTracks();
+
+        // 원근 순서(멀리 있는 것부터) 정렬 후 배경 소품 렌더링
+        const sortedProps = props.slice().sort((a, b) => b.z - a.z);
+        sortedProps.forEach(drawProp);
+
+        // 장애물 & 아이템 통합 깊이 정렬
+        const drawables = [];
+        obstacles.forEach((ob) => drawables.push({ kind: 'ob', z: ob.z, data: ob }));
+        pickups.forEach((pk) => drawables.push({ kind: 'pk', z: pk.z, data: pk }));
+        drawables.sort((a, b) => b.z - a.z);
+
+        drawables.forEach((item) => {
+          if (item.kind === 'ob') {
+            if (item.data.type === 'train') drawTrain(item.data);
+            else if (item.data.type === 'low_barrier') drawLowBarrier(item.data);
+            else if (item.data.type === 'high_barrier') drawHighBarrier(item.data);
+          } else {
+            drawPickup(item.data);
+          }
+        });
+
+        drawPlayer();
+        drawParticles();
+
+        // 충돌 시 붉은 플래시
+        if (hitFlash > 0) {
+          ctx.fillStyle = `rgba(239, 68, 68, ${hitFlash * 0.45})`;
+          ctx.fillRect(0, 0, vw, vh);
+        }
+
+        ctx.restore();
+      }
+
+      // ==========================================
+      // 12. 메인 게임 루프
+      // ==========================================
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      initProps();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
