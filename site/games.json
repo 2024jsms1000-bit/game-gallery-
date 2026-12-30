@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T02:14:07.105Z",
+  "updatedAt": "2026-12-30T02:36:47.714Z",
   "games": [
     {
       "id": "1201",
@@ -26,6 +26,19 @@
       "size": 56205,
       "addedAt": "2026-12-30T01:56:28.200Z",
       "updatedAt": "2026-12-30T01:56:28.200Z"
+    },
+    {
+      "id": "1204",
+      "studentNo": "1204",
+      "name": "김윤아",
+      "title": "VALOR-WEB // 3D 전술 슈팅 게임",
+      "file": "1204.html",
+      "driveId": "1-SV4yMak7PoiagAkhUv01EHg-L0qsalh",
+      "sourceName": "1204 김윤아.html",
+      "hash": "4807452cc1af5012",
+      "size": 86720,
+      "addedAt": "2026-12-30T02:36:47.714Z",
+      "updatedAt": "2026-12-30T02:36:47.714Z"
     },
     {
       "id": "1205",
@@ -276,11 +289,6 @@
     }
   ],
   "rejected": [
-    {
-      "who": "1204.html",
-      "reason": "파일명에서 학번·이름을 찾지 못함",
-      "fix": "파일 이름을 내 학번으로 저장해서 다시 올려 주세요. 예) 3115.html"
-    },
     {
       "who": "monochrome.html",
       "reason": "파일명에서 학번·이름을 찾지 못함",
