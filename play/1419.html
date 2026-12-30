@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>바운스볼</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1a202c; /* Tailwind gray-900 */
+            touch-action: none; /* Prevent scroll on touch */
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .touch-btn {
+            pointer-events: auto;
+            opacity: 0.3;
+            background: white;
+            border-radius: 50%;
+            width: 80px;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            user-select: none;
+            transition: opacity 0.2s;
+        }
+        .touch-btn:active {
+            opacity: 0.6;
+        }
+        #controls {
+            position: absolute;
+            bottom: 30px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 40px;
+            box-sizing: border-box;
+            pointer-events: none;
+        }
+        @media (min-width: 768px) {
+            #controls { display: none; } /* Hide on larger screens, assuming keyboard */
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="ui-layer">
+        <div id="message" class="text-4xl md:text-6xl font-bold text-white text-center drop-shadow-lg transition-opacity duration-500">
+            바운스볼<br>
+            <span class="text-xl md:text-2xl font-normal mt-4 block text-gray-300">화면을 터치하거나 스페이스바를 눌러 시작하세요</span>
+            <span class="text-lg md:text-xl font-normal mt-2 block text-gray-400">조작: 좌/우 방향키 또는 화면 하단 버튼</span>
+        </div>
+    </div>
+
+    <div id="controls">
+        <div class="touch-btn" id="btn-left">⬅️</div>
+        <div class="touch-btn" id="btn-right">➡️</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const messageEl = document.getElementById('message');
+        const btnLeft = document.getElementById('btn-left');
+        const btnRight = document.getElementById('btn-right');
+
+        // Game State
+        let gameState = 'START'; // START, PLAYING, LEVEL_CLEAR, GAME_OVER, END
+        let currentLevelIndex = 0;
+        let scale = 1;
+
+        // Resize Canvas
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            // Base resolution 800x600, scale to fit width while maintaining playability
+            scale = Math.min(canvas.width / 800, canvas.height / 600);
+            if (scale < 0.5) scale = 0.5; // minimum scale
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Input Handling
+        const keys = { ArrowLeft: false, ArrowRight: false };
+
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.code)) keys[e.code] = true;
+            if (e.code === 'Space') handleAction();
+        });
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.code)) keys[e.code] = false;
+        });
+
+        // Touch Controls
+        function setupTouch(element, code) {
+            element.addEventListener('touchstart', (e) => { e.preventDefault(); keys[code] = true; });
+            element.addEventListener('touchend', (e) => { e.preventDefault(); keys[code] = false; });
+        }
+        setupTouch(btnLeft, 'ArrowLeft');
+        setupTouch(btnRight, 'ArrowRight');
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (gameState !== 'PLAYING') handleAction();
+        });
+        canvas.addEventListener('mousedown', (e) => {
+            if (gameState !== 'PLAYING') handleAction();
+        });
+
+        function handleAction() {
+            if (gameState === 'START' || gameState === 'GAME_OVER') {
+                startGame();
+            } else if (gameState === 'LEVEL_CLEAR') {
+                currentLevelIndex++;
+                if (currentLevelIndex >= levels.length) {
+                    gameState = 'END';
+                    showMessage("모든 레벨 클리어!<br><span class='text-xl'>축하합니다!</span>");
+                } else {
+                    loadLevel(currentLevelIndex);
+                }
+            } else if (gameState === 'END') {
+                currentLevelIndex = 0;
+                startGame();
+            }
+        }
+
+        // Camera
+        const camera = { x: 0, y: 0 };
+
+        // Constants
+        const GRAVITY = 0.4;
+        const BOUNCE_FORCE = -9;
+        const MOVE_SPEED = 5;
+        const MAX_FALL_SPEED = 12;
+
+        // Player (Ball)
+        let ball = {
+            x: 0, y: 0,
+            startX: 0, startY: 0,
+            vx: 0, vy: 0,
+            radius: 15,
+            color: '#FBBF24' // Tailwind yellow-400
+        };
+
+        // Entities arrays
+        let platforms = [];
+        let spikes = [];
+        let goal = null;
+
+        // Level Design
+        const levels = [
+            // Level 1: Basic Jumps
+            {
+                start: { x: 100, y: 300 },
+                goal: { x: 700, y: 450, w: 40, h: 40 },
+                platforms: [
+                    { x: 50, y: 400, w: 200, h: 20 },
+                    { x: 300, y: 450, w: 150, h: 20 },
+                    { x: 550, y: 500, w: 200, h: 20 }
+                ],
+                spikes: []
+            },
+            // Level 2: Introducing Spikes
+            {
+                start: { x: 100, y: 200 },
+                goal: { x: 800, y: 250, w: 40, h: 40 },
+                platforms: [
+                    { x: 50, y: 300, w: 150, h: 20 },
+                    { x: 280, y: 350, w: 100, h: 20 },
+                    { x: 450, y: 350, w: 150, h: 20 },
+                    { x: 700, y: 300, w: 200, h: 20 }
+                ],
+                spikes: [
+                    { x: 450, y: 330, w: 150, h: 20 } // Spike on top of the middle platform
+                ]
+            },
+            // Level 3: Vertical Climb
+            {
+                start: { x: 100, y: 500 },
+                goal: { x: 600, y: 100, w: 40, h: 40 },
+                platforms: [
+                    { x: 50, y: 600, w: 200, h: 20 },
+                    { x: 300, y: 500, w: 100, h: 20 },
+                    { x: 150, y: 400, w: 100, h: 20 },
+                    { x: 350, y: 300, w: 100, h: 20 },
+                    { x: 550, y: 200, w: 150, h: 20 },
+                ],
+                spikes: [
+                    { x: 0, y: 700, w: 1000, h: 50 } // Floor of spikes
+                ]
+            }
+        ];
+
+        function loadLevel(index) {
+            const level = levels[index];
+            ball.x = level.start.x;
+            ball.y = level.start.y;
+            ball.startX = level.start.x;
+            ball.startY = level.start.y;
+            ball.vx = 0;
+            ball.vy = 0;
+
+            platforms = level.platforms;
+            spikes = level.spikes;
+            goal = level.goal;
+
+            gameState = 'PLAYING';
+            hideMessage();
+        }
+
+        function startGame() {
+            currentLevelIndex = 0;
+            loadLevel(currentLevelIndex);
+        }
+
+        function restartLevel() {
+            ball.x = ball.startX;
+            ball.y = ball.startY;
+            ball.vx = 0;
+            ball.vy = 0;
+        }
+
+        function showMessage(htmlText) {
+            messageEl.innerHTML = htmlText;
+            messageEl.style.opacity = 1;
+            messageEl.style.pointerEvents = 'auto';
+        }
+
+        function hideMessage() {
+            messageEl.style.opacity = 0;
+            messageEl.style.pointerEvents = 'none';
+        }
+
+        // Collision detection (AABB vs Circle approx)
+        function checkCollision(circle, rect) {
+            // Find closest point on rect to circle center
+            let testX = circle.x;
+            let testY = circle.y;
+
+            if (circle.x < rect.x) testX = rect.x;
+            else if (circle.x > rect.x + rect.w) testX = rect.x + rect.w;
+
+            if (circle.y < rect.y) testY = rect.y;
+            else if (circle.y > rect.y + rect.h) testY = rect.y + rect.h;
+
+            let distX = circle.x - testX;
+            let distY = circle.y - testY;
+            let distance = Math.sqrt((distX*distX) + (distY*distY));
+
+            return distance <= circle.radius;
+        }
+
+        function update() {
+            if (gameState !== 'PLAYING') return;
+
+            // Horizontal Movement
+            if (keys.ArrowLeft) {
+                ball.vx = -MOVE_SPEED;
+            } else if (keys.ArrowRight) {
+                ball.vx = MOVE_SPEED;
+            } else {
+                ball.vx *= 0.8; // Friction
+            }
+
+            // Apply Gravity
+            ball.vy += GRAVITY;
+            if (ball.vy > MAX_FALL_SPEED) ball.vy = MAX_FALL_SPEED;
+
+            // Move Ball X
+            ball.x += ball.vx;
+            
+            // Boundary constraints (prevent going too far left)
+            if (ball.x - ball.radius < 0) {
+                ball.x = ball.radius;
+                ball.vx = 0;
+            }
+
+            // Move Ball Y
+            ball.y += ball.vy;
+
+            // Death by falling off screen
+            if (ball.y > canvas.height * 2) {
+                restartLevel();
+            }
+
+            // Platform Collision (Bounce only when falling and hitting top)
+            let isBouncing = false;
+            for (let plat of platforms) {
+                if (checkCollision(ball, plat)) {
+                    // Check if ball is falling and above the platform
+                    if (ball.vy > 0 && ball.y - ball.vy < plat.y + plat.h / 2) {
+                        ball.y = plat.y - ball.radius;
+                        ball.vy = BOUNCE_FORCE;
+                        isBouncing = true;
+                    } else if (ball.vx > 0 && ball.x < plat.x) {
+                        // Hit left side
+                        ball.x = plat.x - ball.radius;
+                        ball.vx = 0;
+                    } else if (ball.vx < 0 && ball.x > plat.x + plat.w) {
+                        // Hit right side
+                        ball.x = plat.x + plat.w + ball.radius;
+                        ball.vx = 0;
+                    }
+                }
+            }
+
+            // Spike Collision
+            for (let spike of spikes) {
+                if (checkCollision(ball, spike)) {
+                    // Death
+                    restartLevel();
+                    return;
+                }
+            }
+
+            // Goal Collision
+            if (goal) {
+                if (checkCollision(ball, goal)) {
+                    gameState = 'LEVEL_CLEAR';
+                    showMessage(`레벨 ${currentLevelIndex + 1} 클리어!<br><span class='text-xl mt-4 block'>터치하여 다음 레벨로</span>`);
+                }
+            }
+
+            // Camera follow
+            let targetCamX = ball.x - canvas.width / (2 * scale);
+            let targetCamY = ball.y - canvas.height / (2 * scale);
+            
+            // Smooth camera
+            camera.x += (targetCamX - camera.x) * 0.1;
+            camera.y += (targetCamY - camera.y) * 0.1;
+
+            // Limit camera to not show too much empty space on the left/top if needed
+            // For now, let it roam freely
+        }
+
+        function draw() {
+            // Clear Background
+            ctx.fillStyle = '#1a202c';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (gameState === 'START' || gameState === 'END') return; // Handled by HTML UI
+
+            ctx.save();
+            ctx.scale(scale, scale);
+            ctx.translate(-camera.x, -camera.y);
+
+            // Draw Platforms
+            ctx.fillStyle = '#38bdf8'; // sky-400
+            for (let plat of platforms) {
+                ctx.beginPath();
+                ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 5);
+                ctx.fill();
+            }
+
+            // Draw Spikes
+            ctx.fillStyle = '#ef4444'; // red-500
+            for (let spike of spikes) {
+                // Draw triangles for spikes
+                const spikeWidth = 20;
+                const numSpikes = Math.floor(spike.w / spikeWidth);
+                for(let i=0; i<numSpikes; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(spike.x + i * spikeWidth, spike.y + spike.h);
+                    ctx.lineTo(spike.x + i * spikeWidth + spikeWidth/2, spike.y);
+                    ctx.lineTo(spike.x + i * spikeWidth + spikeWidth, spike.y + spike.h);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+
+            // Draw Goal
+            if (goal) {
+                // Draw Star or Green Block
+                ctx.fillStyle = '#22c55e'; // green-500
+                ctx.shadowColor = '#4ade80';
+                ctx.shadowBlur = 15;
+                ctx.beginPath();
+                ctx.roundRect(goal.x, goal.y, goal.w, goal.h, 8);
+                ctx.fill();
+                ctx.shadowBlur = 0; // reset
+                
+                // Inner star visual
+                ctx.fillStyle = 'white';
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('★', goal.x + goal.w/2, goal.y + goal.h/2);
+            }
+
+            // Draw Ball
+            ctx.fillStyle = ball.color;
+            ctx.shadowColor = ball.color;
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // Draw Level Text
+            ctx.fillStyle = 'rgba(255,255,255,0.3)';
+            ctx.font = 'bold 100px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(`LEVEL ${currentLevelIndex + 1}`, levelTextX(), levelTextY());
+
+            ctx.restore();
+        }
+
+        function levelTextX() {
+            return levels[currentLevelIndex].start.x + 200;
+        }
+        function levelTextY() {
+            return levels[currentLevelIndex].start.y - 100;
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start Loop
+        requestAnimationFrame(gameLoop);
+
+    </script>
+</body>
+</html>

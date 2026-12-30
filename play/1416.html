@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>미니 오토체스</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&display=swap');
+
+    :root {
+      --bg-dark: #0a0f1c;
+      --panel-bg: rgba(17, 25, 42, 0.92);
+      --border-gold: #c8a24b;
+      --gold-bright: #f5d061;
+      --ally-cell: rgba(34, 62, 102, 0.45);
+      --enemy-cell: rgba(94, 38, 52, 0.38);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: radial-gradient(circle at 50% 0%, #17233f 0%, #090e1a 60%, #050810 100%);
+      color: #e8eef7;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .panel-glass {
+      background: var(--panel-bg);
+      border: 1px solid rgba(200, 162, 75, 0.28);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px);
+    }
+
+    .gold-btn {
+      background: linear-gradient(180deg, #e5be5c 0%, #b38328 100%);
+      color: #161105;
+      border: 1px solid #f7dc88;
+      box-shadow: 0 4px 14px rgba(212, 167, 56, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .gold-btn:hover:not(:disabled) {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+    .gold-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .gold-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .slate-btn {
+      background: linear-gradient(180deg, #253352 0%, #172138 100%);
+      border: 1px solid rgba(148, 174, 214, 0.28);
+      color: #dbe7fa;
+      transition: all 0.15s ease;
+    }
+    .slate-btn:hover:not(:disabled) {
+      background: linear-gradient(180deg, #2f4168 0%, #1d2945 100%);
+      border-color: rgba(245, 208, 97, 0.55);
+    }
+    .slate-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* 보드 셀 */
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      position: relative;
+    }
+
+    .cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      cursor: pointer;
+    }
+    .cell.enemy {
+      background: var(--enemy-cell);
+    }
+    .cell.ally {
+      background: var(--ally-cell);
+    }
+    .cell.drag-over {
+      border-color: var(--gold-bright) !important;
+      box-shadow: inset 0 0 14px rgba(245, 208, 97, 0.45);
+      background: rgba(245, 208, 97, 0.18) !important;
+    }
+    .cell.selected-cell {
+      border-color: #60a5fa;
+      box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.55);
+    }
+
+    .bench-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 6px;
+    }
+    .bench-slot {
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      background: rgba(20, 29, 48, 0.85);
+      border: 1px dashed rgba(200, 162, 75, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .bench-slot.drag-over {
+      border-style: solid;
+      border-color: var(--gold-bright);
+      background: rgba(245, 208, 97, 0.18);
+    }
+    .bench-slot.selected-cell {
+      border-style: solid;
+      border-color: #60a5fa;
+      box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.55);
+    }
+
+    /* 유닛 토큰 */
+    .unit-token {
+      width: 82%;
+      height: 82%;
+      border-radius: 9999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: radial-gradient(circle at 35% 30%, #33456b 0%, #141c2e 75%);
+      border: 3px solid #9ca3af;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      cursor: grab;
+      z-index: 2;
+    }
+    .unit-token:active {
+      cursor: grabbing;
+    }
+    .unit-token.enemy-unit {
+      background: radial-gradient(circle at 35% 30%, #6b2c3b 0%, #241016 75%);
+    }
+    .unit-token.cost-1 { border-color: #9ca3af; }
+    .unit-token.cost-2 { border-color: #22c55e; }
+    .unit-token.cost-3 { border-color: #3b82f6; }
+    .unit-token.cost-4 { border-color: #c084fc; box-shadow: 0 0 12px rgba(192, 132, 252, 0.45); }
+
+    .unit-token.star-2 {
+      transform: scale(1.06);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65), 0 4px 10px rgba(0, 0, 0, 0.6);
+    }
+    .unit-token.star-3 {
+      transform: scale(1.13);
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.85), 0 4px 12px rgba(0, 0, 0, 0.7);
+    }
+
+    .unit-stars {
+      position: absolute;
+      top: -11px;
+      font-size: 10px;
+      line-height: 1;
+      letter-spacing: -1px;
+      text-shadow: 0 1px 3px #000;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+    .stars-1 { color: #d1d5db; }
+    .stars-2 { color: #38bdf8; }
+    .stars-3 { color: #facc15; }
+
+    .unit-bars {
+      position: absolute;
+      bottom: -8px;
+      left: 6%;
+      width: 88%;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 4;
+      pointer-events: none;
+    }
+    .hp-bar-bg, .mana-bar-bg {
+      width: 100%;
+      height: 5px;
+      background: rgba(0, 0, 0, 0.85);
+      border-radius: 3px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .mana-bar-bg {
+      height: 3.5px;
+    }
+    .hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+      transition: width 0.15s ease;
+    }
+    .hp-fill.enemy {
+      background: linear-gradient(90deg, #dc2626, #f87171);
+    }
+    .mana-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #60a5fa);
+      transition: width 0.15s ease;
+    }
+    .shield-bar {
+      position: absolute;
+      top: 0;
+      right: 0;
+      height: 100%;
+      background: rgba(241, 245, 249, 0.9);
+    }
+
+    /* 애니메이션 */
+    @keyframes hitShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+    .hit-shake {
+      animation: hitShake 0.2s ease-in-out;
+    }
+
+    @keyframes skillPop {
+      0% { transform: scale(1); filter: brightness(1); }
+      50% { transform: scale(1.22); filter: brightness(1.65); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+    .skill-pop {
+      animation: skillPop 0.35s ease-out;
+    }
+
+    @keyframes mergeGlow {
+      0% { transform: scale(0.7); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.95); }
+      50% { transform: scale(1.25); box-shadow: 0 0 28px 12px rgba(250, 204, 21, 0.7); }
+      100% { transform: scale(1.06); box-shadow: 0 0 12px rgba(250, 204, 21, 0.3); }
+    }
+    .merge-anim {
+      animation: mergeGlow 0.55s ease-out;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -34px) scale(1.1); }
+    }
+    .floating-text {
+      position: absolute;
+      font-weight: 900;
+      font-size: 13px;
+      pointer-events: none;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
+      z-index: 30;
+      animation: floatUp 0.85s ease-out forwards;
+      white-space: nowrap;
+    }
+
+    .projectile {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 25;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    .shop-card {
+      background: linear-gradient(180deg, #1a2640 0%, #10182b 100%);
+      border: 2px solid #475569;
+      border-radius: 10px;
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+      cursor: pointer;
+    }
+    .shop-card:hover:not(.empty) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+    }
+    .shop-card.cost-1 { border-color: #9ca3af; }
+    .shop-card.cost-2 { border-color: #22c55e; }
+    .shop-card.cost-3 { border-color: #3b82f6; }
+    .shop-card.cost-4 { border-color: #c084fc; }
+    .shop-card.empty {
+      opacity: 0.25;
+      cursor: default;
+    }
+
+    .sell-zone-active {
+      border: 2px dashed #ef4444 !important;
+      background: rgba(127, 29, 29, 0.45) !important;
+    }
+  </style>
+</head>
+<body class="p-2 md:p-4">
+  <div id="app" class="max-w-7xl mx-auto flex flex-col gap-3">
+    <!-- 상단 HUD -->
+    <header class="panel-glass rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-700 flex items-center justify-center text-slate-950 font-black text-lg shadow-lg">♟</div>
+        <div>
+          <h1 class="font-black text-base md:text-lg tracking-tight text-amber-300 leading-tight">미니 오토체스</h1>
+          <p id="roundText" class="text-xs text-slate-300">라운드 1 / 10</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 md:gap-3 text-sm font-bold">
+        <div class="px-3 py-1 rounded-xl bg-slate-900/80 border border-emerald-500/40 flex items-center gap-1.5">
+          <span>❤️</span>
+          <span id="playerHpText" class="text-emerald-300">100</span>
+        </div>
+        <div class="px-3 py-1 rounded-xl bg-slate-900/80 border border-amber-500/40 flex items-center gap-1.5">
+          <span>💰</span>
+          <span id="goldText" class="text-amber-300">10G</span>
+        </div>
+        <div id="phaseBadge" class="px-3 py-1 rounded-xl bg-blue-900/60 border border-blue-400/50 text-blue-200">
+          준비 중
+        </div>
+        <div class="px-3 py-1 rounded-xl bg-slate-900/80 border border-slate-600/60 flex items-center gap-1.5">
+          <span>⏱️</span>
+          <span id="timerText" class="text-slate-100 w-7 text-center">25</span>
+        </div>
+        <button id="muteBtn" class="slate-btn rounded-xl px-3 py-1 text-xs md:text-sm" title="효과음 켜기/끄기">🔊</button>
+      </div>
+    </header>
+
+    <!-- 메인 영역 -->
+    <main class="grid grid-cols-1 lg:grid-cols-[240px_1fr_250px] gap-3 items-start">
+      <!-- 왼쪽: 시너지 패널 -->
+      <aside class="panel-glass rounded-2xl p-3 flex flex-col gap-2 order-2 lg:order-1">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-1.5">
+          <h2 class="text-sm font-bold text-amber-300">✨ 활성 시너지</h2>
+          <span class="text-[11px] text-slate-400">전장 기준</span>
+        </div>
+        <div id="synergyList" class="flex flex-col gap-1.5 text-xs"></div>
+      </aside>
+
+      <!-- 중앙: 전장 및 대기석 -->
+      <section class="flex flex-col gap-2.5 order-1 lg:order-2">
+        <div class="panel-glass rounded-2xl p-2.5 md:p-3">
+          <div class="flex items-center justify-between mb-2 px-1">
+            <div class="flex items-center gap-2 text-xs font-bold">
+              <span class="text-rose-300">적 진영</span>
+              <span class="text-slate-500">|</span>
+              <span class="text-sky-300">아군 진영</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="deployCountBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-slate-800 border border-amber-500/40 text-amber-200">
+                배치: 0 / 2
+              </span>
+              <button id="startBattleBtn" class="gold-btn rounded-xl px-3.5 py-1 text-xs md:text-sm font-black">
+                ⚔️ 전투 시작
+              </button>
+            </div>
+          </div>
+
+          <!-- 6x6 보드 -->
+          <div id="boardContainer" class="relative w-full max-w-[520px] mx-auto">
+            <div id="boardGrid" class="board-grid"></div>
+            <div id="fxLayer" class="absolute inset-0 pointer-events-none overflow-hidden rounded-xl"></div>
+          </div>
+        </div>
+
+        <!-- 대기석 (8칸) -->
+        <div class="panel-glass rounded-2xl p-2.5">
+          <div class="flex items-center justify-between mb-1.5 px-1">
+            <span class="text-xs font-bold text-slate-300">대기석 (8칸)</span>
+            <span class="text-[11px] text-slate-400">클릭 또는 드래그로 배치 · [E] 판매</span>
+          </div>
+          <div id="benchGrid" class="bench-grid max-w-[560px] mx-auto"></div>
+        </div>
+      </section>
+
+      <!-- 오른쪽: 선택 유닛 상세 정보 & 팁 -->
+      <aside class="panel-glass rounded-2xl p-3 flex flex-col gap-2.5 order-3">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-1.5">
+          <h2 class="text-sm font-bold text-amber-300">📜 유닛 정보</h2>
+          <button id="sellSelectedBtn" class="hidden px-2 py-0.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-[11px] font-bold text-white">
+            판매
+          </button>
+        </div>
+        <div id="unitInspector" class="text-xs text-slate-300 min-h-[150px] flex flex-col justify-center items-center text-center">
+          유닛을 클릭하면 상세 능력치와 스킬 정보를 확인할 수 있습니다.
+        </div>
+        <div class="border-t border-slate-700/70 pt-2 text-[11px] text-slate-400 space-y-1">
+          <p>• 같은 유닛 <b class="text-amber-300">3개</b>를 모으면 자동 합치기 (★→★★→★★★)</p>
+          <p>• 라운드 종료 시 <b class="text-amber-300">기본 5G + 이자(10G당 1G) + 승리 1G</b></p>
+          <p>• 유닛을 하단 <b class="text-rose-300">상점</b>으로 드래그하면 판매됩니다.</p>
+        </div>
+      </aside>
+    </main>
+
+    <!-- 하단 상점 및 컨트롤 -->
+    <footer id="shopPanel" class="panel-glass rounded-2xl p-3 transition-colors">
+      <div class="flex flex-col md:flex-row gap-2.5 items-stretch">
+        <!-- 레벨/리롤 컨트롤 -->
+        <div class="flex md:flex-col gap-2 md:w-44 shrink-0">
+          <div class="flex-1 bg-slate-900/75 border border-slate-700/80 rounded-xl p-2 flex flex-col justify-center">
+            <div class="flex justify-between text-xs font-bold mb-1">
+              <span class="text-amber-300" id="levelText">Lv. 2</span>
+              <span class="text-slate-300" id="xpText">0 / 4 XP</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="xpBar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="flex gap-1.5 flex-1 md:flex-none">
+            <button id="buyXpBtn" class="slate-btn flex-1 rounded-xl py-2 px-2 text-xs font-bold flex flex-col items-center justify-center leading-tight">
+              <span>경험치 +4</span>
+              <span class="text-amber-300">4G</span>
+            </button>
+            <button id="rerollBtn" class="slate-btn flex-1 rounded-xl py-2 px-2 text-xs font-bold flex flex-col items-center justify-center leading-tight">
+              <span>새로고침</span>
+              <span class="text-amber-300">2G</span>
+            </button>
+          </div>
+          <button id="lockShopBtn" class="slate-btn rounded-xl py-1.5 px-2 text-xs font-bold">
+            🔓 상점 잠금
+          </button>
+        </div>
+
+        <!-- 5개 유닛 카드 -->
+        <div id="shopCards" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 flex-1"></div>
+      </div>
+      <div id="sellHintOverlay" class="hidden text-center text-rose-300 font-black text-sm mt-2">
+        🗑️ 여기에 놓아서 판매하기
+      </div>
+    </footer>
+  </div>
+
+  <!-- 게임 오버 / 승리 모달 -->
+  <div id="endModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="panel-glass rounded-2xl p-6 max-w-sm w-full text-center border-2 border-amber-400/60">
+      <div id="endIcon" class="text-5xl mb-2">🏆</div>
+      <h2 id="endTitle" class="text-2xl font-black text-amber-300 mb-1">승리!</h2>
+      <p id="endDesc" class="text-sm text-slate-300 mb-5">모든 라운드를 정복했습니다.</p>
+      <button id="restartBtn" class="gold-btn w-full rounded-xl py-2.5 font-black text-base">
+        다시 시작하기
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ==============================
+    // 1. 효과음 (Web Audio API)
+    // ==============================
+    const AudioSys = {
+      ctx: null,
+      muted: false,
+      ensure() {
+        if (!this.ctx) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      tone(freq, dur = 0.09, type = 'sine', gainVal = 0.08, slide = null) {
+        if (this.muted) return;
+        try {
+          this.ensure();
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          const now = this.ctx.currentTime;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slide) osc.frequency.exponentialRampToValueAtTime(slide, now + dur);
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        } catch (e) {}
+      },
+      buy() { this.tone(520, 0.08, 'triangle', 0.09, 760); },
+      sell() { this.tone(420, 0.1, 'sine', 0.08, 280); },
+      merge() {
+        this.tone(523, 0.12, 'triangle', 0.1);
+        setTimeout(() => this.tone(659, 0.12, 'triangle', 0.1), 80);
+        setTimeout(() => this.tone(784, 0.22, 'triangle', 0.12), 160);
+      },
+      hit() { this.tone(180 + Math.random() * 60, 0.05, 'square', 0.03, 90); },
+      skill() { this.tone(320, 0.2, 'sawtooth', 0.06, 680); },
+      win() {
+        this.tone(523, 0.15, 'triangle', 0.1);
+        setTimeout(() => this.tone(659, 0.15, 'triangle', 0.1), 110);
+        setTimeout(() => this.tone(1046, 0.3, 'triangle', 0.12), 220);
+      },
+      lose() {
+        this.tone(300, 0.18, 'sawtooth', 0.08, 220);
+        setTimeout(() => this.tone(210, 0.28, 'sawtooth', 0.08, 120), 150);
+      }
+    };
+
+    // ==============================
+    // 2. 게임 데이터 (유닛 10종, 시너지 5종)
+    // ==============================
+    const SYNERGIES = {
+      warrior: { name: '전사', icon: '⚔️', thresholds: [2, 4], desc: ['공격력 +18', '공격력 +42'] },
+      mage:    { name: '마법사', icon: '🔮', thresholds: [2, 4], desc: ['스킬 피해 +35%', '스킬 피해 +80%'] },
+      archer:  { name: '궁수', icon: '🏹', thresholds: [2, 4], desc: ['공격속도 +25%', '공격속도 +55%'] },
+      guardian:{ name: '수호자', icon: '🛡️', thresholds: [2, 4], desc: ['시작 보호막 +140', '시작 보호막 +320'] },
+      mystic:  { name: '신비술사', icon: '🌿', thresholds: [2], desc: ['초당 마나 회복 +8'] }
+    };
+
+    const UNIT_DEFS = [
+      { id: 'knight',   name: '철갑 기사', icon: '🛡️', cost: 1, traits: ['guardian', 'warrior'], hp: 620, atk: 42, asp: 0.72, range: 1, mana: 70, skillName: '방패 강타', skillDesc: '대상에게 큰 피해와 기절을 줍니다.', skillType: 'strike' },
+      { id: 'goblin',   name: '단검 도적', icon: '🗡️', cost: 1, traits: ['warrior'], hp: 460, atk: 54, asp: 0.95, range: 1, mana: 55, skillName: '급소 찌르기', skillDesc: '강력한 치명타 일격을 가합니다.', skillType: 'crit' },
+      { id: 'elf',      name: '숲의 궁수', icon: '🏹', cost: 1, traits: ['archer'], hp: 400, atk: 48, asp: 0.9, range: 4, mana: 60, skillName: '연속 화살', skillDesc: '강화된 화살 2발을 발사합니다.', skillType: 'volley' },
+      { id: 'apprentice', name: '견습 법사', icon: '🔥', cost: 1, traits: ['mage'], hp: 380, atk: 40, asp: 0.75, range: 4, mana: 65, skillName: '화염구', skillDesc: '대상과 주변 적에게 화염 피해를 줍니다.', skillType: 'aoe' },
+      { id: 'paladin',  name: '성기사',   icon: '✝️', cost: 2, traits: ['guardian', 'mystic'], hp: 740, atk: 48, asp: 0.7, range: 1, mana: 75, skillName: '신성한 빛', skillDesc: '자신과 아군 1명의 체력을 회복합니다.', skillType: 'heal' },
+      { id: 'frost',    name: '서리 마법사', icon: '❄️', cost: 2, traits: ['mage', 'mystic'], hp: 440, atk: 46, asp: 0.78, range: 4, mana: 70, skillName: '눈보라', skillDesc: '넓은 범위의 적에게 마법 피해를 줍니다.', skillType: 'aoe' },
+      { id: 'ranger',   name: '명사수',   icon: '🎯', cost: 2, traits: ['archer', 'warrior'], hp: 470, atk: 58, asp: 0.95, range: 5, mana: 65, skillName: '관통 사격', skillDesc: '원거리에서 강력한 일격을 날립니다.', skillType: 'crit' },
+      { id: 'golem',    name: '룬 골렘',  icon: '🗿', cost: 3, traits: ['guardian', 'mage'], hp: 980, atk: 56, asp: 0.62, range: 1, mana: 80, skillName: '대지 진동', skillDesc: '주변 적들에게 충격파 피해를 줍니다.', skillType: 'aoe' },
+      { id: 'sniper',   name: '폭풍 저격수', icon: '⚡', cost: 3, traits: ['archer', 'mystic'], hp: 530, atk: 74, asp: 1.0, range: 5, mana: 70, skillName: '번개 화살', skillDesc: '적에게 강력한 번개 피해를 줍니다.', skillType: 'crit' },
+      { id: 'archmage', name: '대마법사', icon: '👑', cost: 4, traits: ['mage', 'guardian'], hp: 690, atk: 76, asp: 0.82, range: 4, mana: 75, skillName: '메테오', skillDesc: '광역 폭발로 적들에게 막대한 피해를 줍니다.', skillType: 'meteor' }
+    ];
+
+    const UNIT_MAP = Object.fromEntries(UNIT_DEFS.map(u => [u.id, u]));
+    const MAX_ROUNDS = 10;
+    const XP_TABLE = [0, 0, 4, 8, 14, 22, 32]; // index = current level
+
+    // ==============================
+    // 3. 게임 상태
+    // ==============================
+    const state = {
+      phase: 'prep', // 'prep' | 'combat' | 'ended'
+      round: 1,
+      playerHp: 100,
+      gold: 10,
+      level: 2,
+      xp: 0,
+      timer: 25,
+      shopLocked: false,
+      shop: [null, null, null, null, null],
+      bench: Array(8).fill(null),
+      board: Array.from({ length: 6 }, () => Array(6).fill(null)),
+      selected: null, // { type: 'board'|'bench', r, c, i }
+      dragging: null,
+      combatUnits: [],
+      combatBackup: [],
+      uidCounter: 1,
+      battleInterval: null,
+      prepInterval: null
+    };
+
+    // ==============================
+    // 4. 유틸리티
+    // ==============================
+    function createUnitInstance(defId, star = 1, team = 'ally') {
+      const def = UNIT_MAP[defId];
+      const mult = star === 1 ? 1 : star === 2 ? 1.75 : 2.9;
+      return {
+        uid: state.uidCounter++,
+        defId,
+        star,
+        team,
+        maxHp: Math.round(def.hp * mult),
+        hp: Math.round(def.hp * mult),
+        atk: Math.round(def.atk * mult),
+        asp: def.asp,
+        range: def.range,
+        maxMana: def.mana,
+        mana: 0,
+        shield: 0,
+        r: 0,
+        c: 0,
+        attackCooldown: 0,
+        stun: 0
+      };
+    }
+
+    function getDeployedAllies() {
+      const list = [];
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 6; c++) {
+          const u = state.board[r][c];
+          if (u && u.team === 'ally') list.push(u);
+        }
+      }
+      return list;
+    }
+
+    function getSynergyCounts(units) {
+      const seenDef = new Set();
+      const counts = {};
+      Object.keys(SYNERGIES).forEach(k => counts[k] = 0);
+      units.forEach(u => {
+        if (seenDef.has(u.defId)) return;
+        seenDef.add(u.defId);
+        UNIT_MAP[u.defId].traits.forEach(t => {
+          counts[t] = (counts[t] || 0) + 1;
+        });
+      });
+      return counts;
+    }
+
+    function getSynergyTier(key, count) {
+      const th = SYNERGIES[key].thresholds;
+      let tier = 0;
+      for (let i = 0; i < th.length; i++) {
+        if (count >= th[i]) tier = i + 1;
+      }
+      return tier;
+    }
+
+    function getSellValue(unit) {
+      const cost = UNIT_MAP[unit.defId].cost;
+      if (unit.star === 1) return cost;
+      if (unit.star === 2) return Math.max(2, cost * 3 - 1);
+      return cost * 7;
+    }
+
+    // ==============================
+    // 5. 상점 / 경제 / 합치기
+    // ==============================
+    function rollShop(force = false) {
+      if (state.shopLocked && !force) return;
+      const pool = UNIT_DEFS.filter(u => {
+        if (state.level <= 2) return u.cost <= 2;
+        if (state.level <= 3) return u.cost <= 3;
+        return true;
+      });
+      state.shop = Array.from({ length: 5 }, () => {
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        return picked.id;
+      });
+    }
+
+    function buyShopSlot(idx) {
+      if (state.phase === 'ended') return;
+      const defId = state.shop[idx];
+      if (!defId) return;
+      const def = UNIT_MAP[defId];
+      if (state.gold < def.cost) return;
+
+      // 빈 대기석 확인 (또는 합치기 가능한 경우)
+      const emptyIdx = state.bench.findIndex(x => x === null);
+      if (emptyIdx === -1) {
+        const sameStar1 = countOwned(defId, 1);
+        if (sameStar1 < 2) return; // 대기석 가득 참
+      }
+
+      state.gold -= def.cost;
+      state.shop[idx] = null;
+      const newUnit = createUnitInstance(defId, 1, 'ally');
+      if (emptyIdx !== -1) {
+        state.bench[emptyIdx] = newUnit;
+      } else {
+        // 임시로 합치기 처리
+        state.bench.push(newUnit);
+      }
+      AudioSys.buy();
+      checkAutoMerge(defId);
+      renderAll();
+    }
+
+    function countOwned(defId, star) {
+      let c = 0;
+      state.bench.forEach(u => { if (u && u.defId === defId && u.star === star) c++; });
+      for (let r = 0; r < 6; r++) {
+        for (let col = 0; col < 6; col++) {
+          const u = state.board[r][col];
+          if (u && u.team === 'ally' && u.defId === defId && u.star === star) c++;
+        }
+      }
+      return c;
+    }
+
+    function checkAutoMerge(defId) {
+      let merged = false;
+      for (let star = 1; star <= 2; star++) {
+        while (true) {
+          const locs = [];
+          // 전장 우선 유지
+          for (let r = 3; r < 6; r++) {
+            for (let c = 0; c < 6; c++) {
+              const u = state.board[r][c];
+              if (u && u.team === 'ally' && u.defId === defId && u.star === star) {
+                locs.push({ type: 'board', r, c, u });
+              }
+            }
+          }
+          state.bench.forEach((u, i) => {
+            if (u && u.defId === defId && u.star === star) {
+              locs.push({ type: 'bench', i, u });
+            }
+          });
+          if (locs.length < 3) break;
+
+          const keep = locs[0];
+          const upgraded = createUnitInstance(defId, star + 1, 'ally');
+          upgraded.justMerged = true;
+
+          if (keep.type === 'board') state.board[keep.r][keep.c] = upgraded;
+          else state.bench[keep.i] = upgraded;
+
+          for (let k = 1; k < 3; k++) {
+            const rem = locs[k];
+            if (rem.type === 'board') state.board[rem.r][rem.c] = null;
+            else state.bench[rem.i] = null;
+          }
+          merged = true;
+        }
+      }
+      // 임시 추가 슬롯 정리
+      while (state.bench.length > 8) state.bench.pop();
+      if (merged) AudioSys.merge();
+    }
+
+    function sellUnitAt(loc) {
+      if (!loc || state.phase === 'combat') return;
+      let unit = null;
+      if (loc.type === 'bench') {
+        unit = state.bench[loc.i];
+        state.bench[loc.i] = null;
+      } else if (loc.type === 'board') {
+        unit = state.board[loc.r][loc.c];
+        if (unit && unit.team === 'ally') state.board[loc.r][loc.c] = null;
+        else return;
+      }
+      if (!unit) return;
+      state.gold += getSellValue(unit);
+      state.selected = null;
+      AudioSys.sell();
+      renderAll();
+    }
+
+    function buyXp() {
+      if (state.level >= 6 || state.gold < 4 || state.phase === 'ended') return;
+      state.gold -= 4;
+      state.xp += 4;
+      while (state.level < 6 && state.xp >= XP_TABLE[state.level + 1]) {
+        state.xp -= XP_TABLE[state.level + 1];
+        state.level++;
+      }
+      AudioSys.buy();
+      renderAll();
+    }
+
+    function rerollShop() {
+      if (state.gold < 2 || state.phase === 'ended') return;
+      state.gold -= 2;
+      rollShop(true);
+      AudioSys.buy();
+      renderAll();
+    }
+
+    // ==============================
+    // 6. 적 웨이브 생성
+    // ==============================
+    function spawnEnemyWave() {
+      // 기존 적 제거
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 6; c++) {
+          if (state.board[r][c] && state.board[r][c].team === 'enemy') {
+            state.board[r][c] = null;
+          }
+        }
+      }
+
+      const count = Math.min(6, 1 + Math.ceil(state.round * 0.6));
+      const maxCost = state.round <= 2 ? 1 : state.round <= 5 ? 2 : state.round <= 8 ? 3 : 4;
+      const pool = UNIT_DEFS.filter(u => u.cost <= maxCost);
+      const positions = [];
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 6; c++) positions.push([r, c]);
+      }
+
+      for (let i = 0; i < count; i++) {
+        const def = pool[Math.floor(Math.random() * pool.length)];
+        const star = (state.round >= 7 && i === 0) ? 3 : (state.round >= 4 && i < Math.floor(state.round / 3)) ? 2 : 1;
+        const idx = Math.floor(Math.random() * positions.length);
+        const [r, c] = positions.splice(idx, 1)[0];
+        const enemy = createUnitInstance(def.id, star, 'enemy');
+        // 초반 밸런스 보정
+        if (state.round === 1) {
+          enemy.maxHp = Math.round(enemy.maxHp * 0.72);
+          enemy.hp = enemy.maxHp;
+          enemy.atk = Math.round(enemy.atk * 0.75);
+        }
+        enemy.r = r;
+        enemy.c = c;
+        state.board[r][c] = enemy;
+      }
+    }
+
+    // ==============================
+    // 7. 드래그 앤 드롭 & 클릭 배치
+    // ==============================
+    function moveOrSwap(from, to) {
+      if (state.phase !== 'prep') return;
+      if (!from || !to) return;
+      if (from.type === to.type && from.r === to.r && from.c === to.c && from.i === to.i) return;
+      if (to.type === 'board' && to.r < 3) return; // 아군 진영만 배치 가능
+
+      const getU = loc => loc.type === 'bench' ? state.bench[loc.i] : state.board[loc.r][loc.c];
+      const setU = (loc, val) => {
+        if (loc.type === 'bench') state.bench[loc.i] = val;
+        else state.board[loc.r][loc.c] = val;
+      };
+
+      const a = getU(from);
+      const b = getU(to);
+      if (!a || a.team !== 'ally') return;
+
+      // 대기석 -> 빈 전장 칸일 때 인원 제한 확인
+      if (from.type === 'bench' && to.type === 'board' && !b) {
+        if (getDeployedAllies().length >= state.level) {
+          spawnFloatingText(to.r, to.c, '인원 초과!', '#f87171');
+          return;
+        }
+      }
+
+      setU(from, b);
+      setU(to, a);
+      state.selected = to;
+      renderAll();
+    }
+
+    // ==============================
+    // 8. 전투 시스템
+    // ==============================
+    function startPrepPhase() {
+      state.phase = 'prep';
+      state.timer = 25;
+      clearInterval(state.prepInterval);
+      state.prepInterval = setInterval(() => {
+        if (state.phase !== 'prep') return;
+        state.timer--;
+        document.getElementById('timerText').textContent = state.timer;
+        if (state.timer <= 0) startBattle();
+      }, 1000);
+    }
+
+    function startBattle() {
+      if (state.phase !== 'prep') return;
+      clearInterval(state.prepInterval);
+
+      // 배치된 아군이 없으면 대기석에서 자동 배치 시도
+      if (getDeployedAllies().length === 0) {
+        for (let i = 0; i < state.bench.length; i++) {
+          if (state.bench[i] && getDeployedAllies().length < state.level) {
+            state.board[4][2 + (getDeployedAllies().length % 3)] = state.bench[i];
+            state.bench[i] = null;
+          }
+        }
+      }
+
+      // 전투 전 백업
+      state.combatBackup = [];
+      for (let r = 3; r < 6; r++) {
+        for (let c = 0; c < 6; c++) {
+          const u = state.board[r][c];
+          if (u && u.team === 'ally') {
+            state.combatBackup.push({ r, c, defId: u.defId, star: u.star });
+          }
+        }
+      }
+
+      state.phase = 'combat';
+      state.selected = null;
+
+      // 시너지 적용
+      const allyUnits = [];
+      const enemyUnits = [];
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 6; c++) {
+          const u = state.board[r][c];
+          if (!u) continue;
+          u.r = r; u.c = c;
+          u.hp = u.maxHp;
+          u.mana = 0;
+          u.shield = 0;
+          u.stun = 0;
+          u.attackCooldown = 0.2;
+          if (u.team === 'ally') allyUnits.push(u);
+          else enemyUnits.push(u);
+        }
+      }
+
+      const syn = getSynergyCounts(allyUnits);
+      const warriorTier = getSynergyTier('warrior', syn.warrior);
+      const mageTier = getSynergyTier('mage', syn.mage);
+      const archerTier = getSynergyTier('archer', syn.archer);
+      const guardianTier = getSynergyTier('guardian', syn.guardian);
+      const mysticTier = getSynergyTier('mystic', syn.mystic);
+
+      allyUnits.forEach(u => {
+        const def = UNIT_MAP[u.defId];
+        if (warriorTier && def.traits.includes('warrior')) u.atk += warriorTier === 1 ? 18 : 42;
+        if (archerTier && def.traits.includes('archer')) u.asp *= archerTier === 1 ? 1.25 : 1.55;
+        if (guardianTier) u.shield += guardianTier === 1 ? 140 : 320;
+        u.skillMult = mageTier === 1 ? 1.35 : mageTier === 2 ? 1.8 : 1.0;
+        u.manaRegen = mysticTier ? 8 : 0;
+      });
+      enemyUnits.forEach(u => { u.skillMult = 1.0; u.manaRegen = 0; });
+
+      state.combatUnits = [...allyUnits, ...enemyUnits];
+      renderAll();
+
+      const dt = 0.2;
+      state.battleInterval = setInterval(() => stepCombat(dt), 200);
+    }
+
+    function stepCombat(dt) {
+      const allies = state.combatUnits.filter(u => u.team === 'ally' && u.hp > 0);
+      const enemies = state.combatUnits.filter(u => u.team === 'enemy' && u.hp > 0);
+
+      if (allies.length === 0 || enemies.length === 0) {
+        clearInterval(state.battleInterval);
+        endRound(allies.length > 0, enemies.length);
+        return;
+      }
+
+      for (const u of state.combatUnits) {
+        if (u.hp <= 0) continue;
+        if (u.stun > 0) { u.stun -= dt; continue; }
+        if (u.manaRegen) u.mana = Math.min(u.maxMana, u.mana + u.manaRegen * dt);
+
+        const foes = u.team === 'ally' ? enemies : allies;
+        if (foes.length === 0) continue;
+
+        // 가장 가까운 적 찾기
+        let target = foes[0];
+        let bestDist = Infinity;
+        for (const f of foes) {
+          if (f.hp <= 0) continue;
+          const d = Math.hypot(f.r - u.r, f.c - u.c);
+          if (d < bestDist) { bestDist = d; target = f; }
+        }
+
+        if (bestDist <= u.range + 0.35) {
+          u.attackCooldown -= dt;
+          if (u.attackCooldown <= 0) {
+            u.attackCooldown = 1 / u.asp;
+            if (u.mana >= u.maxMana) {
+              castSkill(u, target, foes, u.team === 'ally' ? allies : enemies);
+              u.mana = 0;
+            } else {
+              performAttack(u, target);
+              u.mana = Math.min(u.maxMana, u.mana + 18);
+            }
+          }
+        } else {
+          // 이동
+          const dr = Math.sign(target.r - u.r);
+          const dc = Math.sign(target.c - u.c);
+          const candidates = [
+            [u.r + dr, u.c + dc],
+            [u.r + dr, u.c],
+            [u.r, u.c + dc]
+          ];
+          for (const [nr, nc] of candidates) {
+            if (nr >= 0 && nr < 6 && nc >= 0 && nc < 6 && !state.board[nr][nc]) {
+              state.board[u.r][u.c] = null;
+              u.r = nr; u.c = nc;
+              state.board[nr][nc] = u;
+              break;
+            }
+          }
+        }
+      }
+
+      renderBoardOnly();
+    }
+
+    function applyDamage(target, amount, isCrit = false) {
+      if (target.hp <= 0) return;
+      let dmg = Math.round(amount);
+      if (target.shield > 0) {
+        const absorbed = Math.min(target.shield, dmg);
+        target.shield -= absorbed;
+        dmg -= absorbed;
+      }
+      target.hp = Math.max(0, target.hp - dmg);
+      spawnFloatingText(target.r, target.c, `${isCrit ? '⚡' : ''}-${Math.round(amount)}`, isCrit ? '#facc15' : '#f87171');
+      if (target.hp <= 0) {
+        state.board[target.r][target.c] = null;
+      }
+    }
+
+    function performAttack(attacker, target) {
+      const isCrit = Math.random() < 0.2;
+      const dmg = attacker.atk * (isCrit ? 1.5 : 1);
+      if (attacker.range >= 2) {
+        spawnProjectile(attacker.r, attacker.c, target.r, target.c, attacker.team === 'ally' ? '#60a5fa' : '#fb7185');
+      }
+      AudioSys.hit();
+      applyDamage(target, dmg, isCrit);
+    }
+
+    function castSkill(caster, target, foes, allies) {
+      const def = UNIT_MAP[caster.defId];
+      const mult = caster.skillMult || 1;
+      AudioSys.skill();
+      spawnFloatingText(caster.r, caster.c, def.skillName + '!', '#38bdf8');
+
+      if (def.skillType === 'aoe' || def.skillType === 'meteor') {
+        const rad = def.skillType === 'meteor' ? 2.5 : 1.7;
+        const dmg = caster.atk * (def.skillType === 'meteor' ? 2.6 : 1.9) * mult;
+        spawnProjectile(caster.r, caster.c, target.r, target.c, '#f97316');
+        foes.forEach(f => {
+          if (f.hp > 0 && Math.hypot(f.r - target.r, f.c - target.c) <= rad) {
+            applyDamage(f, dmg, true);
+          }
+        });
+      } else if (def.skillType === 'heal') {
+        const sorted = [...allies].filter(a => a.hp > 0).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp));
+        sorted.slice(0, 2).forEach(a => {
+          const heal = Math.round(caster.atk * 3.2 * mult);
+          a.hp = Math.min(a.maxHp, a.hp + heal);
+          spawnFloatingText(a.r, a.c, `+${heal}`, '#4ade80');
+        });
+      } else if (def.skillType === 'strike') {
+        applyDamage(target, caster.atk * 2.1 * mult, true);
+        target.stun = 1.0;
+      } else {
+        spawnProjectile(caster.r, caster.c, target.r, target.c, '#facc15');
+        applyDamage(target, caster.atk * 2.4 * mult, true);
+      }
+    }
+
+    function endRound(won, survivingEnemies) {
+      // 보드 초기화 및 백업 복원
+      state.board = Array.from({ length: 6 }, () => Array(6).fill(null));
+      state.combatBackup.forEach(b => {
+        const u = createUnitInstance(b.defId, b.star, 'ally');
+        u.r = b.r; u.c = b.c;
+        state.board[b.r][b.c] = u;
+      });
+
+      const interest = Math.min(5, Math.floor(state.gold / 10));
+      const bonus = won ? 1 : 0;
+      const gain = 5 + interest + bonus;
+      state.gold += gain;
+
+      if (won) {
+        AudioSys.win();
+      } else {
+        const hpLoss = 4 + survivingEnemies * 3;
+        state.playerHp = Math.max(0, state.playerHp - hpLoss);
+        AudioSys.lose();
+      }
+
+      if (state.playerHp <= 0) {
+        showEndModal(false);
+        renderAll();
+        return;
+      }
+      if (state.round >= MAX_ROUNDS) {
+        showEndModal(true);
+        renderAll();
+        return;
+      }
+
+      state.round++;
+      state.xp += 2;
+      while (state.level < 6 && state.xp >= XP_TABLE[state.level + 1]) {
+        state.xp -= XP_TABLE[state.level + 1];
+        state.level++;
+      }
+
+      rollShop(false);
+      spawnEnemyWave();
+      startPrepPhase();
+      renderAll();
+    }
+
+    function showEndModal(victory) {
+      state.phase = 'ended';
+      clearInterval(state.prepInterval);
+      clearInterval(state.battleInterval);
+      const modal = document.getElementById('endModal');
+      document.getElementById('endIcon').textContent = victory ? '🏆' : '💀';
+      document.getElementById('endTitle').textContent = victory ? '최종 승리!' : '패배했습니다';
+      document.getElementById('endDesc').textContent = victory
+        ? `라운드 ${MAX_ROUNDS}를 모두 돌파했습니다! 남은 체력: ${state.playerHp}`
+        : `라운드 ${state.round}에서 쓰러졌습니다. 다시 도전해보세요!`;
+      modal.classList.remove('hidden');
+    }
+
+    // ==============================
+    // 9. 이펙트 (투사체, 데미지 텍스트)
+    // ==============================
+    function cellCenterPct(r, c) {
+      return { x: ((c + 0.5) / 6) * 100, y: ((r + 0.5) / 6) * 100 };
+    }
+
+    function spawnFloatingText(r, c, text, color) {
+      const fx = document.getElementById('fxLayer');
+      if (!fx) return;
+      const pos = cellCenterPct(r, c);
+      const el = document.createElement('div');
+      el.className = 'floating-text';
+      el.textContent = text;
+      el.style.color = color;
+      el.style.left = `${pos.x}%`;
+      el.style.top = `${pos.y}%`;
+      fx.appendChild(el);
+      setTimeout(() => el.remove(), 860);
+    }
+
+    function spawnProjectile(r1, c1, r2, c2, color) {
+      const fx = document.getElementById('fxLayer');
+      if (!fx) return;
+      const p1 = cellCenterPct(r1, c1);
+      const p2 = cellCenterPct(r2, c2);
+      const el = document.createElement('div');
+      el.className = 'projectile';
+      el.style.background = color;
+      el.style.color = color;
+      el.style.left = `${p1.x}%`;
+      el.style.top = `${p1.y}%`;
+      el.style.transition = 'left 0.18s linear, top 0.18s linear';
+      fx.appendChild(el);
+      requestAnimationFrame(() => {
+        el.style.left = `${p2.x}%`;
+        el.style.top = `${p2.y}%`;
+      });
+      setTimeout(() => el.remove(), 200);
+    }
+
+    // ==============================
+    // 10. 렌더링
+    // ==============================
+    function createTokenEl(unit) {
+      const def = UNIT_MAP[unit.defId];
+      const tok = document.createElement('div');
+      tok.className = `unit-token cost-${def.cost} star-${unit.star} ${unit.team === 'enemy' ? 'enemy-unit' : ''}`;
+      if (unit.justMerged) {
+        tok.classList.add('merge-anim');
+        unit.justMerged = false;
+      }
+      tok.innerHTML = `
+        <div class="unit-stars stars-${unit.star}">${'★'.repeat(unit.star)}</div>
+        <div class="text-xl md:text-2xl leading-none">${def.icon}</div>
+        <div class="unit-bars">
+          <div class="hp-bar-bg relative">
+            <div class="hp-fill ${unit.team === 'enemy' ? 'enemy' : ''}" style="width:${Math.max(0, (unit.hp / unit.maxHp) * 100)}%"></div>
+            ${unit.shield > 0 ? `<div class="shield-bar" style="width:${Math.min(100, (unit.shield / unit.maxHp) * 100)}%"></div>` : ''}
+          </div>
+          <div class="mana-bar-bg">
+            <div class="mana-fill" style="width:${Math.min(100, (unit.mana / unit.maxMana) * 100)}%"></div>
+          </div>
+        </div>
+      `;
+      return tok;
+    }
+
+    function renderBoardOnly() {
+      const boardEl = document.getElementById('boardGrid');
+      boardEl.innerHTML = '';
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 6; c++) {
+          const cell = document.createElement('div');
+          cell.className = `cell ${r < 3 ? 'enemy' : 'ally'}`;
+          if (state.selected && state.selected.type === 'board' && state.selected.r === r && state.selected.c === c) {
+            cell.classList.add('selected-cell');
+          }
+
+          const unit = state.board[r][c];
+          if (unit) {
+            const tok = createTokenEl(unit);
+            if (unit.team === 'ally' && state.phase === 'prep') {
+              tok.draggable = true;
+              tok.ondragstart = () => {
+                state.dragging = { type: 'board', r, c };
+                setSellHighlight(true);
+              };
+              tok.ondragend = () => {
+                state.dragging = null;
+                setSellHighlight(false);
+              };
+            }
+            cell.appendChild(tok);
+          }
+
+          cell.onclick = () => {
+            if (state.phase === 'prep' && state.selected) {
+              if (state.selected.type === 'board' && state.selected.r === r && state.selected.c === c) {
+                state.selected = null;
+              } else if (r >= 3) {
+                moveOrSwap(state.selected, { type: 'board', r, c });
+                return;
+              } else if (unit) {
+                state.selected = { type: 'board', r, c };
+              }
+            } else if (unit) {
+              state.selected = { type: 'board', r, c };
+            }
+            renderAll();
+          };
+
+          cell.ondragover = e => {
+            if (state.phase !== 'prep' || r < 3) return;
+            e.preventDefault();
+            cell.classList.add('drag-over');
+          };
+          cell.ondragleave = () => cell.classList.remove('drag-over');
+          cell.ondrop = e => {
+            e.preventDefault();
+            cell.classList.remove('drag-over');
+            if (state.dragging) moveOrSwap(state.dragging, { type: 'board', r, c });
+          };
+
+          boardEl.appendChild(cell);
+        }
+      }
+    }
+
+    function renderBench() {
+      const benchEl = document.getElementById('benchGrid');
+      benchEl.innerHTML = '';
+      state.bench.forEach((unit, i) => {
+        const slot = document.createElement('div');
+        slot.className = 'bench-slot';
+        if (state.selected && state.selected.type === 'bench' && state.selected.i === i) {
+          slot.classList.add('selected-cell');
+        }
+        if (unit) {
+          const tok = createTokenEl(unit);
+          tok.draggable = state.phase === 'prep';
+          tok.ondragstart = () => {
+            state.dragging = { type: 'bench', i };
+            setSellHighlight(true);
+          };
+          tok.ondragend = () => {
+            state.dragging = null;
+            setSellHighlight(false);
+          };
+          slot.appendChild(tok);
+        }
+        slot.onclick = () => {
+          if (state.phase === 'prep' && state.selected) {
+            if (state.selected.type === 'bench' && state.selected.i === i) {
+              state.selected = null;
+            } else {
+              moveOrSwap(state.selected, { type: 'bench', i });
+              return;
+            }
+          } else if (unit) {
+            state.selected = { type: 'bench', i };
+          }
+          renderAll();
+        };
+        slot.ondragover = e => {
+          if (state.phase !== 'prep') return;
+          e.preventDefault();
+          slot.classList.add('drag-over');
+        };
+        slot.ondragleave = () => slot.classList.remove('drag-over');
+        slot.ondrop = e => {
+          e.preventDefault();
+          slot.classList.remove('drag-over');
+          if (state.dragging) moveOrSwap(state.dragging, { type: 'bench', i });
+        };
+        benchEl.appendChild(slot);
+      });
+    }
+
+    function renderSynergies() {
+      const list = document.getElementById('synergyList');
+      const counts = getSynergyCounts(getDeployedAllies());
+      const entries = Object.entries(SYNERGIES).sort((a, b) => counts[b[0]] - counts[a[0]]);
+      list.innerHTML = entries.map(([key, syn]) => {
+        const cnt = counts[key] || 0;
+        const tier = getSynergyTier(key, cnt);
+        const activeClass = tier === 2 ? 'border-amber-400 bg-amber-900/25' : tier === 1 ? 'border-sky-400/70 bg-sky-900/25' : 'border-slate-700/60 bg-slate-900/50 opacity-70';
+        const effectText = tier > 0 ? syn.desc[tier - 1] : syn.desc[0];
+        return `
+          <div class="rounded-xl border px-2.5 py-2 flex items-center justify-between gap-2 ${activeClass}">
+            <div class="min-w-0">
+              <div class="font-bold flex items-center gap-1.5 text-slate-100">
+                <span>${syn.icon}</span>
+                <span>${syn.name}</span>
+              </div>
+              <div class="text-[11px] text-slate-300 truncate">${effectText}</div>
+            </div>
+            <div class="text-xs font-black px-2 py-0.5 rounded-lg bg-slate-950/70 text-amber-300 shrink-0">
+              ${cnt}/${syn.thresholds[syn.thresholds.length - 1]}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderInspector() {
+      const box = document.getElementById('unitInspector');
+      const sellBtn = document.getElementById('sellSelectedBtn');
+      if (!state.selected) {
+        sellBtn.classList.add('hidden');
+        box.innerHTML = '유닛을 클릭하면 상세 능력치와 스킬 정보를 확인할 수 있습니다.';
+        return;
+      }
+      const u = state.selected.type === 'bench'
+        ? state.bench[state.selected.i]
+        : state.board[state.selected.r][state.selected.c];
+      if (!u) {
+        sellBtn.classList.add('hidden');
+        box.innerHTML = '유닛을 클릭하면 상세 능력치와 스킬 정보를 확인할 수 있습니다.';
+        return;
+      }
+      const def = UNIT_MAP[u.defId];
+      if (u.team === 'ally' && state.phase === 'prep') {
+        sellBtn.classList.remove('hidden');
+        sellBtn.textContent = `판매 (+${getSellValue(u)}G)`;
+      } else {
+        sellBtn.classList.add('hidden');
+      }
+      box.innerHTML = `
+        <div class="w-full text-left space-y-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-11 h-11 rounded-full bg-slate-800 border-2 border-amber-400/70 flex items-center justify-center text-2xl">${def.icon}</div>
+            <div>
+              <div class="font-black text-sm text-white">${def.name} <span class="text-amber-300">${'★'.repeat(u.star)}</span></div>
+              <div class="text-[11px] text-slate-400">${def.traits.map(t => SYNERGIES[t].icon + ' ' + SYNERGIES[t].name).join(' · ')}</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px] bg-slate-900/70 rounded-xl p-2 border border-slate-700/70">
+            <div>체력: <b class="text-emerald-300">${u.hp}/${u.maxHp}</b></div>
+            <div>공격력: <b class="text-rose-300">${u.atk}</b></div>
+            <div>공격속도: <b class="text-sky-300">${u.asp.toFixed(2)}</b></div>
+            <div>사거리: <b class="text-amber-200">${u.range}칸</b></div>
+          </div>
+          <div class="bg-slate-900/70 rounded-xl p-2 border border-slate-700/70">
+            <div class="text-[11px] font-bold text-sky-300 mb-0.5">스킬: ${def.skillName}</div>
+            <div class="text-[11px] text-slate-300 leading-snug">${def.skillDesc}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderShop() {
+      const container = document.getElementById('shopCards');
+      container.innerHTML = '';
+      state.shop.forEach((defId, idx) => {
+        const card = document.createElement('button');
+        if (!defId) {
+          card.className = 'shop-card empty p-2 h-24 flex items-center justify-center text-xs text-slate-500';
+          card.textContent = '판매됨';
+          container.appendChild(card);
+          return;
+        }
+        const def = UNIT_MAP[defId];
+        const canAfford = state.gold >= def.cost;
+        card.className = `shop-card cost-${def.cost} p-2 h-24 flex flex-col justify-between text-left ${canAfford ? '' : 'opacity-60'}`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between w-full">
+            <span class="text-2xl">${def.icon}</span>
+            <span class="text-xs font-black text-amber-300 bg-slate-950/70 px-1.5 py-0.5 rounded">${def.cost}G</span>
+          </div>
+          <div>
+            <div class="text-xs font-black text-white truncate">${def.name}</div>
+            <div class="text-[10px] text-slate-300 truncate">${def.traits.map(t => SYNERGIES[t].name).join(' · ')}</div>
+          </div>
+        `;
+        card.onclick = () => buyShopSlot(idx);
+        container.appendChild(card);
+      });
+    }
+
+    function setSellHighlight(active) {
+      const shop = document.getElementById('shopPanel');
+      const hint = document.getElementById('sellHintOverlay');
+      if (active) {
+        shop.classList.add('sell-zone-active');
+        hint.classList.remove('hidden');
+      } else {
+        shop.classList.remove('sell-zone-active');
+        hint.classList.add('hidden');
+      }
+    }
+
+    function renderAll() {
+      document.getElementById('roundText').textContent = `라운드 ${state.round} / ${MAX_ROUNDS}`;
+      document.getElementById('playerHpText').textContent = state.playerHp;
+      document.getElementById('goldText').textContent = `${state.gold}G`;
+      document.getElementById('timerText').textContent = state.phase === 'combat' ? '⚔️' : state.timer;
+
+      const phaseBadge = document.getElementById('phaseBadge');
+      if (state.phase === 'prep') {
+        phaseBadge.textContent = '준비 중';
+        phaseBadge.className = 'px-3 py-1 rounded-xl bg-blue-900/60 border border-blue-400/50 text-blue-200';
+      } else if (state.phase === 'combat') {
+        phaseBadge.textContent = '전투 중';
+        phaseBadge.className = 'px-3 py-1 rounded-xl bg-rose-900/70 border border-rose-400/60 text-rose-200';
+      }
+
+      document.getElementById('deployCountBadge').textContent = `배치: ${getDeployedAllies().length} / ${state.level}`;
+      document.getElementById('startBattleBtn').disabled = state.phase !== 'prep';
+
+      document.getElementById('levelText').textContent = `Lv. ${state.level}`;
+      const nextXp = state.level >= 6 ? 1 : XP_TABLE[state.level + 1];
+      document.getElementById('xpText').textContent = state.level >= 6 ? 'MAX' : `${state.xp} / ${nextXp} XP`;
+      document.getElementById('xpBar').style.width = state.level >= 6 ? '100%' : `${Math.min(100, (state.xp / nextXp) * 100)}%`;
+
+      document.getElementById('buyXpBtn').disabled = state.level >= 6 || state.gold < 4;
+      document.getElementById('rerollBtn').disabled = state.gold < 2;
+      document.getElementById('lockShopBtn').textContent = state.shopLocked ? '🔒 잠금됨' : '🔓 상점 잠금';
+
+      renderBoardOnly();
+      renderBench();
+      renderSynergies();
+      renderInspector();
+      renderShop();
+    }
+
+    // ==============================
+    // 11. 이벤트 바인딩 및 초기화
+    // ==============================
+    function resetGame() {
+      clearInterval(state.prepInterval);
+      clearInterval(state.battleInterval);
+      state.phase = 'prep';
+      state.round = 1;
+      state.playerHp = 100;
+      state.gold = 10;
+      state.level = 2;
+      state.xp = 0;
+      state.shopLocked = false;
+      state.selected = null;
+      state.bench = Array(8).fill(null);
+      state.board = Array.from({ length: 6 }, () => Array(6).fill(null));
+      // 시작 유닛 1기 제공
+      state.board[4][2] = createUnitInstance('knight', 1, 'ally');
+      rollShop(true);
+      spawnEnemyWave();
+      document.getElementById('endModal').classList.add('hidden');
+      startPrepPhase();
+      renderAll();
+    }
+
+    document.getElementById('startBattleBtn').onclick = startBattle;
+    document.getElementById('buyXpBtn').onclick = buyXp;
+    document.getElementById('rerollBtn').onclick = rerollShop;
+    document.getElementById('sellSelectedBtn').onclick = () => sellUnitAt(state.selected);
+    document.getElementById('restartBtn').onclick = resetGame;
+    document.getElementById('lockShopBtn').onclick = () => {
+      state.shopLocked = !state.shopLocked;
+      renderAll();
+    };
+    document.getElementById('muteBtn').onclick = () => {
+      AudioSys.muted = !AudioSys.muted;
+      document.getElementById('muteBtn').textContent = AudioSys.muted ? '🔇' : '🔊';
+    };
+
+    // 상점에 드래그로 판매
+    const shopPanel = document.getElementById('shopPanel');
+    shopPanel.ondragover = e => {
+      if (state.dragging && state.phase === 'prep') e.preventDefault();
+    };
+    shopPanel.ondrop = e => {
+      e.preventDefault();
+      if (state.dragging && state.phase === 'prep') {
+        sellUnitAt(state.dragging);
+        state.dragging = null;
+        setSellHighlight(false);
+      }
+    };
+
+    // [E] 키로 선택 유닛 판매
+    window.addEventListener('keydown', e => {
+      if ((e.key === 'e' || e.key === 'E') && state.selected && state.phase === 'prep') {
+        sellUnitAt(state.selected);
+      }
+    });
+
+    window.onload = resetGame;
+  </script>
+</body>
+</html>

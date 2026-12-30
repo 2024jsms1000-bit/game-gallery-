@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>컬러풀 스테이지 ♪ (Web Rhythm Game)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=Outfit:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Noto Sans KR', sans-serif;
+            background: #0f1021;
+            color: white;
+        }
+        .font-num {
+            font-family: 'Outfit', sans-serif;
+        }
+        /* 네온 그라디언트 배경 애니메이션 */
+        .bg-sekai {
+            background: linear-gradient(135deg, #1b1e3b 0%, #2a1b3d 50%, #162238 100%);
+            transition: background 0.5s ease;
+        }
+        .bg-fever {
+            background: linear-gradient(135deg, #3a1c71 0%, #d76d77 50%, #ffaf7b 100%);
+        }
+        /* 3D 스테이지 원근감 배경 효과 */
+        .stage-grid {
+            position: absolute;
+            inset: 0;
+            background-image: 
+                linear-gradient(to right, rgba(56, 224, 242, 0.08) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 102, 178, 0.08) 1px, transparent 1px);
+            background-size: 50px 50px;
+            transform: perspective(500px) rotateX(60deg) translateY(-100px) scale(2);
+            transform-origin: center top;
+            pointer-events: none;
+            animation: gridMove 4s linear infinite;
+        }
+        @keyframes gridMove {
+            0% { background-position: 0 0; }
+            100% { background-position: 0 50px; }
+        }
+        /* 판정 텍스트 팝업 애니메이션 */
+        @keyframes judgePop {
+            0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+            25% { transform: translate(-50%, -60%) scale(1.2); opacity: 1; }
+            80% { transform: translate(-50%, -65%) scale(1.0); opacity: 1; }
+            100% { transform: translate(-50%, -70%) scale(0.9); opacity: 0; }
+        }
+        .animate-judge {
+            animation: judgePop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes comboPop {
+            0% { transform: scale(1.25); }
+            100% { transform: scale(1); }
+        }
+        .animate-combo {
+            animation: comboPop 0.12s ease-out forwards;
+        }
+        /* 글래스모피즘 패널 */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+        }
+        .btn-sekai {
+            background: linear-gradient(90deg, #00e5ff 0%, #33ffcc 100%);
+            color: #0b132b;
+            box-shadow: 0 4px 15px rgba(0, 229, 255, 0.45);
+            transition: all 0.2s ease;
+        }
+        .btn-sekai:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 6px 22px rgba(51, 255, 204, 0.65);
+        }
+        .btn-sekai:active {
+            transform: translateY(1px) scale(0.98);
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="bg-sekai w-screen h-screen relative overflow-hidden">
+    <!-- 배경 원근 그리드 -->
+    <div id="bgGrid" class="stage-grid"></div>
+    <div id="feverGlow" class="absolute inset-0 pointer-events-none opacity-0 transition-opacity duration-500"
+         style="background: radial-gradient(circle at 50% 35%, rgba(255, 220, 100, 0.35), rgba(255, 80, 180, 0.2), transparent 70%);"></div>
+
+    <!-- 게임 캔버스 영역 -->
+    <canvas id="gameCanvas" class="absolute inset-0 z-10"></canvas>
+
+    <!-- 인게임 HUD (플레이 중 표시) -->
+    <div id="hudOverlay" class="hidden absolute inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+        <!-- 상단 정보바 -->
+        <div class="flex items-start justify-between w-full max-w-5xl mx-auto gap-3">
+            <!-- 좌측: 곡 제목 및 일시정지/나가기 -->
+            <div class="flex items-center gap-3 pointer-events-auto">
+                <button id="quitBtn" class="glass-panel px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold hover:bg-white/20 transition">
+                    ◀ 나가기
+                </button>
+                <div class="glass-panel px-4 py-1.5 rounded-2xl">
+                    <div id="hudSongTitle" class="text-sm sm:text-base font-black tracking-tight text-cyan-200"></div>
+                    <div id="hudDifficulty" class="text-[11px] font-bold text-pink-300"></div>
+                </div>
+            </div>
+
+            <!-- 중앙: 라이프 게이지 & 피버 게이지 -->
+            <div class="hidden sm:flex flex-col items-center gap-1.5 flex-1 max-w-xs">
+                <div class="w-full h-3.5 bg-black/50 rounded-full overflow-hidden border border-white/30 p-0.5">
+                    <div id="lifeBar" class="h-full rounded-full transition-all duration-150"
+                         style="width: 100%; background: linear-gradient(90deg, #33ffcc, #00e5ff);"></div>
+                </div>
+                <div class="flex justify-between w-full text-[11px] font-bold px-1">
+                    <span class="text-cyan-300">LIFE <span id="lifeText" class="font-num">1000</span></span>
+                    <span id="feverBadge" class="text-yellow-300 opacity-70">FEVER <span id="feverText" class="font-num">0%</span></span>
+                </div>
+                <div class="w-full h-1.5 bg-black/40 rounded-full overflow-hidden">
+                    <div id="feverBar" class="h-full rounded-full transition-all duration-150"
+                         style="width: 0%; background: linear-gradient(90deg, #ff66b2, #ffee55, #00e5ff);"></div>
+                </div>
+            </div>
+
+            <!-- 우측: 점수 -->
+            <div class="glass-panel px-4 py-1.5 rounded-2xl text-right min-w-[120px]">
+                <div class="text-[10px] font-bold text-cyan-200 tracking-widest">SCORE</div>
+                <div id="scoreText" class="font-num text-xl sm:text-2xl font-black tracking-wider text-white">0000000</div>
+            </div>
+        </div>
+
+        <!-- 모바일용 상단 라이프바 -->
+        <div class="sm:hidden w-full px-2 -mt-auto mb-auto pt-1">
+            <div class="w-full h-2.5 bg-black/50 rounded-full overflow-hidden border border-white/25">
+                <div id="lifeBarMobile" class="h-full rounded-full transition-all duration-150"
+                     style="width: 100%; background: linear-gradient(90deg, #33ffcc, #00e5ff);"></div>
+            </div>
+        </div>
+
+        <!-- 중앙 판정 및 콤보 표시 -->
+        <div class="absolute top-[36%] left-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
+            <div id="comboContainer" class="hidden flex-col items-center">
+                <div id="comboCount" class="font-num text-5xl sm:text-6xl font-black text-white drop-shadow-[0_0_15px_rgba(0,229,255,0.8)]">0</div>
+                <div class="text-xs sm:text-sm font-black tracking-[0.25em] text-cyan-200 -mt-1">COMBO</div>
+            </div>
+            <div id="judgeText" class="text-2xl sm:text-4xl font-black tracking-wider mt-2 whitespace-nowrap drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]"></div>
+        </div>
+
+        <!-- 하단 키 가이드 -->
+        <div class="flex justify-center pb-1">
+            <div class="text-[11px] sm:text-xs font-bold text-white/60 bg-black/30 px-4 py-1 rounded-full">
+                키보드: <span class="text-cyan-300">D</span> · <span class="text-cyan-300">F</span> · <span class="text-cyan-300">J</span> · <span class="text-cyan-300">K</span> (또는 레인 터치/클릭)
+            </div>
+        </div>
+    </div>
+
+    <!-- 메인 메뉴 오버레이 -->
+    <div id="menuOverlay" class="absolute inset-0 z-30 flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-2xl p-6 sm:p-8 flex flex-col gap-5 relative overflow-hidden">
+            <!-- 상단 장식 바 -->
+            <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-cyan-400 via-pink-400 to-yellow-300"></div>
+
+            <!-- 타이틀 -->
+            <div class="text-center">
+                <div class="inline-block px-3 py-0.5 rounded-full bg-pink-500/20 border border-pink-400/50 text-pink-200 text-xs font-bold mb-2">
+                    WEB RHYTHM STAGE
+                </div>
+                <h1 class="text-3xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-cyan-300 via-white to-pink-300 bg-clip-text text-transparent">
+                    컬러풀 스테이지 ♪
+                </h1>
+                <p class="text-xs sm:text-sm text-white/70 mt-1">Web Audio 신디사이저 기반 4키 리듬 게임</p>
+            </div>
+
+            <!-- 곡 선택 -->
+            <div>
+                <div class="text-xs font-bold text-cyan-200 mb-2 tracking-wider">🎵 곡 선택</div>
+                <div id="songList" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- JS로 곡 카드 생성 -->
+                </div>
+            </div>
+
+            <!-- 난이도 & 배속 설정 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- 난이도 -->
+                <div>
+                    <div class="text-xs font-bold text-pink-200 mb-2 tracking-wider">🔥 난이도</div>
+                    <div class="flex gap-2" id="diffSelector">
+                        <button data-diff="EASY" class="diff-btn flex-1 py-2 rounded-xl text-xs font-black border border-white/20 bg-white/10 transition">EASY</button>
+                        <button data-diff="NORMAL" class="diff-btn flex-1 py-2 rounded-xl text-xs font-black border border-cyan-300 bg-cyan-400/30 transition">NORMAL</button>
+                        <button data-diff="HARD" class="diff-btn flex-1 py-2 rounded-xl text-xs font-black border border-white/20 bg-white/10 transition">HARD</button>
+                    </div>
+                </div>
+                <!-- 배속 설정 -->
+                <div>
+                    <div class="flex justify-between items-center text-xs font-bold text-yellow-200 mb-2">
+                        <span>⚡ 노트 배속</span>
+                        <span id="speedValue" class="font-num text-base text-white">5.0x</span>
+                    </div>
+                    <input id="speedSlider" type="range" min="1" max="10" step="0.5" value="5"
+                           class="w-full accent-cyan-400 cursor-pointer h-2 bg-white/20 rounded-lg">
+                </div>
+            </div>
+
+            <!-- 노트 안내 배지 -->
+            <div class="flex flex-wrap justify-center gap-2 text-[11px] font-bold">
+                <span class="px-2.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-200">● 일반 탭</span>
+                <span class="px-2.5 py-1 rounded-full bg-yellow-500/20 border border-yellow-400/50 text-yellow-200">★ 크리티컬</span>
+                <span class="px-2.5 py-1 rounded-full bg-pink-500/20 border border-pink-400/50 text-pink-200">▲ 플릭</span>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200">┃ 롱 노트</span>
+            </div>
+
+            <!-- 시작 버튼 -->
+            <button id="startBtn" class="btn-sekai w-full py-3.5 rounded-2xl text-lg font-black tracking-wide cursor-pointer">
+                LIVE START !
+            </button>
+        </div>
+    </div>
+
+    <!-- 결과 화면 오버레이 -->
+    <div id="resultOverlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div class="glass-panel rounded-3xl w-full max-w-md p-6 sm:p-7 flex flex-col gap-4 relative overflow-hidden">
+            <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-yellow-300 via-pink-400 to-cyan-400"></div>
+
+            <div class="text-center">
+                <div id="resultTitle" class="text-xl font-black text-cyan-200">STAGE CLEAR!</div>
+                <div id="resultSongName" class="text-xs text-white/70 mt-0.5"></div>
+            </div>
+
+            <!-- 랭크 & 점수 -->
+            <div class="flex items-center justify-between bg-black/30 rounded-2xl p-4 border border-white/15">
+                <div>
+                    <div class="text-[11px] font-bold text-white/60">SCORE</div>
+                    <div id="resultScore" class="font-num text-3xl font-black text-white">0</div>
+                    <div class="text-xs font-bold text-cyan-300 mt-1">MAX COMBO: <span id="resultMaxCombo" class="font-num">0</span></div>
+                </div>
+                <div id="resultRank" class="font-num text-6xl font-black bg-gradient-to-b from-yellow-200 to-orange-400 bg-clip-text text-transparent drop-shadow-[0_0_20px_rgba(255,215,0,0.5)]">
+                    S
+                </div>
+            </div>
+
+            <!-- 판정 상세 -->
+            <div class="grid grid-cols-5 gap-1.5 text-center bg-white/5 rounded-2xl p-3 border border-white/10">
+                <div>
+                    <div class="text-[10px] font-black text-cyan-300">PERFECT</div>
+                    <div id="cntPerfect" class="font-num text-base font-bold">0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-black text-pink-300">GREAT</div>
+                    <div id="cntGreat" class="font-num text-base font-bold">0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-black text-blue-300">GOOD</div>
+                    <div id="cntGood" class="font-num text-base font-bold">0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-black text-gray-300">BAD</div>
+                    <div id="cntBad" class="font-num text-base font-bold">0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-black text-red-400">MISS</div>
+                    <div id="cntMiss" class="font-num text-base font-bold">0</div>
+                </div>
+            </div>
+
+            <!-- 버튼 -->
+            <div class="flex gap-3 mt-1">
+                <button id="backMenuBtn" class="flex-1 py-3 rounded-xl font-bold text-sm bg-white/15 hover:bg-white/25 transition cursor-pointer">
+                    곡 선택으로
+                </button>
+                <button id="retryBtn" class="btn-sekai flex-1 py-3 rounded-xl font-black text-sm cursor-pointer">
+                    다시 도전!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ==========================================
+         * 1. 곡 데이터 및 비트맵 생성기
+         * ==========================================
+         */
+        const SONGS = [
+            {
+                id: 'starlight',
+                title: '스타라이트 멜로디',
+                artist: 'Sekai Synth Project',
+                bpm: 132,
+                duration: 42, // 초
+                themeColor: '#00e5ff',
+                badge: 'POP / ELECTRONICA',
+                // J-Pop 스타일 코드 진행 (MIDI 번호 기준)
+                chords: [
+                    [60, 64, 67, 71], // Cmaj7
+                    [62, 65, 69, 72], // Dm7
+                    [64, 67, 71, 74], // Em7
+                    [65, 69, 72, 76], // Fmaj7
+                ],
+                melody: [72, 74, 76, 79, 76, 74, 72, 69, 71, 74, 79, 76, 74, 72, 71, 67]
+            },
+            {
+                id: 'neon_pulse',
+                title: '네온 펄스 오버드라이브',
+                artist: 'Vocalo-Beat Lab',
+                bpm: 158,
+                duration: 45,
+                themeColor: '#ff66b2',
+                badge: 'HIGH BPM / FUTURE',
+                chords: [
+                    [57, 60, 64, 67], // Am7
+                    [53, 57, 60, 64], // Fmaj7
+                    [55, 59, 62, 67], // G6
+                    [60, 64, 67, 71], // Cmaj7
+                ],
+                melody: [76, 79, 81, 79, 76, 74, 72, 74, 76, 79, 84, 81, 79, 76, 74, 76]
+            }
+        ];
+
+        function midiToFreq(m) {
+            return 440 * Math.pow(2, (m - 69) / 12);
+        }
+
+        function generateChart(song, difficulty) {
+            const beatSec = 60 / song.bpm;
+            const totalBeats = Math.floor((song.duration - 2) / beatSec);
+            const notes = [];
+            let nextId = 1;
+
+            // 난이도별 밀도 및 패턴 설정
+            const subStep = difficulty === 'EASY' ? 1 : (difficulty === 'NORMAL' ? 0.5 : 0.5);
+            const density = difficulty === 'EASY' ? 0.55 : (difficulty === 'NORMAL' ? 0.72 : 0.92);
+            const startBeat = 4; // 4박자 카운트인 후 시작
+
+            for (let b = startBeat; b < totalBeats; b += subStep) {
+                const time = b * beatSec;
+                const isMainBeat = Math.abs(b - Math.round(b)) < 0.01;
+                const isMeasureStart = Math.abs((b % 4)) < 0.01;
+
+                // 리듬 패턴에 따라 노트 생성 여부 결정
+                if (!isMainBeat && Math.random() > (difficulty === 'HARD' ? 0.75 : 0.35)) continue;
+                if (isMainBeat && Math.random() > density && !isMeasureStart) continue;
+
+                const lane = Math.floor(Math.random() * 4);
+                let type = 'normal';
+
+                // 노트 타입 분배
+                const r = Math.random();
+                if (isMeasureStart && r < 0.35) {
+                    type = 'critical';
+                } else if (difficulty !== 'EASY' && r < 0.20) {
+                    type = 'flick';
+                } else if (isMainBeat && r > 0.80 && b + 1.5 < totalBeats) {
+                    type = 'hold';
+                }
+
+                const note = {
+                    id: nextId++,
+                    lane,
+                    time,
+                    type,
+                    endTime: type === 'hold' ? time + beatSec * (difficulty === 'HARD' ? 1 : 1.5) : time,
+                    hit: false,
+                    missed: false,
+                    holding: false,
+                    holdCompleted: false
+                };
+                notes.push(note);
+
+                // HARD 난이도에서는 가끔 동시치기(더블 탭) 생성
+                if (difficulty === 'HARD' && isMeasureStart && Math.random() < 0.45 && type !== 'hold') {
+                    const secondLane = (lane + 2) % 4;
+                    notes.push({
+                        id: nextId++,
+                        lane: secondLane,
+                        time,
+                        type: type === 'critical' ? 'critical' : 'normal',
+                        endTime: time,
+                        hit: false,
+                        missed: false,
+                        holding: false,
+                        holdCompleted: false
+                    });
+                }
+            }
+
+            // 시간순 정렬
+            notes.sort((a, b) => a.time - b.time);
+            return notes;
+        }
+
+        /**
+         * ==========================================
+         * 2. Web Audio API 신디사이저 엔진
+         * ==========================================
+         */
+        class RhythmAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                    this.masterGain = this.ctx.createGain();
+                    this.masterGain.gain.value = 0.45;
+                    this.masterGain.connect(this.ctx.destination);
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // 타격음 (일반 / 크리티컬 / 플릭)
+            playHitSound(type = 'normal') {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                if (type === 'critical') {
+                    // 반짝이는 벨 + 펀치
+                    [1046.5, 1567.98].forEach((freq, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.02);
+                        gain.gain.setValueAtTime(0.28, now + i * 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18 + i * 0.02);
+                        osc.connect(gain);
+                        gain.connect(this.masterGain);
+                        osc.start(now + i * 0.02);
+                        osc.stop(now + 0.22);
+                    });
+                } else if (type === 'flick') {
+                    // 위로 훑는 스와이프 사운드
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, now);
+                    osc.frequency.exponentialRampToValueAtTime(1800, now + 0.1);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now);
+                    osc.stop(now + 0.14);
+                } else {
+                    // 깔끔한 탭 사운드
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(980, now);
+                    osc.frequency.exponentialRampToValueAtTime(320, now + 0.05);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now);
+                    osc.stop(now + 0.07);
+                }
+            }
+
+            // 드럼 킥
+            playKick(time) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.frequency.setValueAtTime(150, time);
+                osc.frequency.exponentialRampToValueAtTime(42, time + 0.12);
+                gain.gain.setValueAtTime(0.5, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.14);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(time);
+                osc.stop(time + 0.15);
+            }
+
+            // 하이햇
+            playHat(time) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(6000 + Math.random() * 2000, time);
+                gain.gain.setValueAtTime(0.03, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(time);
+                osc.stop(time + 0.05);
+            }
+
+            // 신스 멜로디
+            playSynth(freq, time, duration, type = 'sawtooth', vol = 0.09) {
+                const osc = this.ctx.createOscillator();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, time);
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(2200, time);
+                filter.frequency.exponentialRampToValueAtTime(600, time + duration);
+
+                gain.gain.setValueAtTime(0.001, time);
+                gain.gain.linearRampToValueAtTime(vol, time + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(time);
+                osc.stop(time + duration + 0.02);
+            }
+
+            // 곡 전체 트랙을 AudioContext 타임라인에 스케줄링
+            scheduleSong(song, startTime) {
+                const beatSec = 60 / song.bpm;
+                const totalBeats = Math.floor(song.duration / beatSec);
+
+                for (let b = 0; b < totalBeats; b++) {
+                    const t = startTime + b * beatSec;
+                    // 4/4 킥 & 엇박 하이햇
+                    this.playKick(t);
+                    this.playHat(t + beatSec * 0.5);
+
+                    // 코드 패드 (4박자마다)
+                    if (b % 4 === 0) {
+                        const chord = song.chords[Math.floor(b / 4) % song.chords.length];
+                        chord.forEach(note => {
+                            this.playSynth(midiToFreq(note), t, beatSec * 3.8, 'triangle', 0.05);
+                        });
+                    }
+
+                    // 멜로디 아르페지오
+                    const melIdx = b % song.melody.length;
+                    this.playSynth(midiToFreq(song.melody[melIdx]), t, beatSec * 0.45, 'sawtooth', 0.06);
+                    if (b >= 4) {
+                        const subIdx = (b + 2) % song.melody.length;
+                        this.playSynth(midiToFreq(song.melody[subIdx]), t + beatSec * 0.5, beatSec * 0.35, 'square', 0.035);
+                    }
+                }
+            }
+        }
+
+        const audio = new RhythmAudioEngine();
+
+        /**
+         * ==========================================
+         * 3. 게임 상태 & UI 바인딩
+         * ==========================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let selectedSong = SONGS[0];
+        let selectedDiff = 'NORMAL';
+        let noteSpeed = 5.0; // 배속 1 ~ 10
+
+        let isPlaying = false;
+        let songStartTime = 0;
+        let notes = [];
+        let particles = [];
+        let lanePressed = [false, false, false, false];
+        let laneFlash = [0, 0, 0, 0];
+
+        // 점수 및 판정 카운트
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let life = 1000;
+        let fever = 0; // 0 ~ 100
+        let isFever = false;
+        let counts = { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 };
+
+        // 반응형 캔버스 리사이즈
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = window.innerWidth * dpr;
+            canvas.height = window.innerHeight * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // 메인 메뉴 곡 리스트 렌더링
+        function renderSongList() {
+            const list = document.getElementById('songList');
+            list.innerHTML = '';
+            SONGS.forEach(song => {
+                const active = song.id === selectedSong.id;
+                const el = document.createElement('button');
+                el.className = `text-left p-3.5 rounded-2xl border transition cursor-pointer ${
+                    active 
+                    ? 'bg-white/20 border-cyan-300 shadow-[0_0_15px_rgba(0,229,255,0.3)]' 
+                    : 'bg-white/5 border-white/15 hover:bg-white/10'
+                }`;
+                el.innerHTML = `
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-black/40" style="color:${song.themeColor}">${song.badge}</span>
+                        <span class="font-num text-xs font-bold text-white/70">BPM ${song.bpm}</span>
+                    </div>
+                    <div class="text-sm sm:text-base font-black text-white">${song.title}</div>
+                    <div class="text-[11px] text-white/60">${song.artist}</div>
+                `;
+                el.addEventListener('click', () => {
+                    selectedSong = song;
+                    renderSongList();
+                });
+                list.appendChild(el);
+            });
+        }
+        renderSongList();
+
+        // 난이도 선택 버튼
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedDiff = btn.dataset.diff;
+                document.querySelectorAll('.diff-btn').forEach(b => {
+                    b.className = 'diff-btn flex-1 py-2 rounded-xl text-xs font-black border border-white/20 bg-white/10 transition cursor-pointer';
+                });
+                const colorClass = selectedDiff === 'EASY'
+                    ? 'border-emerald-300 bg-emerald-400/30'
+                    : (selectedDiff === 'NORMAL' ? 'border-cyan-300 bg-cyan-400/30' : 'border-pink-400 bg-pink-500/30');
+                btn.className = `diff-btn flex-1 py-2 rounded-xl text-xs font-black border transition cursor-pointer ${colorClass}`;
+            });
+        });
+
+        // 배속 슬라이더
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+        speedSlider.addEventListener('input', (e) => {
+            noteSpeed = parseFloat(e.target.value);
+            speedValue.textContent = noteSpeed.toFixed(1) + 'x';
+        });
+
+        /**
+         * ==========================================
+         * 4. 게임 시작 / 종료 / 결과 처리
+         * ==========================================
+         */
+        function startGame() {
+            audio.init();
+            document.getElementById('menuOverlay').classList.add('hidden');
+            document.getElementById('resultOverlay').classList.add('hidden');
+            document.getElementById('hudOverlay').classList.remove('hidden');
+
+            document.getElementById('hudSongTitle').textContent = selectedSong.title;
+            document.getElementById('hudDifficulty').textContent = `${selectedDiff} · BPM ${selectedSong.bpm} · ${noteSpeed.toFixed(1)}x`;
+
+            // 상태 초기화
+            notes = generateChart(selectedSong, selectedDiff);
+            particles = [];
+            score = 0;
+            combo = 0;
+            maxCombo = 0;
+            life = 1000;
+            fever = 0;
+            isFever = false;
+            counts = { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 };
+            updateHUD();
+            setFeverVisual(false);
+
+            songStartTime = audio.ctx.currentTime + 0.2;
+            audio.scheduleSong(selectedSong, songStartTime);
+            isPlaying = true;
+            requestAnimationFrame(gameLoop);
+        }
+
+        function endGame(failed = false) {
+            isPlaying = false;
+            setFeverVisual(false);
+            document.getElementById('hudOverlay').classList.add('hidden');
+            document.getElementById('resultOverlay').classList.remove('hidden');
+
+            document.getElementById('resultTitle').textContent = failed ? 'STAGE FAILED...' : 'STAGE CLEAR!';
+            document.getElementById('resultSongName').textContent = `${selectedSong.title} (${selectedDiff})`;
+            document.getElementById('resultScore').textContent = score.toLocaleString();
+            document.getElementById('resultMaxCombo').textContent = maxCombo;
+            document.getElementById('cntPerfect').textContent = counts.PERFECT;
+            document.getElementById('cntGreat').textContent = counts.GREAT;
+            document.getElementById('cntGood').textContent = counts.GOOD;
+            document.getElementById('cntBad').textContent = counts.BAD;
+            document.getElementById('cntMiss').textContent = counts.MISS;
+
+            // 랭크 산정
+            const total = notes.length || 1;
+            const acc = (counts.PERFECT * 1 + counts.GREAT * 0.75 + counts.GOOD * 0.5) / total;
+            let rank = 'C';
+            if (failed) rank = 'C';
+            else if (acc >= 0.9) rank = 'S';
+            else if (acc >= 0.78) rank = 'A';
+            else if (acc >= 0.6) rank = 'B';
+            document.getElementById('resultRank').textContent = rank;
+        }
+
+        function setFeverVisual(active) {
+            document.body.classList.toggle('bg-fever', active);
+            document.body.classList.toggle('bg-sekai', !active);
+            document.getElementById('feverGlow').style.opacity = active ? '1' : '0';
+        }
+
+        function updateHUD() {
+            document.getElementById('scoreText').textContent = String(score).padStart(7, '0');
+            const lifePct = Math.max(0, Math.min(100, (life / 1000) * 100));
+            const lifeBar = document.getElementById('lifeBar');
+            const lifeBarMobile = document.getElementById('lifeBarMobile');
+            const barBg = life < 300 
+                ? 'linear-gradient(90deg, #ff4d6d, #ff8fa3)' 
+                : 'linear-gradient(90deg, #33ffcc, #00e5ff)';
+            lifeBar.style.width = lifePct + '%';
+            lifeBar.style.background = barBg;
+            lifeBarMobile.style.width = lifePct + '%';
+            lifeBarMobile.style.background = barBg;
+            document.getElementById('lifeText').textContent = life;
+
+            document.getElementById('feverBar').style.width = Math.min(100, fever) + '%';
+            document.getElementById('feverText').textContent = Math.floor(fever) + '%';
+            document.getElementById('feverBadge').textContent = isFever ? '★ FEVER TIME ★' : `FEVER ${Math.floor(fever)}%`;
+
+            const comboContainer = document.getElementById('comboContainer');
+            const comboEl = document.getElementById('comboCount');
+            if (combo >= 2) {
+                comboContainer.classList.remove('hidden');
+                comboContainer.classList.add('flex');
+                comboEl.textContent = combo;
+                comboEl.classList.remove('animate-combo');
+                void comboEl.offsetWidth;
+                comboEl.classList.add('animate-combo');
+            } else {
+                comboContainer.classList.add('hidden');
+                comboContainer.classList.remove('flex');
+            }
+        }
+
+        function showJudge(text, color) {
+            const el = document.getElementById('judgeText');
+            el.textContent = text;
+            el.style.color = color;
+            el.classList.remove('animate-judge');
+            void el.offsetWidth;
+            el.classList.add('animate-judge');
+        }
+
+        /**
+         * ==========================================
+         * 5. 판정 및 파티클 효과
+         * ==========================================
+         */
+        function applyJudgment(judge, noteType = 'normal', lane = 0) {
+            counts[judge]++;
+            const mult = isFever ? 1.5 : 1.0;
+
+            if (judge === 'PERFECT') {
+                score += Math.round((noteType === 'critical' ? 1500 : 1000) * mult);
+                combo++;
+                life = Math.min(1000, life + 15);
+                fever = Math.min(100, fever + 4);
+                showJudge(noteType === 'critical' ? 'PERFECT!!' : 'PERFECT', '#38f9ff');
+                audio.playHitSound(noteType);
+                spawnParticles(lane, noteType === 'critical' ? '#ffee55' : (noteType === 'flick' ? '#ff66b2' : '#00e5ff'), 12);
+            } else if (judge === 'GREAT') {
+                score += Math.round(700 * mult);
+                combo++;
+                life = Math.min(1000, life + 5);
+                fever = Math.min(100, fever + 2);
+                showJudge('GREAT', '#ff85c0');
+                audio.playHitSound(noteType);
+                spawnParticles(lane, '#ff85c0', 8);
+            } else if (judge === 'GOOD') {
+                score += Math.round(400 * mult);
+                combo++;
+                showJudge('GOOD', '#66b2ff');
+                audio.playHitSound('normal');
+                spawnParticles(lane, '#66b2ff', 5);
+            } else if (judge === 'BAD') {
+                score += 100;
+                combo = 0;
+                life = Math.max(0, life - 50);
+                fever = Math.max(0, fever - 10);
+                showJudge('BAD', '#b0b8c1');
+            } else {
+                combo = 0;
+                life = Math.max(0, life - 80);
+                fever = Math.max(0, fever - 15);
+                showJudge('MISS', '#ff4d6d');
+            }
+
+            if (combo > maxCombo) maxCombo = combo;
+
+            // 피버 타임 발동/해제
+            if (!isFever && (fever >= 100 || combo >= 30)) {
+                isFever = true;
+                fever = 100;
+                setFeverVisual(true);
+            } else if (isFever && fever <= 0) {
+                isFever = false;
+                setFeverVisual(false);
+            }
+
+            updateHUD();
+
+            if (life <= 0) {
+                endGame(true);
+            }
+        }
+
+        function spawnParticles(lane, color, count) {
+            const geom = getHighwayGeometry();
+            const pos = projectPoint(lane + 0.5, 1, geom);
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2 + Math.random() * 6;
+                particles.push({
+                    x: pos.x,
+                    y: pos.y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 2.5,
+                    radius: 3 + Math.random() * 4,
+                    color,
+                    alpha: 1
+                });
+            }
+        }
+
+        /**
+         * ==========================================
+         * 6. 3D 원근감 레인 좌표 변환 & 렌더링
+         * ==========================================
+         */
+        function getHighwayGeometry() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const topY = h * 0.14;
+            const judgeY = h * 0.86;
+            const topWidth = Math.min(w * 0.28, 220);
+            const bottomWidth = Math.min(w * 0.86, 680);
+            return { w, h, topY, judgeY, topWidth, bottomWidth };
+        }
+
+        // progress: 0 (상단 소실점) ~ 1 (판정선)
+        function projectPoint(lanePos, progress, g) {
+            // 원근감을 살린 비선형 Z 보간
+            const persp = Math.pow(Math.max(0, progress), 1.65);
+            const y = g.topY + (g.judgeY - g.topY) * persp;
+            const currentWidth = g.topWidth + (g.bottomWidth - g.topWidth) * persp;
+            const x = g.w / 2 - currentWidth / 2 + (lanePos / 4) * currentWidth;
+            const scale = 0.3 + 0.7 * persp;
+            return { x, y, currentWidth, scale, persp };
+        }
+
+        function handleLanePress(lane) {
+            lanePressed[lane] = true;
+            laneFlash[lane] = 1;
+            if (!isPlaying) return;
+
+            const currentTime = audio.ctx.currentTime - songStartTime;
+            // 판정 윈도우 내에서 해당 레인의 가장 가까운 노트 탐색
+            let candidate = null;
+            let bestDiff = Infinity;
+
+            for (const note of notes) {
+                if (note.lane !== lane || note.hit || note.missed) continue;
+                const diff = Math.abs(note.time - currentTime);
+                if (diff < 0.22 && diff < bestDiff) {
+                    bestDiff = diff;
+                    candidate = note;
+                }
+            }
+
+            if (!candidate) return;
+
+            candidate.hit = true;
+            if (candidate.type === 'hold') {
+                candidate.holding = true;
+            }
+
+            if (bestDiff <= 0.065) applyJudgment('PERFECT', candidate.type, lane);
+            else if (bestDiff <= 0.115) applyJudgment('GREAT', candidate.type, lane);
+            else if (bestDiff <= 0.165) applyJudgment('GOOD', candidate.type, lane);
+            else applyJudgment('BAD', candidate.type, lane);
+        }
+
+        function handleLaneRelease(lane) {
+            lanePressed[lane] = false;
+        }
+
+        // 키보드 입력 (D, F, J, K)
+        const KEY_MAP = { 'KeyD': 0, 'KeyF': 1, 'KeyJ': 2, 'KeyK': 3 };
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            if (KEY_MAP.hasOwnProperty(e.code)) {
+                handleLanePress(KEY_MAP[e.code]);
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (KEY_MAP.hasOwnProperty(e.code)) {
+                handleLaneRelease(KEY_MAP[e.code]);
+            }
+        });
+
+        // 터치 및 마우스 클릭 지원
+        function getLaneFromPointer(clientX) {
+            const g = getHighwayGeometry();
+            const left = g.w / 2 - g.bottomWidth / 2;
+            const rel = (clientX - left) / g.bottomWidth;
+            const lane = Math.floor(rel * 4);
+            return Math.max(0, Math.min(3, lane));
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (!isPlaying) return;
+            const lane = getLaneFromPointer(e.clientX);
+            handleLanePress(lane);
+        });
+        canvas.addEventListener('pointerup', (e) => {
+            const lane = getLaneFromPointer(e.clientX);
+            handleLaneRelease(lane);
+        });
+
+        // 버튼 이벤트 연결
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('retryBtn').addEventListener('click', startGame);
+        document.getElementById('backMenuBtn').addEventListener('click', () => {
+            document.getElementById('resultOverlay').classList.add('hidden');
+            document.getElementById('menuOverlay').classList.remove('hidden');
+        });
+        document.getElementById('quitBtn').addEventListener('click', () => {
+            isPlaying = false;
+            setFeverVisual(false);
+            document.getElementById('hudOverlay').classList.add('hidden');
+            document.getElementById('menuOverlay').classList.remove('hidden');
+        });
+
+        /**
+         * ==========================================
+         * 7. 메인 렌더링 루프
+         * ==========================================
+         */
+        function gameLoop() {
+            if (!isPlaying) return;
+
+            const currentTime = audio.ctx.currentTime - songStartTime;
+            const g = getHighwayGeometry();
+            ctx.clearRect(0, 0, g.w, g.h);
+
+            // 배속에 따른 노트 낙하 표시 시간 (초)
+            const approachTime = 2.1 - (noteSpeed - 1) * 0.16;
+
+            // 1) 레인(하이웨이) 사다리꼴 배경 그리기
+            const tl = projectPoint(0, 0, g);
+            const tr = projectPoint(4, 0, g);
+            const bl = projectPoint(0, 1.15, g);
+            const br = projectPoint(4, 1.15, g);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(tl.x, tl.y);
+            ctx.lineTo(tr.x, tr.y);
+            ctx.lineTo(br.x, br.y);
+            ctx.lineTo(bl.x, bl.y);
+            ctx.closePath();
+            const laneGrad = ctx.createLinearGradient(0, g.topY, 0, g.judgeY);
+            laneGrad.addColorStop(0, 'rgba(15, 20, 45, 0.72)');
+            laneGrad.addColorStop(1, isFever ? 'rgba(65, 20, 75, 0.88)' : 'rgba(20, 28, 60, 0.85)');
+            ctx.fillStyle = laneGrad;
+            ctx.fill();
+            ctx.strokeStyle = isFever ? 'rgba(255, 220, 100, 0.8)' : 'rgba(0, 229, 255, 0.6)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // 각 레인 터치 플래시
+            for (let i = 0; i < 4; i++) {
+                if (laneFlash[i] > 0.01) {
+                    const pTopL = projectPoint(i, 0, g);
+                    const pTopR = projectPoint(i + 1, 0, g);
+                    const pBotL = projectPoint(i, 1.05, g);
+                    const pBotR = projectPoint(i + 1, 1.05, g);
+                    ctx.beginPath();
+                    ctx.moveTo(pTopL.x, pTopL.y);
+                    ctx.lineTo(pTopR.x, pTopR.y);
+                    ctx.lineTo(pBotR.x, pBotR.y);
+                    ctx.lineTo(pBotL.x, pBotL.y);
+                    ctx.closePath();
+                    ctx.fillStyle = `rgba(0, 229, 255, ${laneFlash[i] * 0.28})`;
+                    ctx.fill();
+                    laneFlash[i] *= lanePressed[i] ? 0.96 : 0.82;
+                }
+            }
+
+            // 레인 구분선
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 1.5;
+            for (let i = 1; i < 4; i++) {
+                const top = projectPoint(i, 0, g);
+                const bot = projectPoint(i, 1.15, g);
+                ctx.beginPath();
+                ctx.moveTo(top.x, top.y);
+                ctx.lineTo(bot.x, bot.y);
+                ctx.stroke();
+            }
+
+            // 판정선(빛나는 시안/화이트 라인)
+            const jL = projectPoint(0, 1, g);
+            const jR = projectPoint(4, 1, g);
+            ctx.beginPath();
+            ctx.moveTo(jL.x, jL.y);
+            ctx.lineTo(jR.x, jR.y);
+            ctx.strokeStyle = isFever ? '#ffee55' : '#00f2fe';
+            ctx.lineWidth = 5;
+            ctx.shadowColor = isFever ? '#ffee55' : '#00f2fe';
+            ctx.shadowBlur = 16;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // 판정선 아래 키 라벨
+            const labels = ['D', 'F', 'J', 'K'];
+            ctx.font = '900 16px Outfit, sans-serif';
+            ctx.textAlign = 'center';
+            for (let i = 0; i < 4; i++) {
+                const kp = projectPoint(i + 0.5, 1.07, g);
+                ctx.fillStyle = lanePressed[i] ? '#33ffcc' : 'rgba(255,255,255,0.65)';
+                ctx.fillText(labels[i], kp.x, kp.y);
+            }
+            ctx.restore();
+
+            // 2) 노트 업데이트 및 그리기
+            for (const note of notes) {
+                // MISS 체크
+                if (!note.hit && !note.missed && currentTime - note.time > 0.22) {
+                    note.missed = true;
+                    applyJudgment('MISS', note.type, note.lane);
+                }
+
+                // 롱 노트 홀드 처리
+                if (note.type === 'hold' && note.holding && !note.holdCompleted) {
+                    if (currentTime >= note.endTime) {
+                        note.holdCompleted = true;
+                        score += 300;
+                        spawnParticles(note.lane, '#33ff99', 6);
+                        updateHUD();
+                    }
+                }
+
+                // 롱 노트 리본 그리기
+                if (note.type === 'hold' && !note.missed && !note.holdCompleted) {
+                    const startP = Math.max(0, Math.min(1.05, 1 - (note.time - currentTime) / approachTime));
+                    const endP = Math.max(0, Math.min(1.05, 1 - (note.endTime - currentTime) / approachTime));
+                    if (startP > 0 && endP < 1.05) {
+                        const sL = projectPoint(note.lane + 0.12, startP, g);
+                        const sR = projectPoint(note.lane + 0.88, startP, g);
+                        const eL = projectPoint(note.lane + 0.12, endP, g);
+                        const eR = projectPoint(note.lane + 0.88, endP, g);
+                        ctx.beginPath();
+                        ctx.moveTo(eL.x, eL.y);
+                        ctx.lineTo(eR.x, eR.y);
+                        ctx.lineTo(sR.x, sR.y);
+                        ctx.lineTo(sL.x, sL.y);
+                        ctx.closePath();
+                        ctx.fillStyle = 'rgba(51, 255, 153, 0.55)';
+                        ctx.fill();
+                        ctx.strokeStyle = 'rgba(180, 255, 220, 0.9)';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+                }
+
+                if (note.hit || note.missed) continue;
+
+                const progress = 1 - (note.time - currentTime) / approachTime;
+                if (progress < 0 || progress > 1.15) continue;
+
+                const left = projectPoint(note.lane + 0.06, progress, g);
+                const right = projectPoint(note.lane + 0.94, progress, g);
+                const noteW = right.x - left.x;
+                const noteH = Math.max(6, 18 * left.scale);
+
+                let color = '#00e5ff'; // 일반 (시안)
+                let border = '#ffffff';
+                if (note.type === 'critical') { color = '#ffd93d'; border = '#fff7cc'; }
+                else if (note.type === 'flick') { color = '#ff5da2'; border = '#ffe3f1'; }
+                else if (note.type === 'hold') { color = '#33ff99'; border = '#e0fff0'; }
+
+                // 노트 본체
+                ctx.save();
+                ctx.fillStyle = color;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 12 * left.scale;
+                ctx.beginPath();
+                ctx.roundRect(left.x, left.y - noteH / 2, noteW, noteH, 6 * left.scale);
+                ctx.fill();
+                ctx.strokeStyle = border;
+                ctx.lineWidth = 2 * left.scale;
+                ctx.stroke();
+
+                // 플릭 노트 위쪽 화살표 표시
+                if (note.type === 'flick') {
+                    const cx = (left.x + right.x) / 2;
+                    const ay = left.y - noteH * 0.9;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, ay - 12 * left.scale);
+                    ctx.lineTo(cx - 10 * left.scale, ay);
+                    ctx.lineTo(cx + 10 * left.scale, ay);
+                    ctx.closePath();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // 3) 파티클 그리기
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.2;
+                p.alpha -= 0.04;
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 곡 종료 체크
+            if (currentTime > selectedSong.duration) {
+                endGame(false);
+                return;
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>

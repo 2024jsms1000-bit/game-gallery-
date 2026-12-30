@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>무한의 계단 - Infinite Stairs</title>
+    <!-- 레트로 감성의 한글/영문 픽셀 폰트 적용 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/DungGeunMo.woff" rel="stylesheet">
+    <style>
+        @font-face {
+            font-family: 'DungGeunMo';
+            src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/DungGeunMo.woff') format('woff');
+            font-weight: normal;
+            font-style: normal;
+        }
+
+        :root {
+            --ui-bg: rgba(15, 23, 42, 0.85);
+            --ui-border: #ffffff;
+            --accent-turn: #f43f5e;
+            --accent-turn-dark: #be123c;
+            --accent-climb: #3b82f6;
+            --accent-climb-dark: #1d4ed8;
+            --gold: #fbbf24;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: manipulation; /* 더블탭 확대 방지 */
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1e293b;
+            font-family: 'DungGeunMo', 'Press Start 2P', monospace;
+            color: #ffffff;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+
+        /* 상단 인게임 HUD */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 16px 20px;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        .hud-top-row {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .best-badge {
+            background: rgba(0, 0, 0, 0.45);
+            border: 2px solid rgba(255, 255, 255, 0.7);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 16px;
+            color: var(--gold);
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        .mute-btn {
+            pointer-events: auto;
+            background: rgba(0, 0, 0, 0.45);
+            border: 2px solid #ffffff;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.4);
+            transition: transform 0.1s;
+        }
+
+        .mute-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.4);
+        }
+
+        /* 타이머(스태미나) 게이지 바 */
+        .timer-wrapper {
+            width: 100%;
+            max-width: 360px;
+            height: 22px;
+            background: #0f172a;
+            border: 3px solid #ffffff;
+            border-radius: 12px;
+            padding: 2px;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        #timer-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #ef4444 0%, #facc15 50%, #22c55e 100%);
+            border-radius: 8px;
+            transform-origin: left center;
+            transition: width 0.05s linear;
+        }
+
+        /* 현재 점수 표시 */
+        #score-display {
+            font-size: 52px;
+            line-height: 1;
+            margin-top: 4px;
+            color: #ffffff;
+            text-shadow: 4px 4px 0 #0f172a, -2px -2px 0 #0f172a, 2px -2px 0 #0f172a, -2px 2px 0 #0f172a;
+            transition: transform 0.08s ease-out;
+        }
+
+        #score-display.pop {
+            transform: scale(1.25);
+        }
+
+        /* 하단 컨트롤 버튼 */
+        #controls {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 520px;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            z-index: 15;
+            pointer-events: auto;
+        }
+
+        .ctrl-btn {
+            flex: 1;
+            height: 82px;
+            border: 4px solid #ffffff;
+            border-radius: 18px;
+            color: #ffffff;
+            font-family: 'DungGeunMo', monospace;
+            font-size: 22px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            position: relative;
+            transition: transform 0.05s, box-shadow 0.05s;
+            outline: none;
+        }
+
+        .ctrl-btn .sub-key {
+            font-size: 13px;
+            opacity: 0.9;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+
+        #btn-turn {
+            background: var(--accent-turn);
+            box-shadow: 0 8px 0 var(--accent-turn-dark), 0 12px 20px rgba(0,0,0,0.35);
+        }
+
+        #btn-turn:active, #btn-turn.pressed {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 var(--accent-turn-dark), 0 4px 10px rgba(0,0,0,0.35);
+        }
+
+        #btn-climb {
+            background: var(--accent-climb);
+            box-shadow: 0 8px 0 var(--accent-climb-dark), 0 12px 20px rgba(0,0,0,0.35);
+        }
+
+        #btn-climb:active, #btn-climb.pressed {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 var(--accent-climb-dark), 0 4px 10px rgba(0,0,0,0.35);
+        }
+
+        /* 오버레이 모달 (시작 화면 / 게임 오버 화면) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 30;
+            padding: 20px;
+            transition: opacity 0.25s ease;
+        }
+
+        .overlay.hidden {
+            display: none;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal-card {
+            background: #1e293b;
+            border: 4px solid #ffffff;
+            border-radius: 20px;
+            padding: 28px 24px;
+            width: 100%;
+            max-width: 380px;
+            text-align: center;
+            box-shadow: 0 12px 0 #0f172a, 0 20px 30px rgba(0,0,0,0.5);
+            animation: floatIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes floatIn {
+            from { transform: scale(0.85) translateY(20px); opacity: 0; }
+            to { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        .game-title {
+            font-size: 38px;
+            color: var(--gold);
+            text-shadow: 4px 4px 0 #000;
+            margin: 0 0 8px 0;
+            line-height: 1.2;
+        }
+
+        .game-subtitle {
+            font-size: 16px;
+            color: #94a3b8;
+            margin: 0 0 22px 0;
+        }
+
+        .guide-box {
+            background: #0f172a;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 20px;
+            text-align: left;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        .guide-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+
+        .guide-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .badge-turn {
+            background: var(--accent-turn);
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .badge-climb {
+            background: var(--accent-climb);
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .score-panel {
+            background: #0f172a;
+            border: 3px solid #334155;
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 22px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+        }
+
+        .score-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .score-label {
+            font-size: 14px;
+            color: #94a3b8;
+        }
+
+        .score-value {
+            font-size: 32px;
+            color: #ffffff;
+        }
+
+        .score-value.gold {
+            color: var(--gold);
+        }
+
+        .new-record-badge {
+            display: inline-block;
+            background: #f59e0b;
+            color: #000;
+            font-size: 14px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            margin-bottom: 12px;
+            border: 2px solid #fff;
+            animation: pulse 0.8s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.08); }
+        }
+
+        .action-btn {
+            width: 100%;
+            padding: 16px;
+            font-family: 'DungGeunMo', monospace;
+            font-size: 24px;
+            color: #0f172a;
+            background: #4ade80;
+            border: 4px solid #ffffff;
+            border-radius: 14px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #16a34a;
+            transition: transform 0.08s, box-shadow 0.08s;
+        }
+
+        .action-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #16a34a;
+        }
+
+        /* 100점 축하 메시지 */
+        #celebration-banner {
+            position: absolute;
+            top: 28%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            font-size: 40px;
+            color: var(--gold);
+            text-shadow: 4px 4px 0 #000, 0 0 20px rgba(251, 191, 36, 0.8);
+            pointer-events: none;
+            z-index: 25;
+            white-space: nowrap;
+        }
+
+        #celebration-banner.show {
+            animation: celebratePop 1.2s ease-out forwards;
+        }
+
+        @keyframes celebratePop {
+            0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+            20% { transform: translate(-50%, -50%) scale(1.25); opacity: 1; }
+            40% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            80% { transform: translate(-50%, -70%) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -100%) scale(1.1); opacity: 0; }
+        }
+
+        @media (max-width: 480px) {
+            #score-display { font-size: 44px; }
+            .ctrl-btn { height: 78px; font-size: 20px; }
+            #controls { bottom: 18px; padding: 0 14px; gap: 12px; }
+            .game-title { font-size: 32px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 상단 HUD -->
+        <div id="hud">
+            <div class="hud-top-row">
+                <div class="best-badge">BEST <span id="hud-best">0</span></div>
+                <button id="mute-btn" class="mute-btn" title="소리 켜기/끄기" aria-label="소리 켜기/끄기">🔊</button>
+            </div>
+            <div class="timer-wrapper">
+                <div id="timer-bar"></div>
+            </div>
+            <div id="score-display">0</div>
+        </div>
+
+        <!-- 100점 축하 배너 -->
+        <div id="celebration-banner">🎉 100F! 🎉</div>
+
+        <!-- 하단 조작 버튼 -->
+        <div id="controls">
+            <button id="btn-turn" class="ctrl-btn">
+                <span>↻ 방향 전환</span>
+                <span class="sub-key">A / ← / Z</span>
+            </button>
+            <button id="btn-climb" class="ctrl-btn">
+                <span>↑ 오르기</span>
+                <span class="sub-key">D / → / X / Space</span>
+            </button>
+        </div>
+
+        <!-- 시작 화면 모달 -->
+        <div id="start-overlay" class="overlay">
+            <div class="modal-card">
+                <h1 class="game-title">무한의 계단</h1>
+                <p class="game-subtitle">INFINITE STAIRS</p>
+                <div class="guide-box">
+                    <div class="guide-row">
+                        <span class="badge-turn">방향 전환</span>
+                        <span>반대로 돌고 한 칸 오르기<br><small style="color:#94a3b8;">(A / ← / Z / 왼쪽 버튼)</small></span>
+                    </div>
+                    <div class="guide-row">
+                        <span class="badge-climb">오르기</span>
+                        <span>보던 방향 그대로 한 칸 오르기<br><small style="color:#94a3b8;">(D / → / X / Space / 오른쪽)</small></span>
+                    </div>
+                </div>
+                <div class="score-panel" style="padding: 12px; margin-bottom: 18px;">
+                    <div class="score-item">
+                        <span class="score-label">최고 기록</span>
+                        <span id="start-best" class="score-value gold">0</span>
+                    </div>
+                </div>
+                <button id="btn-start" class="action-btn">게임 시작</button>
+            </div>
+        </div>
+
+        <!-- 게임 오버 모달 -->
+        <div id="gameover-overlay" class="overlay hidden">
+            <div class="modal-card">
+                <h2 class="game-title" style="color: #f43f5e;">GAME OVER</h2>
+                <div id="new-record-badge" class="new-record-badge hidden">🏆 최고 기록 갱신!</div>
+                <p id="gameover-reason" class="game-subtitle" style="margin-bottom: 16px;">발을 헛디뎠습니다!</p>
+                <div class="score-panel">
+                    <div class="score-item">
+                        <span class="score-label">현재 층수</span>
+                        <span id="final-score" class="score-value">0</span>
+                    </div>
+                    <div style="width: 2px; height: 40px; background: #334155;"></div>
+                    <div class="score-item">
+                        <span class="score-label">최고 기록</span>
+                        <span id="final-best" class="score-value gold">0</span>
+                    </div>
+                </div>
+                <button id="btn-restart" class="action-btn">다시 하기</button>
+                <p style="font-size: 13px; color: #94a3b8; margin: 12px 0 0 0;">Space / Enter 로 즉시 재시작</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Web Audio API 기반 레트로 사운드 매니저
+         */
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.muted = localStorage.getItem('infiniteStairsMuted') === 'true';
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                localStorage.setItem('infiniteStairsMuted', this.muted);
+                return this.muted;
+            }
+
+            // 경쾌한 계단 오르기 소리 (점수에 따라 미세하게 피치 상승)
+            playClimb(combo = 0) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                const baseFreq = 420 + Math.min(combo % 20, 20) * 14;
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.06);
+
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            }
+
+            // 방향 전환 소리
+            playTurn(combo = 0) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                const baseFreq = 320 + Math.min(combo % 20, 20) * 12;
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.8, now + 0.07);
+
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            }
+
+            // 100점 축하 팡파르
+            playMilestone() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+                    gain.gain.setValueAtTime(0.09, now + idx * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.2);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.07);
+                    osc.stop(now + idx * 0.07 + 0.21);
+                });
+            }
+
+            // 게임 오버 추락 소리
+            playFall() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(340, now);
+                osc.frequency.exponentialRampToValueAtTime(75, now + 0.45);
+
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+        }
+
+        // DOM 요소 참조
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score-display');
+        const hudBestEl = document.getElementById('hud-best');
+        const startBestEl = document.getElementById('start-best');
+        const finalScoreEl = document.getElementById('final-score');
+        const finalBestEl = document.getElementById('final-best');
+        const timerBarEl = document.getElementById('timer-bar');
+        const startOverlay = document.getElementById('start-overlay');
+        const gameoverOverlay = document.getElementById('gameover-overlay');
+        const newRecordBadge = document.getElementById('new-record-badge');
+        const gameoverReasonEl = document.getElementById('gameover-reason');
+        const celebrationBanner = document.getElementById('celebration-banner');
+        const muteBtn = document.getElementById('mute-btn');
+        const btnTurn = document.getElementById('btn-turn');
+        const btnClimb = document.getElementById('btn-climb');
+        const btnStart = document.getElementById('btn-start');
+        const btnRestart = document.getElementById('btn-restart');
+
+        const sound = new SoundManager();
+        muteBtn.textContent = sound.muted ? '🔇' : '🔊';
+
+        // 계단 및 캐릭터 크기 상수
+        const STEP_X = 62;
+        const STEP_Y = 34;
+        const STAIR_W = 68;
+        const STAIR_H = 18;
+
+        // 게임 상태
+        let state = 'START'; // 'START', 'PLAYING', 'FALLING', 'GAMEOVER'
+        let stairs = [];
+        let score = 0;
+        let bestScore = parseInt(localStorage.getItem('infiniteStairsBest') || '0', 10);
+        let currentIndex = 0;
+        let playerDir = 1; // 1: 오른쪽 위, -1: 왼쪽 위
+        let genDir = 1;
+        let genStreak = 0;
+
+        // 타이머(스태미나)
+        let stamina = 100;
+        const MAX_STAMINA = 100;
+
+        // 카메라 & 애니메이션
+        let camX = 0, camY = 0;
+        let targetCamX = 0, targetCamY = 0;
+        let playerVisualX = 0, playerVisualY = 0;
+        let playerJumpOffset = 0;
+        let playerVy = 0;
+        let playerRot = 0;
+        let screenShake = 0;
+        let lastTime = 0;
+        let animTime = 0;
+
+        // 파티클 & 배경 요소
+        let particles = [];
+        let clouds = [];
+        let stars = [];
+
+        // 테마 컬러 (낮 -> 노을 -> 밤 -> 우주)
+        const THEMES = [
+            { top: [56, 189, 248], bottom: [186, 230, 253], starAlpha: 0, cloudAlpha: 0.9 },   // 낮 (0)
+            { top: [244, 63, 94],  bottom: [251, 146, 60],  starAlpha: 0.25, cloudAlpha: 0.7 }, // 노을 (100)
+            { top: [30, 27, 75],   bottom: [88, 28, 135],   starAlpha: 0.85, cloudAlpha: 0.25 },// 밤 (200)
+            { top: [5, 5, 18],     bottom: [20, 15, 45],    starAlpha: 1, cloudAlpha: 0.05 }    // 우주 (300+)
+        ];
+
+        function lerp(a, b, t) {
+            return a + (b - a) * t;
+        }
+
+        function lerpColor(c1, c2, t) {
+            return [
+                Math.round(lerp(c1[0], c2[0], t)),
+                Math.round(lerp(c1[1], c2[1], t)),
+                Math.round(lerp(c1[2], c2[2], t))
+            ];
+        }
+
+        function updateBestUI() {
+            hudBestEl.textContent = bestScore;
+            startBestEl.textContent = bestScore;
+            finalBestEl.textContent = bestScore;
+        }
+
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = window.innerWidth * dpr;
+            canvas.height = window.innerHeight * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function initBackground() {
+            clouds = [];
+            for (let i = 0; i < 12; i++) {
+                clouds.push({
+                    x: Math.random() * 1400,
+                    y: Math.random() * 800,
+                    w: 70 + Math.random() * 90,
+                    h: 24 + Math.random() * 20,
+                    speed: 0.2 + Math.random() * 0.4
+                });
+            }
+            stars = [];
+            for (let i = 0; i < 70; i++) {
+                stars.push({
+                    x: Math.random() * 1400,
+                    y: Math.random() * 900,
+                    size: Math.random() < 0.3 ? 3 : 2,
+                    twinkleOffset: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function generateNextStair() {
+            const prev = stairs[stairs.length - 1];
+            const index = stairs.length;
+
+            // 초반에는 직선 위주로 생성, 점수가 오를수록 패턴이 다양해짐
+            let switchChance = 0.22;
+            if (score > 30) switchChance = 0.32;
+            if (score > 80) switchChance = 0.42;
+            if (score > 150) switchChance = 0.50;
+
+            const minStreak = score < 20 ? 2 : 1;
+            const maxStreak = score < 20 ? 4 : (score < 60 ? 5 : 4);
+
+            if (genStreak >= maxStreak) {
+                genDir = -genDir;
+                genStreak = 1;
+            } else if (genStreak >= minStreak && Math.random() < switchChance) {
+                genDir = -genDir;
+                genStreak = 1;
+            } else {
+                genStreak++;
+            }
+
+            stairs.push({
+                x: prev.x + genDir * STEP_X,
+                y: prev.y - STEP_Y,
+                dir: genDir, // 이전 계단에서 이 계단으로 올라오는 방향
+                index: index
+            });
+        }
+
+        function resetGame() {
+            stairs = [{ x: 0, y: 0, dir: 1, index: 0 }];
+            score = 0;
+            currentIndex = 0;
+            genDir = Math.random() < 0.5 ? 1 : -1;
+            genStreak = 0;
+
+            // 첫 번째 계단의 방향을 캐릭터가 처음 바라보는 방향으로 맞춤
+            for (let i = 0; i < 35; i++) {
+                generateNextStair();
+            }
+            playerDir = stairs[1].dir;
+
+            stamina = MAX_STAMINA;
+            playerVisualX = 0;
+            playerVisualY = 0;
+            camX = 0;
+            camY = 0;
+            targetCamX = 0;
+            targetCamY = 0;
+            playerJumpOffset = 0;
+            playerVy = 0;
+            playerRot = 0;
+            screenShake = 0;
+            particles = [];
+
+            scoreEl.textContent = '0';
+            timerBarEl.style.width = '100%';
+            updateBestUI();
+        }
+
+        function startGame() {
+            sound.init();
+            resetGame();
+            state = 'PLAYING';
+            startOverlay.classList.add('hidden');
+            gameoverOverlay.classList.add('hidden');
+        }
+
+        function spawnDust(x, y, color = '#ffffff', count = 6) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x + (Math.random() - 0.5) * 20,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 140,
+                    vy: -Math.random() * 80 - 20,
+                    size: 4 + Math.random() * 4,
+                    life: 1,
+                    decay: 2.2 + Math.random() * 1.5,
+                    color: color
+                });
+            }
+        }
+
+        function spawnConfetti(x, y) {
+            const colors = ['#f43f5e', '#fbbf24', '#3b82f6', '#4ade80', '#e879f9'];
+            for (let i = 0; i < 36; i++) {
+                particles.push({
+                    x: x,
+                    y: y - 40,
+                    vx: (Math.random() - 0.5) * 420,
+                    vy: -Math.random() * 340 - 120,
+                    size: 6 + Math.random() * 6,
+                    life: 1,
+                    decay: 0.7 + Math.random() * 0.6,
+                    color: colors[i % colors.length],
+                    gravity: 500
+                });
+            }
+        }
+
+        function triggerCelebration(milestone) {
+            sound.playMilestone();
+            celebrationBanner.textContent = `🎉 ${milestone}F! 🎉`;
+            celebrationBanner.classList.remove('show');
+            void celebrationBanner.offsetWidth; // 리플로우로 애니메이션 재시작
+            celebrationBanner.classList.add('show');
+            spawnConfetti(playerVisualX, playerVisualY);
+        }
+
+        function triggerFall(reason = '발을 헛디뎠습니다!', wrongDir = null) {
+            state = 'FALLING';
+            sound.playFall();
+            screenShake = 14;
+            playerVy = -180;
+            if (wrongDir !== null) {
+                playerVisualX += wrongDir * STEP_X;
+                playerVisualY -= STEP_Y * 0.4;
+            }
+            gameoverReasonEl.textContent = reason;
+        }
+
+        function showGameOver() {
+            state = 'GAMEOVER';
+            const isNewRecord = score > bestScore;
+            if (isNewRecord) {
+                bestScore = score;
+                localStorage.setItem('infiniteStairsBest', bestScore);
+                newRecordBadge.classList.remove('hidden');
+            } else {
+                newRecordBadge.classList.add('hidden');
+            }
+            finalScoreEl.textContent = score;
+            updateBestUI();
+            gameoverOverlay.classList.remove('hidden');
+        }
+
+        function handleAction(isTurn) {
+            if (state === 'START') {
+                startGame();
+                return;
+            }
+            if (state !== 'PLAYING') return;
+            sound.init();
+
+            if (isTurn) {
+                playerDir = -playerDir;
+            }
+
+            const nextStair = stairs[currentIndex + 1];
+            if (nextStair && nextStair.dir === playerDir) {
+                // 성공! 한 칸 오르기
+                currentIndex++;
+                score++;
+                scoreEl.textContent = score;
+                scoreEl.classList.remove('pop');
+                void scoreEl.offsetWidth;
+                scoreEl.classList.add('pop');
+
+                // 계단 위치 이동 및 폴짝 애니메이션
+                playerVisualX = nextStair.x;
+                playerVisualY = nextStair.y;
+                targetCamX = nextStair.x;
+                targetCamY = nextStair.y;
+                playerJumpOffset = 20;
+
+                // 스태미나 회복
+                const refill = Math.max(9, 18 - Math.floor(score / 40));
+                stamina = Math.min(MAX_STAMINA, stamina + refill);
+
+                // 이펙트 및 사운드
+                spawnDust(nextStair.x, nextStair.y, '#e2e8f0', 5);
+                if (isTurn) {
+                    sound.playTurn(score);
+                } else {
+                    sound.playClimb(score);
+                }
+
+                // 100점마다 축하 이펙트
+                if (score > 0 && score % 100 === 0) {
+                    triggerCelebration(score);
+                }
+
+                // 무한 계단 추가 생성
+                generateNextStair();
+            } else {
+                // 잘못된 방향 -> 추락!
+                triggerFall('발을 헛디뎠습니다!', playerDir);
+            }
+        }
+
+        // 버튼 시각적 피드백 + 입력 처리
+        function bindControlButton(btn, isTurn) {
+            const onPress = (e) => {
+                e.preventDefault();
+                btn.classList.add('pressed');
+                handleAction(isTurn);
+            };
+            const onRelease = () => {
+                btn.classList.remove('pressed');
+            };
+            btn.addEventListener('pointerdown', onPress);
+            btn.addEventListener('pointerup', onRelease);
+            btn.addEventListener('pointerleave', onRelease);
+            btn.addEventListener('pointercancel', onRelease);
+        }
+
+        bindControlButton(btnTurn, true);
+        bindControlButton(btnClimb, false);
+
+        btnStart.addEventListener('click', startGame);
+        btnRestart.addEventListener('click', startGame);
+        muteBtn.addEventListener('click', () => {
+            sound.init();
+            const isMuted = sound.toggleMute();
+            muteBtn.textContent = isMuted ? '🔇' : '🔊';
+        });
+
+        // 키보드 입력 지원
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            const code = e.code;
+
+            if (state === 'GAMEOVER') {
+                if (code === 'Space' || code === 'Enter') {
+                    e.preventDefault();
+                    startGame();
+                }
+                return;
+            }
+            if (state === 'START') {
+                if (code === 'Space' || code === 'Enter') {
+                    e.preventDefault();
+                    startGame();
+                }
+                return;
+            }
+
+            if (code === 'ArrowLeft' || code === 'KeyA' || code === 'KeyZ') {
+                e.preventDefault();
+                btnTurn.classList.add('pressed');
+                handleAction(true);
+            } else if (code === 'ArrowRight' || code === 'KeyD' || code === 'KeyX' || code === 'Space') {
+                e.preventDefault();
+                btnClimb.classList.add('pressed');
+                handleAction(false);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const code = e.code;
+            if (code === 'ArrowLeft' || code === 'KeyA' || code === 'KeyZ') {
+                btnTurn.classList.remove('pressed');
+            } else if (code === 'ArrowRight' || code === 'KeyD' || code === 'KeyX' || code === 'Space') {
+                btnClimb.classList.remove('pressed');
+            }
+        });
+
+        // 캔버스 터치(좌/우 화면 절반 터치 지원)
+        canvas.addEventListener('pointerdown', (e) => {
+            if (state !== 'PLAYING') return;
+            if (e.clientX < window.innerWidth / 2) {
+                btnTurn.classList.add('pressed');
+                handleAction(true);
+                setTimeout(() => btnTurn.classList.remove('pressed'), 80);
+            } else {
+                btnClimb.classList.add('pressed');
+                handleAction(false);
+                setTimeout(() => btnClimb.classList.remove('pressed'), 80);
+            }
+        });
+
+        // 업데이트 루프
+        function update(dt) {
+            animTime += dt;
+
+            // 카메라 부드러운 추적
+            const camSpeed = 12;
+            camX += (targetCamX - camX) * Math.min(1, camSpeed * dt);
+            camY += (targetCamY - camY) * Math.min(1, camSpeed * dt);
+
+            // 캐릭터 점프 복귀
+            if (playerJumpOffset > 0) {
+                playerJumpOffset = Math.max(0, playerJumpOffset - 160 * dt);
+            }
+
+            // 화면 흔들림 감소
+            if (screenShake > 0) {
+                screenShake = Math.max(0, screenShake - 35 * dt);
+            }
+
+            // 플레이 중 타이머 감소 (점수가 오를수록 빨라짐)
+            if (state === 'PLAYING' && score > 0) {
+                const drainRate = 15 + Math.min(score * 0.16, 28);
+                stamina -= drainRate * dt;
+                if (stamina <= 0) {
+                    stamina = 0;
+                    triggerFall('시간이 초과되었습니다!');
+                }
+                timerBarEl.style.width = `${(stamina / MAX_STAMINA) * 100}%`;
+            }
+
+            // 추락 물리
+            if (state === 'FALLING') {
+                playerVy += 1400 * dt;
+                playerVisualY += playerVy * dt;
+                playerRot += playerDir * 7 * dt;
+                if (playerVisualY - camY > window.innerHeight * 0.75) {
+                    showGameOver();
+                }
+            }
+
+            // 파티클 업데이트
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                if (p.gravity) p.vy += p.gravity * dt;
+                p.life -= p.decay * dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            // 구름 이동
+            const vw = window.innerWidth;
+            clouds.forEach(c => {
+                c.x += c.speed * 30 * dt;
+                if (c.x - c.w > vw + 200) c.x = -c.w - 100;
+            });
+        }
+
+        // 렌더링
+        function draw() {
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+
+            // 테마 보간 (0 ~ 300점 기준)
+            const tProgress = Math.min(score / 100, 3);
+            const idx1 = Math.floor(tProgress);
+            const idx2 = Math.min(idx1 + 1, THEMES.length - 1);
+            const frac = tProgress - idx1;
+
+            const topCol = lerpColor(THEMES[idx1].top, THEMES[idx2].top, frac);
+            const botCol = lerpColor(THEMES[idx1].bottom, THEMES[idx2].bottom, frac);
+            const starAlpha = lerp(THEMES[idx1].starAlpha, THEMES[idx2].starAlpha, frac);
+            const cloudAlpha = lerp(THEMES[idx1].cloudAlpha, THEMES[idx2].cloudAlpha, frac);
+
+            // 배경 그라데이션
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, vh);
+            bgGrad.addColorStop(0, `rgb(${topCol[0]}, ${topCol[1]}, ${topCol[2]})`);
+            bgGrad.addColorStop(1, `rgb(${botCol[0]}, ${botCol[1]}, ${botCol[2]})`);
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, vw, vh);
+
+            // 별 패럴랙스
+            if (starAlpha > 0.02) {
+                stars.forEach(s => {
+                    const sx = ((s.x - camX * 0.05) % vw + vw) % vw;
+                    const sy = ((s.y - camY * 0.05) % vh + vh) % vh;
+                    const twinkle = 0.6 + 0.4 * Math.sin(animTime * 3 + s.twinkleOffset);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${starAlpha * twinkle})`;
+                    ctx.fillRect(sx, sy, s.size, s.size);
+                });
+            }
+
+            // 구름 패럴랙스
+            if (cloudAlpha > 0.02) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${cloudAlpha})`;
+                clouds.forEach(c => {
+                    const cx = ((c.x - camX * 0.15) % (vw + 300) + (vw + 300)) % (vw + 300) - 150;
+                    const cy = ((c.y - camY * 0.15) % vh + vh) % vh;
+                    ctx.fillRect(cx, cy, c.w, c.h);
+                    ctx.fillRect(cx + 14, cy - 12, c.w - 28, 12);
+                });
+            }
+
+            // 카메라 변환 (화면 중앙보다 약간 아래에 캐릭터 배치)
+            const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+            const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+            const originX = vw / 2 - camX + shakeX;
+            const originY = vh * 0.60 - camY + shakeY;
+
+            ctx.save();
+            ctx.translate(originX, originY);
+
+            // 계단 그리기 (화면에 보이는 범위만 렌더링)
+            const startDraw = Math.max(0, currentIndex - 12);
+            const endDraw = Math.min(stairs.length - 1, currentIndex + 22);
+
+            for (let i = startDraw; i <= endDraw; i++) {
+                const s = stairs[i];
+                const isMilestone = i > 0 && i % 100 === 0;
+                const isSubMilestone = i > 0 && i % 50 === 0;
+
+                // 계단 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+                ctx.fillRect(s.x - STAIR_W / 2 + 4, s.y + 4, STAIR_W, STAIR_H);
+
+                // 계단 몸통
+                ctx.fillStyle = isMilestone ? '#d97706' : (isSubMilestone ? '#0284c7' : '#64748b');
+                ctx.fillRect(s.x - STAIR_W / 2, s.y, STAIR_W, STAIR_H);
+
+                // 계단 윗면 하이라이트
+                ctx.fillStyle = isMilestone ? '#fbbf24' : (isSubMilestone ? '#38bdf8' : '#e2e8f0');
+                ctx.fillRect(s.x - STAIR_W / 2, s.y, STAIR_W, 6);
+
+                // 계단 테두리 (픽셀 감성)
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(s.x - STAIR_W / 2, s.y, STAIR_W, STAIR_H);
+
+                // 50층, 100층 표지판 숫자
+                if (isSubMilestone) {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = '14px DungGeunMo, monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`${i}F`, s.x, s.y + 34);
+                }
+            }
+
+            // 파티클 그리기
+            particles.forEach(p => {
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+            });
+            ctx.globalAlpha = 1;
+
+            // 캐릭터 그리기
+            drawCharacter(playerVisualX, playerVisualY - playerJumpOffset, playerDir, playerRot);
+
+            ctx.restore();
+        }
+
+        // 레트로 픽셀 스타일 캐릭터 렌더링
+        function drawCharacter(x, y, dir, rot) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.scale(dir, 1);
+
+            const hopBounce = playerJumpOffset > 0 ? -4 : Math.sin(animTime * 6) * 1.5;
+
+            // 그림자 (바닥)
+            if (state !== 'FALLING') {
+                ctx.fillStyle = 'rgba(0,0,0,0.28)';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 14, 4, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 다리
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(-10, -10 + hopBounce, 8, 10);
+            ctx.fillRect(2, -10 + hopBounce, 8, 10);
+
+            // 몸통 (빨간 후드/자켓)
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-12, -32 + hopBounce, 24, 22);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(-12, -32 + hopBounce, 24, 22);
+
+            // 머리
+            ctx.fillStyle = '#fde68a';
+            ctx.fillRect(-11, -54 + hopBounce, 22, 22);
+            ctx.strokeRect(-11, -54 + hopBounce, 22, 22);
+
+            // 머리띠 (레트로 감성)
+            ctx.fillStyle = '#3b82f6';
+            ctx.fillRect(-12, -52 + hopBounce, 24, 7);
+            ctx.strokeRect(-12, -52 + hopBounce, 24, 7);
+            // 휘날리는 머리띠 끈
+            ctx.fillRect(-20, -49 + hopBounce, 8, 4);
+
+            // 눈 (바라보는 방향 강조)
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(3, -43 + hopBounce, 4, 5);
+
+            // 볼터치
+            ctx.fillStyle = '#f43f5e';
+            ctx.fillRect(0, -37 + hopBounce, 4, 3);
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = () => {
+            resizeCanvas();
+            initBackground();
+            resetGame();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>브롤 아레나 - Brawl Arena</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1b2838;
+      font-family: 'Jua', sans-serif;
+    }
+    .font-title {
+      font-family: 'Black Han Sans', sans-serif;
+      letter-spacing: 0.03em;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* 카툰풍 버튼 스타일 */
+    .brawl-btn {
+      border: 4px solid #141414;
+      box-shadow: 0 6px 0 #141414, inset 0 4px 0 rgba(255,255,255,0.45);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.1s ease;
+    }
+    .brawl-btn:hover {
+      filter: brightness(1.06);
+    }
+    .brawl-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #141414, inset 0 4px 0 rgba(255,255,255,0.35);
+    }
+    .brawl-card {
+      border: 4px solid #141414;
+      box-shadow: 0 8px 0 #141414;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .brawl-card.selected {
+      transform: translateY(-6px) scale(1.03);
+      box-shadow: 0 12px 0 #141414, 0 0 0 5px #facc15;
+    }
+    .text-stroke {
+      -webkit-text-stroke: 2px #111;
+      text-shadow: 0 4px 0 #111;
+    }
+    .text-stroke-sm {
+      -webkit-text-stroke: 1px #111;
+      text-shadow: 0 2px 0 #111;
+    }
+    .text-stroke-lg {
+      -webkit-text-stroke: 4px #111;
+      text-shadow: 0 8px 0 #111;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.9), 0 6px 0 #141414; transform: scale(1); }
+      50% { box-shadow: 0 0 24px 8px rgba(250, 204, 21, 0.8), 0 6px 0 #141414; transform: scale(1.06); }
+    }
+    .super-ready-anim {
+      animation: pulseGlow 0.9s infinite ease-in-out;
+    }
+    @keyframes bgScroll {
+      0% { background-position: 0 0; }
+      100% { background-position: 80px 80px; }
+    }
+    .lobby-bg {
+      background-color: #1d4ed8;
+      background-image:
+        radial-gradient(rgba(255,255,255,0.12) 15%, transparent 16%),
+        radial-gradient(rgba(255,255,255,0.08) 15%, transparent 16%);
+      background-size: 80px 80px;
+      background-position: 0 0, 40px 40px;
+      animation: bgScroll 6s linear infinite;
+    }
+  </style>
+</head>
+<body>
+  <!-- 메인 게임 캔버스 -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 인게임 HUD -->
+  <div id="hud" class="hidden fixed inset-0 pointer-events-none z-20 p-3 sm:p-5 flex flex-col justify-between">
+    <!-- 상단 HUD -->
+    <div class="flex items-start justify-between w-full">
+      <!-- 남은 브롤러 / 처치 / 파워 큐브 -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="bg-slate-900/85 border-[3px] border-black rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-lg">
+          <span class="text-yellow-400 text-lg sm:text-xl">👥</span>
+          <span class="text-white text-sm sm:text-lg text-stroke-sm">남은 브롤러: <strong id="hudAlive" class="text-yellow-300">8</strong></span>
+        </div>
+        <div class="bg-slate-900/85 border-[3px] border-black rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-lg">
+          <span class="text-red-400 text-lg sm:text-xl">💀</span>
+          <span class="text-white text-sm sm:text-lg text-stroke-sm">처치: <strong id="hudKills" class="text-red-300">0</strong></span>
+        </div>
+        <div class="bg-slate-900/85 border-[3px] border-black rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-lg">
+          <span class="inline-block w-4 h-4 rounded-sm bg-emerald-400 border-2 border-black shadow-inner"></span>
+          <span class="text-emerald-300 text-sm sm:text-lg text-stroke-sm"><strong id="hudCubes">0</strong></span>
+        </div>
+      </div>
+
+      <!-- 우상단 버튼들 (음소거, 조작법) -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="muteBtn" class="brawl-btn bg-slate-200 hover:bg-white rounded-xl w-11 h-11 flex items-center justify-center text-xl" title="소리 켜기/끄기">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- 독구름 경고 배너 -->
+    <div id="poisonWarning" class="hidden self-center bg-fuchsia-600/90 border-[3px] border-black rounded-xl px-4 py-1 text-white text-base sm:text-lg text-stroke-sm animate-bounce">
+      ☠️ 독구름이 좁혀옵니다!
+    </div>
+
+    <!-- 하단 HUD -->
+    <div class="flex items-end justify-between w-full">
+      <!-- 좌측: PC 안내 / 터치 이동 조이스틱 -->
+      <div class="flex items-end gap-3">
+        <div id="moveJoystick" class="hidden pointer-events-auto relative w-28 h-28 rounded-full bg-black/35 border-[3px] border-white/40 flex items-center justify-center">
+          <div id="moveKnob" class="w-12 h-12 rounded-full bg-white/80 border-[3px] border-black shadow-md pointer-events-none"></div>
+        </div>
+        <div id="pcHint" class="hidden sm:flex bg-slate-900/75 border-2 border-black rounded-xl px-3 py-2 text-xs text-white/90 gap-3 shadow">
+          <span><strong class="text-yellow-300">WASD/방향키</strong> 이동</span>
+          <span><strong class="text-yellow-300">마우스 클릭</strong> 공격</span>
+          <span><strong class="text-yellow-300">Space / E / 우클릭</strong> 특수 공격</span>
+        </div>
+      </div>
+
+      <!-- 중앙: 플레이어 HP & 탄창 -->
+      <div class="hidden sm:flex flex-col items-center gap-1.5 bg-slate-900/80 border-[3px] border-black rounded-2xl px-4 py-2 shadow-xl">
+        <div class="flex items-center gap-2 w-48">
+          <span class="text-xs text-emerald-400 font-bold">HP</span>
+          <div class="flex-1 h-4 bg-slate-700 rounded-full border-2 border-black overflow-hidden relative">
+            <div id="hudHpBar" class="h-full bg-emerald-400 transition-all duration-100" style="width:100%"></div>
+            <span id="hudHpText" class="absolute inset-0 flex items-center justify-center text-[11px] text-white font-bold drop-shadow">3600 / 3600</span>
+          </div>
+        </div>
+        <div id="hudAmmoBars" class="flex gap-1.5 w-48">
+          <div class="flex-1 h-2.5 bg-slate-700 rounded-full border border-black overflow-hidden"><div class="h-full bg-amber-400" style="width:100%"></div></div>
+          <div class="flex-1 h-2.5 bg-slate-700 rounded-full border border-black overflow-hidden"><div class="h-full bg-amber-400" style="width:100%"></div></div>
+          <div class="flex-1 h-2.5 bg-slate-700 rounded-full border border-black overflow-hidden"><div class="h-full bg-amber-400" style="width:100%"></div></div>
+        </div>
+      </div>
+
+      <!-- 우측: 특수 공격(Super) 버튼 & 터치 공격 조이스틱 -->
+      <div class="flex items-center gap-3 pointer-events-auto">
+        <button id="superBtn" class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 border-black bg-slate-600 flex flex-col items-center justify-center shadow-lg transition-transform">
+          <svg class="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="8"></circle>
+            <circle id="superRing" cx="50" cy="50" r="44" fill="none" stroke="#facc15" stroke-width="8" stroke-dasharray="276.46" stroke-dashoffset="276.46" stroke-linecap="round"></circle>
+          </svg>
+          <span class="text-2xl sm:text-3xl z-10">⭐</span>
+          <span id="superPct" class="text-[10px] sm:text-xs text-white font-bold z-10 text-stroke-sm">0%</span>
+        </button>
+        <div id="aimJoystick" class="hidden relative w-28 h-28 rounded-full bg-red-500/35 border-[3px] border-red-300/60 flex items-center justify-center">
+          <div id="aimKnob" class="w-12 h-12 rounded-full bg-red-500 border-[3px] border-black shadow-md pointer-events-none flex items-center justify-center text-white text-lg">🎯</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 타이틀 / 브롤러 선택 화면 -->
+  <div id="startScreen" class="fixed inset-0 z-30 lobby-bg flex flex-col items-center justify-between p-4 sm:p-8 overflow-y-auto">
+    <div class="flex flex-col items-center mt-2 sm:mt-4">
+      <div class="inline-block bg-yellow-400 text-black text-xs sm:text-sm px-3 py-1 rounded-full border-2 border-black mb-2 font-bold">
+        솔로 쇼다운 · 8인 아레나 배틀
+      </div>
+      <h1 class="font-title text-5xl sm:text-7xl text-yellow-400 text-stroke-lg tracking-wider select-none">
+        브롤 아레나
+      </h1>
+      <p class="text-white text-sm sm:text-lg text-stroke-sm mt-1">
+        독구름을 피해 상자를 부수고 최후의 1인이 되세요!
+      </p>
+    </div>
+
+    <!-- 브롤러 선택 카드 3장 -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 w-full max-w-4xl my-5">
+      <!-- 쉘리 -->
+      <div class="brawl-card bg-gradient-to-b from-purple-500 to-purple-700 rounded-2xl p-4 cursor-pointer flex flex-col items-center text-white selected" data-brawler="shelly">
+        <div class="w-20 h-20 rounded-full bg-purple-300 border-4 border-black flex items-center justify-center text-4xl shadow-inner mb-2">
+          🔫
+        </div>
+        <h2 class="font-title text-2xl text-stroke">쉘리</h2>
+        <span class="bg-black/40 text-yellow-300 text-xs px-2.5 py-0.5 rounded-full mb-2">샷건러 · 근~중거리</span>
+        <p class="text-xs text-center text-purple-100 mb-3 h-8">부채꼴 산탄 발사! 특수 공격은 벽을 부수는 강력한 충격파.</p>
+        <div class="w-full space-y-1.5 text-xs">
+          <div class="flex items-center gap-2"><span class="w-10">체력</span><div class="flex-1 h-2.5 bg-black/50 rounded-full overflow-hidden"><div class="h-full bg-emerald-400" style="width:72%"></div></div></div>
+          <div class="flex items-center gap-2"><span class="w-10">공격</span><div class="flex-1 h-2.5 bg-black/50 rounded-full overflow-hidden"><div class="h-full bg-red-400" style="width:82%"></div></div></div>
+          <div class="flex items-center gap-2"><span class="w-10">속도</span><div class="flex-1 h-2.5 bg-black/50 rounded-full overflow-hidden"><div class="h-full bg-sky-400" style="width:75%"></div></div></div>
+        </div>
+      </div>
+
+      <!-- 콜트 -->
+      <div class="brawl-card bg-gradient-to-b from-sky-500 to-blue-700 rounded-2xl p-4 cursor-pointer flex flex-col items-center text-white" data-brawler="colt">
+        <div class="w-20 h-20 rounded-full bg-sky-200 border-4 border-black flex items-center justify-center text-4xl shadow-inner mb-2">
+          🎯
+        </div>
+        <h2 class="font-title text-2xl text-stroke">콜트</h2>
+        <span class="bg-black/40 text-yellow-300 text-xs px-2.5 py-0.5 rounded-full mb-2">저격수 · 장거리</span>
+        <p class="text-xs text-center text-sky-100 mb-3 h-8">빠른 장거리 연사! 특수 공격은 관통하는 탄환 폭격.</p>
+        <div class="w-full space-y-1.5 text-xs">
+          <div class="flex items-center gap-2"><span class="w-10">체력</span><div class="flex-1 h-2.5 bg-black/50 rounded-full overflow-hidden"><div class="h-full bg-emerald-400" style="width:58%"></div></div></div>
+          <div class="flex items-center gap-2"><span class="w-10">공격</span><div class="flex-1 h-2.5 bg-black/50 rounded-full overflow-hidden"><div class="h-full bg-red-400" style="width:94%"></div></div></div>
+          <div class="flex items-center gap-2"><span class="w-10">속도</span><div class="flex-1 h-2.5 bg-black/50 rounded-full overflow-hidden"><div class="h-full bg-sky-400" style="width:82%"></div></div></div>
+        </div>
+      </div>
+
+      <!-- 엘 프리모 -->
+      <div class="brawl-card bg-gradient-to-b from-orange-500 to-red-600 rounded-2xl p-4 cursor-pointer flex flex-col items-center text-white" data-brawler="primo">
+        <div class="w-20 h-20 rounded-full bg-amber-200 border-4 border-black flex items-center justify-center text-4xl shadow-inner mb-2">
+          💪
+        </div>
+        <h2 class="font-title text-2xl text-stroke">엘 프리모</h2>
+        <span class="bg-black/40 text-yellow-300 text-xs px-2.5 py-0.5 rounded-full mb-2">탱커 · 근접 난타</span>
+        <p class="text-xs text-center text-orange-100 mb-3 h-8">압도적인 체력과 주먹 연타! 특수 공격은 공중 점프 강타.</p>
+        <div class="w-full space-y-1.5 text-xs">
+          <div class="flex items-center gap-2"><span class="w-10">체력</span><div class="flex-1 h-2.5 bg-black/50 rounded-full overflow-hidden"><div class="h-full bg-emerald-400" style="width:98%"></div></div></div>
+          <div class="flex items-center gap-2"><span class="w-10">공격</span><div class="flex-1 h-2.5 bg-black/50 rounded-full overflow-hidden"><div class="h-full bg-red-400" style="width:76%"></div></div></div>
+          <div class="flex items-center gap-2"><span class="w-10">속도</span><div class="flex-1 h-2.5 bg-black/50 rounded-full overflow-hidden"><div class="h-full bg-sky-400" style="width:86%"></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 시작 버튼 -->
+    <div class="flex flex-col items-center gap-3 mb-2">
+      <button id="startBtn" class="brawl-btn bg-yellow-400 hover:bg-yellow-300 text-black font-title text-3xl sm:text-4xl px-14 py-3.5 rounded-2xl tracking-wide">
+        게임 시작
+      </button>
+      <div class="text-xs text-white/80">
+        PC: WASD 이동 · 마우스 좌클릭 공격 · Space/E/우클릭 특수 공격 | 모바일: 가상 조이스틱
+      </div>
+    </div>
+  </div>
+
+  <!-- 게임 종료 화면 -->
+  <div id="endScreen" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-gradient-to-b from-slate-800 to-slate-900 border-[5px] border-black rounded-3xl p-6 sm:p-8 w-full max-w-md flex flex-col items-center shadow-2xl">
+      <div id="endTrophy" class="text-6xl mb-2">🏆</div>
+      <h2 id="endTitle" class="font-title text-4xl sm:text-5xl text-yellow-400 text-stroke mb-4">1등! 승리!</h2>
+      <div class="grid grid-cols-3 gap-3 w-full mb-6">
+        <div class="bg-black/40 border-2 border-black rounded-xl p-3 flex flex-col items-center">
+          <span class="text-xs text-slate-300">순위</span>
+          <strong id="endRank" class="text-2xl text-yellow-300">#1</strong>
+        </div>
+        <div class="bg-black/40 border-2 border-black rounded-xl p-3 flex flex-col items-center">
+          <span class="text-xs text-slate-300">처치</span>
+          <strong id="endKills" class="text-2xl text-red-400">0</strong>
+        </div>
+        <div class="bg-black/40 border-2 border-black rounded-xl p-3 flex flex-col items-center">
+          <span class="text-xs text-slate-300">큐브</span>
+          <strong id="endCubes" class="text-2xl text-emerald-400">0</strong>
+        </div>
+      </div>
+      <div class="flex gap-3 w-full">
+        <button id="retryBtn" class="brawl-btn flex-1 bg-yellow-400 text-black font-title text-xl py-3 rounded-xl">
+          다시 하기
+        </button>
+        <button id="selectBtn" class="brawl-btn flex-1 bg-sky-400 text-black font-title text-xl py-3 rounded-xl">
+          브롤러 선택
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ========================
+      // 1. Web Audio API 합성 효과음
+      // ========================
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        }
+        tone(freq, endFreq, dur, type = 'square', vol = 0.08) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+          }
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        }
+        shoot(type) {
+          if (type === 'shelly') this.tone(240, 60, 0.14, 'sawtooth', 0.09);
+          else if (type === 'colt') this.tone(680, 220, 0.09, 'square', 0.05);
+          else this.tone(180, 75, 0.08, 'triangle', 0.1);
+        }
+        hit() { this.tone(360, 120, 0.07, 'triangle', 0.06); }
+        boxBreak() { this.tone(160, 45, 0.22, 'sawtooth', 0.12); }
+        cubePickup() {
+          this.tone(520, 780, 0.1, 'sine', 0.09);
+          setTimeout(() => this.tone(780, 1040, 0.14, 'sine', 0.09), 60);
+        }
+        superUse() {
+          this.tone(140, 520, 0.25, 'sawtooth', 0.12);
+          setTimeout(() => this.tone(420, 90, 0.3, 'square', 0.12), 120);
+        }
+        kill() {
+          this.tone(440, 880, 0.16, 'triangle', 0.11);
+          setTimeout(() => this.tone(660, 1100, 0.22, 'sine', 0.1), 100);
+        }
+      }
+      const sfx = new SoundFX();
+
+      // ========================
+      // 2. 게임 상수 및 브롤러 데이터
+      // ========================
+      const WORLD_SIZE = 2200;
+      const TILE = 80;
+      const TOTAL_BRAWLERS = 8;
+
+      const BRAWLERS = {
+        shelly: {
+          id: 'shelly',
+          name: '쉘리',
+          color: '#a855f7',
+          accent: '#f0abfc',
+          emoji: '🔫',
+          maxHp: 3600,
+          speed: 230,
+          reloadTime: 1.45,
+          radius: 22,
+          superChargePerHit: 22,
+          superDesc: '강력 충격파'
+        },
+        colt: {
+          id: 'colt',
+          name: '콜트',
+          color: '#3b82f6',
+          accent: '#93c5fd',
+          emoji: '🎯',
+          maxHp: 2800,
+          speed: 248,
+          reloadTime: 1.35,
+          radius: 20,
+          superChargePerHit: 16,
+          superDesc: '관통 폭격'
+        },
+        primo: {
+          id: 'primo',
+          name: '엘 프리모',
+          color: '#f97316',
+          accent: '#fde047',
+          emoji: '💪',
+          maxHp: 5600,
+          speed: 255,
+          reloadTime: 0.9,
+          radius: 25,
+          superChargePerHit: 18,
+          superDesc: '메테오 점프'
+        }
+      };
+
+      const BOT_NAMES = ['번개', '호랑이', '수박', '초코', '킹콩', '불꽃', '달빛', '바람'];
+
+      // ========================
+      // 3. DOM 요소
+      // ========================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const hud = document.getElementById('hud');
+      const startScreen = document.getElementById('startScreen');
+      const endScreen = document.getElementById('endScreen');
+      const hudAlive = document.getElementById('hudAlive');
+      const hudKills = document.getElementById('hudKills');
+      const hudCubes = document.getElementById('hudCubes');
+      const hudHpBar = document.getElementById('hudHpBar');
+      const hudHpText = document.getElementById('hudHpText');
+      const hudAmmoBars = document.getElementById('hudAmmoBars');
+      const superBtn = document.getElementById('superBtn');
+      const superRing = document.getElementById('superRing');
+      const superPct = document.getElementById('superPct');
+      const poisonWarning = document.getElementById('poisonWarning');
+      const muteBtn = document.getElementById('muteBtn');
+      const moveJoystick = document.getElementById('moveJoystick');
+      const moveKnob = document.getElementById('moveKnob');
+      const aimJoystick = document.getElementById('aimJoystick');
+      const aimKnob = document.getElementById('aimKnob');
+
+      // 반응형 캔버스 크기 설정
+      function resizeCanvas() {
+        canvas.width = window.innerWidth * window.devicePixelRatio;
+        canvas.height = window.innerHeight * window.devicePixelRatio;
+        ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // ========================
+      // 4. 게임 상태 변수
+      // ========================
+      let selectedBrawlerId = 'shelly';
+      let gameState = 'menu'; // menu, playing, end
+      let entities = [];
+      let walls = [];
+      let bushes = [];
+      let crates = [];
+      let cubes = [];
+      let bullets = [];
+      let particles = [];
+      let floatingTexts = [];
+      let pendingBursts = [];
+      let poisonRadius = WORLD_SIZE * 0.72;
+      let poisonTimer = 0;
+      let shakeTime = 0;
+      let shakeAmp = 0;
+      let camera = { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2 };
+      let lastTime = 0;
+      let player = null;
+
+      // 입력 상태
+      const keys = {};
+      const mouse = { x: window.innerWidth / 2, y: window.innerHeight / 2, down: false };
+      const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+      const touchMove = { active: false, id: null, dx: 0, dy: 0, ox: 0, oy: 0 };
+      const touchAim = { active: false, id: null, dx: 0, dy: 0, ox: 0, oy: 0 };
+
+      // ========================
+      // 5. 맵 생성 (벽, 수풀, 상자)
+      // ========================
+      function generateMap() {
+        walls = [];
+        bushes = [];
+        crates = [];
+        cubes = [];
+
+        const cx = WORLD_SIZE / 2;
+        const cy = WORLD_SIZE / 2;
+
+        // 외곽 장식/경계 바위
+        // 대칭형 아레나 구조물
+        const wallDefs = [
+          // 중앙 주변 벽
+          [cx - 260, cy - 260, 120, 60],
+          [cx + 140, cy - 260, 120, 60],
+          [cx - 260, cy + 200, 120, 60],
+          [cx + 140, cy + 200, 120, 60],
+          [cx - 480, cy - 80, 70, 160],
+          [cx + 410, cy - 80, 70, 160],
+          // 외곽 L자 벽
+          [320, 320, 160, 60], [320, 380, 60, 100],
+          [WORLD_SIZE - 480, 320, 160, 60], [WORLD_SIZE - 380, 380, 60, 100],
+          [320, WORLD_SIZE - 380, 160, 60], [320, WORLD_SIZE - 480, 60, 100],
+          [WORLD_SIZE - 480, WORLD_SIZE - 380, 160, 60], [WORLD_SIZE - 380, WORLD_SIZE - 480, 60, 100],
+          // 중간 엄폐물
+          [cx - 80, 300, 160, 60],
+          [cx - 80, WORLD_SIZE - 360, 160, 60],
+          [260, cy - 60, 60, 120],
+          [WORLD_SIZE - 320, cy - 60, 60, 120],
+        ];
+        wallDefs.forEach(([x, y, w, h]) => {
+          walls.push({ x, y, w, h, hp: 99999 });
+        });
+
+        // 수풀 패치
+        const bushDefs = [
+          [cx - 120, cy - 120, 240, 240],
+          [160, 160, 150, 150],
+          [WORLD_SIZE - 310, 160, 150, 150],
+          [160, WORLD_SIZE - 310, 150, 150],
+          [WORLD_SIZE - 310, WORLD_SIZE - 310, 150, 150],
+          [cx - 420, cy - 320, 120, 120],
+          [cx + 300, cy - 320, 120, 120],
+          [cx - 420, cy + 200, 120, 120],
+          [cx + 300, cy + 200, 120, 120],
+        ];
+        bushDefs.forEach(([x, y, w, h]) => {
+          bushes.push({ x, y, w, h });
+        });
+
+        // 중앙 파워 큐브 상자 클러스터
+        const crateCoords = [
+          [cx - 60, cy - 60], [cx + 20, cy - 60],
+          [cx - 60, cy + 20], [cx + 20, cy + 20],
+          [cx - 20, cy - 20],
+          // 주변 랜덤 상자들
+          [560, 560], [620, 560],
+          [WORLD_SIZE - 620, 560], [WORLD_SIZE - 680, 560],
+          [560, WORLD_SIZE - 620], [620, WORLD_SIZE - 620],
+          [WORLD_SIZE - 620, WORLD_SIZE - 620], [WORLD_SIZE - 680, WORLD_SIZE - 620],
+          [cx - 20, 460], [cx - 20, WORLD_SIZE - 520],
+          [440, cy - 20], [WORLD_SIZE - 500, cy - 20],
+          [820, 320], [WORLD_SIZE - 860, 320],
+          [820, WORLD_SIZE - 380], [WORLD_SIZE - 860, WORLD_SIZE - 380],
+        ];
+        crateCoords.forEach(([x, y]) => {
+          crates.push({ x, y, w: 54, h: 54, hp: 1800, maxHp: 1800, hitFlash: 0 });
+        });
+      }
+
+      // ========================
+      // 6. 브롤러 생성 및 초기화
+      // ========================
+      function createBrawler(id, isPlayer, name, x, y) {
+        const def = BRAWLERS[id];
+        return {
+          ...def,
+          isPlayer,
+          name,
+          x, y,
+          vx: 0, vy: 0,
+          angle: 0,
+          hp: def.maxHp,
+          ammo: 3,
+          maxAmmo: 3,
+          cubes: 0,
+          kills: 0,
+          superCharge: 0,
+          alive: true,
+          hitFlash: 0,
+          revealTimer: 0,
+          inBush: false,
+          outOfCombatTimer: 0,
+          regenTick: 0,
+          // 점프 (엘 프리모 특수공격)
+          jumping: false,
+          jumpTimer: 0,
+          jumpDuration: 0.55,
+          jumpStartX: 0, jumpStartY: 0,
+          jumpTargetX: 0, jumpTargetY: 0,
+          // AI 전용
+          aiTimer: 0,
+          aiStrafe: Math.random() > 0.5 ? 1 : -1,
+          aiTargetAngle: 0
+        };
+      }
+
+      function startGame() {
+        sfx.init();
+        generateMap();
+        entities = [];
+        bullets = [];
+        particles = [];
+        floatingTexts = [];
+        pendingBursts = [];
+        poisonRadius = WORLD_SIZE * 0.72;
+        poisonTimer = 0;
+        shakeTime = 0;
+
+        // 8개 원형 스폰 지점
+        const spawnR = WORLD_SIZE * 0.38;
+        const cx = WORLD_SIZE / 2;
+        const cy = WORLD_SIZE / 2;
+        const ids = ['shelly', 'colt', 'primo'];
+
+        for (let i = 0; i < TOTAL_BRAWLERS; i++) {
+          const ang = (i / TOTAL_BRAWLERS) * Math.PI * 2 + Math.PI / 8;
+          const sx = cx + Math.cos(ang) * spawnR;
+          const sy = cy + Math.sin(ang) * spawnR;
+          if (i === 0) {
+            player = createBrawler(selectedBrawlerId, true, '나', sx, sy);
+            entities.push(player);
+          } else {
+            const bid = ids[i % ids.length];
+            entities.push(createBrawler(bid, false, BOT_NAMES[i % BOT_NAMES.length], sx, sy));
+          }
+        }
+
+        camera.x = player.x;
+        camera.y = player.y;
+
+        startScreen.classList.add('hidden');
+        endScreen.classList.add('hidden');
+        hud.classList.remove('hidden');
+
+        if (isTouch) {
+          moveJoystick.classList.remove('hidden');
+          aimJoystick.classList.remove('hidden');
+        }
+
+        gameState = 'playing';
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+      }
+
+      // ========================
+      // 7. 공격 & 특수 공격 로직
+      // ========================
+      function getDamageScale(b) {
+        return 1 + b.cubes * 0.1;
+      }
+
+      function fireBullet(owner, angle, speed, damage, range, radius, color, options = {}) {
+        bullets.push({
+          owner,
+          x: owner.x + Math.cos(angle) * (owner.radius + 8),
+          y: owner.y + Math.sin(angle) * (owner.radius + 8),
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          damage,
+          distLeft: range,
+          radius,
+          color,
+          pierce: !!options.pierce,
+          breakWall: !!options.breakWall,
+          knockback: options.knockback || 0,
+          hitIds: new Set()
+        });
+      }
+
+      function performAttack(b, angle) {
+        if (!b.alive || b.jumping || b.ammo < 1) return;
+        b.ammo -= 1;
+        b.angle = angle;
+        b.revealTimer = 1.6;
+        b.outOfCombatTimer = 0;
+
+        const scale = getDamageScale(b);
+        if (b.isPlayer) sfx.shoot(b.id);
+
+        if (b.id === 'shelly') {
+          const pellets = 5;
+          const spread = 0.42;
+          for (let i = 0; i < pellets; i++) {
+            const a = angle - spread / 2 + (spread / (pellets - 1)) * i;
+            fireBullet(b, a, 690, Math.round(320 * scale), 330, 6, '#f0abfc');
+          }
+        } else if (b.id === 'colt') {
+          for (let i = 0; i < 4; i++) {
+            pendingBursts.push({
+              time: i * 0.065,
+              fn: () => {
+                if (!b.alive) return;
+                const jitter = (Math.random() - 0.5) * 0.05;
+                fireBullet(b, angle + jitter, 860, Math.round(300 * scale), 560, 5.5, '#60a5fa');
+                if (b.isPlayer && i > 0) sfx.shoot('colt');
+              }
+            });
+          }
+        } else if (b.id === 'primo') {
+          for (let i = 0; i < 4; i++) {
+            pendingBursts.push({
+              time: i * 0.075,
+              fn: () => {
+                if (!b.alive) return;
+                const a = angle + (Math.random() - 0.5) * 0.35;
+                fireBullet(b, a, 580, Math.round(380 * scale), 155, 16, '#fb923c', { pierce: true });
+                if (b.isPlayer && i > 0) sfx.shoot('primo');
+              }
+            });
+          }
+        }
+      }
+
+      function performSuper(b, angle) {
+        if (!b.alive || b.jumping || b.superCharge < 100) return;
+        b.superCharge = 0;
+        b.angle = angle;
+        b.revealTimer = 2.0;
+        b.outOfCombatTimer = 0;
+        const scale = getDamageScale(b);
+
+        if (b.isPlayer) {
+          sfx.superUse();
+          addShake(0.32, 10);
+        }
+
+        if (b.id === 'shelly') {
+          const pellets = 9;
+          const spread = 0.68;
+          for (let i = 0; i < pellets; i++) {
+            const a = angle - spread / 2 + (spread / (pellets - 1)) * i;
+            fireBullet(b, a, 780, Math.round(400 * scale), 380, 9, '#facc15', {
+              breakWall: true,
+              knockback: 260,
+              pierce: true
+            });
+          }
+        } else if (b.id === 'colt') {
+          for (let i = 0; i < 8; i++) {
+            pendingBursts.push({
+              time: i * 0.055,
+              fn: () => {
+                if (!b.alive) return;
+                fireBullet(b, angle + (Math.random() - 0.5) * 0.06, 980, Math.round(360 * scale), 700, 8, '#facc15', {
+                  pierce: true,
+                  breakWall: true
+                });
+              }
+            });
+          }
+        } else if (b.id === 'primo') {
+          const jumpDist = 340;
+          b.jumping = true;
+          b.jumpTimer = 0;
+          b.jumpStartX = b.x;
+          b.jumpStartY = b.y;
+          b.jumpTargetX = Math.max(40, Math.min(WORLD_SIZE - 40, b.x + Math.cos(angle) * jumpDist));
+          b.jumpTargetY = Math.max(40, Math.min(WORLD_SIZE - 40, b.y + Math.sin(angle) * jumpDist));
+        }
+      }
+
+      // ========================
+      // 8. 데미지, 파티클, 이펙트
+      // ========================
+      function addShake(dur, amp) {
+        shakeTime = Math.max(shakeTime, dur);
+        shakeAmp = Math.max(shakeAmp, amp);
+      }
+
+      function spawnParticles(x, y, color, count = 8, speed = 180) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const s = speed * (0.4 + Math.random() * 0.8);
+          particles.push({
+            x, y,
+            vx: Math.cos(a) * s,
+            vy: Math.sin(a) * s,
+            life: 0.25 + Math.random() * 0.25,
+            maxLife: 0.5,
+            size: 3 + Math.random() * 5,
+            color
+          });
+        }
+      }
+
+      function spawnText(x, y, text, color = '#fff', size = 18) {
+        floatingTexts.push({ x, y, text, color, size, life: 0.75, vy: -60 });
+      }
+
+      function damageBrawler(target, amount, attacker, knockX = 0, knockY = 0) {
+        if (!target.alive || target.jumping) return;
+        target.hp -= amount;
+        target.hitFlash = 0.14;
+        target.outOfCombatTimer = 0;
+        target.revealTimer = Math.max(target.revealTimer, 1.0);
+        if (knockX || knockY) {
+          target.x += knockX * 0.12;
+          target.y += knockY * 0.12;
+        }
+        spawnText(target.x + (Math.random() - 0.5) * 18, target.y - target.radius - 8, `-${Math.round(amount)}`, '#fde047', 17);
+        spawnParticles(target.x, target.y, '#ffffff', 5, 130);
+
+        if (attacker && attacker.isPlayer) {
+          sfx.hit();
+        }
+        if (attacker && attacker !== target && target.alive) {
+          attacker.superCharge = Math.min(100, attacker.superCharge + attacker.superChargePerHit);
+        }
+
+        if (target.hp <= 0) {
+          target.hp = 0;
+          target.alive = false;
+          spawnParticles(target.x, target.y, target.color, 20, 260);
+          // 파워 큐브 드랍
+          const dropCount = Math.min(3, Math.max(1, Math.floor((target.cubes + 1) / 2)));
+          for (let i = 0; i < dropCount; i++) {
+            cubes.push({
+              x: target.x + (Math.random() - 0.5) * 40,
+              y: target.y + (Math.random() - 0.5) * 40,
+              bob: Math.random() * Math.PI * 2
+            });
+          }
+          if (attacker) {
+            attacker.kills += 1;
+            if (attacker.isPlayer) {
+              sfx.kill();
+              addShake(0.25, 8);
+              spawnText(target.x, target.y - 30, '처치!', '#f87171', 26);
+            }
+          }
+          checkEndCondition();
+        }
+      }
+
+      function checkEndCondition() {
+        const aliveList = entities.filter(e => e.alive);
+        if (!player.alive) {
+          finishGame(aliveList.length + 1);
+        } else if (aliveList.length === 1 && aliveList[0].isPlayer) {
+          finishGame(1);
+        }
+      }
+
+      function finishGame(rank) {
+        if (gameState !== 'playing') return;
+        gameState = 'end';
+        hud.classList.add('hidden');
+        endScreen.classList.remove('hidden');
+
+        document.getElementById('endRank').textContent = `#${rank}`;
+        document.getElementById('endKills').textContent = player.kills;
+        document.getElementById('endCubes').textContent = player.cubes;
+
+        const titleEl = document.getElementById('endTitle');
+        const trophyEl = document.getElementById('endTrophy');
+        if (rank === 1) {
+          titleEl.textContent = '1등! 승리!';
+          titleEl.className = 'font-title text-4xl sm:text-5xl text-yellow-400 text-stroke mb-4';
+          trophyEl.textContent = '🏆';
+        } else {
+          titleEl.textContent = `${rank}등 탈락`;
+          titleEl.className = 'font-title text-4xl sm:text-5xl text-red-400 text-stroke mb-4';
+          trophyEl.textContent = '💀';
+        }
+      }
+
+      // ========================
+      // 9. 충돌 판정
+      // ========================
+      function circleRectCollide(cx, cy, r, rect) {
+        const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+        const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+        const dx = cx - closestX;
+        const dy = cy - closestY;
+        return dx * dx + dy * dy < r * r;
+      }
+
+      function resolveCircleRect(b, rect) {
+        const closestX = Math.max(rect.x, Math.min(b.x, rect.x + rect.w));
+        const closestY = Math.max(rect.y, Math.min(b.y, rect.y + rect.h));
+        const dx = b.x - closestX;
+        const dy = b.y - closestY;
+        const distSq = dx * dx + dy * dy;
+        if (distSq < b.radius * b.radius) {
+          const dist = Math.sqrt(distSq) || 0.001;
+          const overlap = b.radius - dist;
+          b.x += (dx / dist) * overlap;
+          b.y += (dy / dist) * overlap;
+        }
+      }
+
+      function inAnyBush(x, y) {
+        return bushes.some(bu => x >= bu.x && x <= bu.x + bu.w && y >= bu.y && y <= bu.y + bu.h);
+      }
+
+      // ========================
+      // 10. 업데이트 루프
+      // ========================
+      function update(dt) {
+        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+        // 연사 큐 처리
+        for (let i = pendingBursts.length - 1; i >= 0; i--) {
+          pendingBursts[i].time -= dt;
+          if (pendingBursts[i].time <= 0) {
+            pendingBursts[i].fn();
+            pendingBursts.splice(i, 1);
+          }
+        }
+
+        // 독구름 수축
+        poisonTimer += dt;
+        const shrinkSpeed = 16;
+        if (poisonRadius > 160) {
+          poisonRadius = Math.max(160, poisonRadius - shrinkSpeed * dt);
+        }
+        const playerDistFromCenter = Math.hypot(player.x - WORLD_SIZE / 2, player.y - WORLD_SIZE / 2);
+        poisonWarning.classList.toggle('hidden', playerDistFromCenter < poisonRadius - 80);
+
+        // 브롤러 업데이트
+        entities.forEach(b => {
+          if (!b.alive) return;
+
+          if (b.hitFlash > 0) b.hitFlash -= dt;
+          if (b.revealTimer > 0) b.revealTimer -= dt;
+          b.ammo = Math.min(b.maxAmmo, b.ammo + dt / b.reloadTime);
+
+          // 자연 회복
+          b.outOfCombatTimer += dt;
+          if (b.outOfCombatTimer > 3.2 && b.hp < b.maxHp) {
+            b.regenTick += dt;
+            if (b.regenTick >= 0.8) {
+              b.regenTick = 0;
+              const heal = Math.round(b.maxHp * 0.11);
+              b.hp = Math.min(b.maxHp, b.hp + heal);
+              spawnText(b.x, b.y - b.radius - 10, `+${heal}`, '#4ade80', 15);
+            }
+          }
+
+          // 독구름 데미지
+          const dc = Math.hypot(b.x - WORLD_SIZE / 2, b.y - WORLD_SIZE / 2);
+          if (dc > poisonRadius) {
+            b.hp -= 520 * dt;
+            if (Math.random() < 0.08) spawnParticles(b.x, b.y, '#c026d3', 2, 70);
+            if (b.hp <= 0) {
+              damageBrawler(b, 1, null);
+              return;
+            }
+          }
+
+          // 엘 프리모 점프 처리
+          if (b.jumping) {
+            b.jumpTimer += dt;
+            const t = Math.min(1, b.jumpTimer / b.jumpDuration);
+            b.x = b.jumpStartX + (b.jumpTargetX - b.jumpStartX) * t;
+            b.y = b.jumpStartY + (b.jumpTargetY - b.jumpStartY) * t;
+            if (t >= 1) {
+              b.jumping = false;
+              addShake(0.3, 12);
+              spawnParticles(b.x, b.y, '#facc15', 22, 260);
+              const aoeR = 135;
+              entities.forEach(other => {
+                if (other !== b && other.alive && Math.hypot(other.x - b.x, other.y - b.y) < aoeR) {
+                  damageBrawler(other, Math.round(1400 * getDamageScale(b)), b, other.x - b.x, other.y - b.y);
+                }
+              });
+              // 근처 벽/상자 파괴
+              crates.forEach(c => {
+                if (Math.hypot(c.x + c.w / 2 - b.x, c.y + c.h / 2 - b.y) < aoeR) {
+                  c.hp -= 1500;
+                }
+              });
+              walls = walls.filter(w => Math.hypot(w.x + w.w / 2 - b.x, w.y + w.h / 2 - b.y) > aoeR * 0.85);
+            }
+            return;
+          }
+
+          let mx = 0, my = 0;
+          if (b.isPlayer) {
+            // 키보드 이동
+            if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+            // 터치 조이스틱 이동
+            if (touchMove.active) {
+              mx = touchMove.dx;
+              my = touchMove.dy;
+            }
+            const len = Math.hypot(mx, my);
+            if (len > 1) { mx /= len; my /= len; }
+
+            // 마우스 조준
+            if (!touchAim.active) {
+              const worldMx = mouse.x + camera.x - window.innerWidth / 2;
+              const worldMy = mouse.y + camera.y - window.innerHeight / 2;
+              b.angle = Math.atan2(worldMy - b.y, worldMx - b.x);
+              if (mouse.down && b.ammo >= 1) {
+                performAttack(b, b.angle);
+              }
+            } else {
+              b.angle = Math.atan2(touchAim.dy, touchAim.dx);
+            }
+          } else {
+            // AI 행동
+            updateAI(b, dt, (ax, ay) => { mx = ax; my = ay; });
+          }
+
+          b.x += mx * b.speed * dt;
+          b.y += my * b.speed * dt;
+
+          // 월드 경계
+          b.x = Math.max(b.radius, Math.min(WORLD_SIZE - b.radius, b.x));
+          b.y = Math.max(b.radius, Math.min(WORLD_SIZE - b.radius, b.y));
+
+          // 벽 & 상자 충돌
+          walls.forEach(w => resolveCircleRect(b, w));
+          crates.forEach(c => resolveCircleRect(b, c));
+
+          // 수풀 여부
+          b.inBush = inAnyBush(b.x, b.y);
+        });
+
+        // 상자 파괴 처리
+        for (let i = crates.length - 1; i >= 0; i--) {
+          const c = crates[i];
+          if (c.hitFlash > 0) c.hitFlash -= dt;
+          if (c.hp <= 0) {
+            spawnParticles(c.x + c.w / 2, c.y + c.h / 2, '#d97706', 14, 190);
+            sfx.boxBreak();
+            cubes.push({ x: c.x + c.w / 2, y: c.y + c.h / 2, bob: 0 });
+            crates.splice(i, 1);
+          }
+        }
+
+        // 파워 큐브 획득
+        for (let i = cubes.length - 1; i >= 0; i--) {
+          const cb = cubes[i];
+          cb.bob += dt * 4;
+          let picked = false;
+          for (const b of entities) {
+            if (!b.alive) continue;
+            if (Math.hypot(b.x - cb.x, b.y - cb.y) < b.radius + 18) {
+              b.cubes += 1;
+              b.maxHp += 400;
+              b.hp = Math.min(b.maxHp, b.hp + 400);
+              spawnText(b.x, b.y - b.radius - 14, '+1 큐브!', '#34d399', 16);
+              if (b.isPlayer) sfx.cubePickup();
+              picked = true;
+              break;
+            }
+          }
+          if (picked) cubes.splice(i, 1);
+        }
+
+        // 총알 업데이트
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const bl = bullets[i];
+          const stepX = bl.vx * dt;
+          const stepY = bl.vy * dt;
+          bl.x += stepX;
+          bl.y += stepY;
+          bl.distLeft -= Math.hypot(stepX, stepY);
+
+          let remove = bl.distLeft <= 0 || bl.x < 0 || bl.x > WORLD_SIZE || bl.y < 0 || bl.y > WORLD_SIZE;
+
+          // 벽 충돌
+          if (!remove) {
+            for (let wi = walls.length - 1; wi >= 0; wi--) {
+              const w = walls[wi];
+              if (circleRectCollide(bl.x, bl.y, bl.radius, w)) {
+                spawnParticles(bl.x, bl.y, '#cbd5e1', 5, 110);
+                if (bl.breakWall) {
+                  walls.splice(wi, 1);
+                  spawnParticles(w.x + w.w / 2, w.y + w.h / 2, '#94a3b8', 12, 180);
+                } else {
+                  remove = true;
+                  break;
+                }
+              }
+            }
+          }
+
+          // 상자 충돌
+          if (!remove) {
+            for (const c of crates) {
+              if (circleRectCollide(bl.x, bl.y, bl.radius, c)) {
+                c.hp -= bl.damage;
+                c.hitFlash = 0.1;
+                spawnParticles(bl.x, bl.y, '#f59e0b', 5, 120);
+                spawnText(c.x + c.w / 2, c.y, `-${bl.damage}`, '#fde68a', 15);
+                if (!bl.pierce) { remove = true; break; }
+              }
+            }
+          }
+
+          // 브롤러 충돌
+          if (!remove) {
+            for (const b of entities) {
+              if (!b.alive || b === bl.owner || bl.hitIds.has(b)) continue;
+              if (Math.hypot(b.x - bl.x, b.y - bl.y) < b.radius + bl.radius) {
+                bl.hitIds.add(b);
+                damageBrawler(b, bl.damage, bl.owner, bl.vx * (bl.knockback / 700), bl.vy * (bl.knockback / 700));
+                if (!bl.pierce) { remove = true; break; }
+              }
+            }
+          }
+
+          if (remove) bullets.splice(i, 1);
+        }
+
+        // 파티클 & 텍스트
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        // 카메라 부드럽게 추적
+        camera.x += (player.x - camera.x) * Math.min(1, dt * 8);
+        camera.y += (player.y - camera.y) * Math.min(1, dt * 8);
+
+        updateHUD();
+      }
+
+      function updateAI(b, dt, setMove) {
+        b.aiTimer -= dt;
+        const cx = WORLD_SIZE / 2;
+        const cy = WORLD_SIZE / 2;
+        const distCenter = Math.hypot(b.x - cx, b.y - cy);
+
+        // 독구름 회피 최우선
+        if (distCenter > poisonRadius - 120) {
+          const ang = Math.atan2(cy - b.y, cx - b.x);
+          b.angle = ang;
+          setMove(Math.cos(ang), Math.sin(ang));
+          return;
+        }
+
+        // 가장 가까운 적 탐색 (수풀 은신 고려)
+        let nearest = null;
+        let minD = 520;
+        for (const o of entities) {
+          if (o === b || !o.alive) continue;
+          const d = Math.hypot(o.x - b.x, o.y - b.y);
+          const visible = !o.inBush || o.revealTimer > 0 || d < 130;
+          if (visible && d < minD) {
+            minD = d;
+            nearest = o;
+          }
+        }
+
+        if (nearest) {
+          const ang = Math.atan2(nearest.y - b.y, nearest.x - b.x);
+          b.angle = ang;
+          const ideal = b.id === 'primo' ? 90 : b.id === 'shelly' ? 210 : 340;
+          let mx = 0, my = 0;
+          if (minD > ideal + 40) { mx = Math.cos(ang); my = Math.sin(ang); }
+          else if (minD < ideal - 60) { mx = -Math.cos(ang); my = -Math.sin(ang); }
+          // 스트레이핑
+          mx += Math.cos(ang + Math.PI / 2 * b.aiStrafe) * 0.6;
+          my += Math.sin(ang + Math.PI / 2 * b.aiStrafe) * 0.6;
+          const l = Math.hypot(mx, my) || 1;
+          setMove(mx / l, my / l);
+
+          if (b.superCharge >= 100 && minD < 360) {
+            performSuper(b, ang);
+          } else if (b.ammo >= 1.2 && Math.random() < 0.04) {
+            performAttack(b, ang + (Math.random() - 0.5) * 0.14);
+          }
+          if (b.aiTimer <= 0) {
+            b.aiTimer = 1.2 + Math.random();
+            b.aiStrafe *= -1;
+          }
+          return;
+        }
+
+        // 파워 큐브 찾기
+        let nearCube = null;
+        let minC = 320;
+        for (const cb of cubes) {
+          const d = Math.hypot(cb.x - b.x, cb.y - b.y);
+          if (d < minC) { minC = d; nearCube = cb; }
+        }
+        if (nearCube) {
+          const ang = Math.atan2(nearCube.y - b.y, nearCube.x - b.x);
+          b.angle = ang;
+          setMove(Math.cos(ang), Math.sin(ang));
+          return;
+        }
+
+        // 상자 공격
+        let nearCrate = null;
+        let minCr = 260;
+        for (const c of crates) {
+          const d = Math.hypot(c.x + c.w / 2 - b.x, c.y + c.h / 2 - b.y);
+          if (d < minCr) { minCr = d; nearCrate = c; }
+        }
+        if (nearCrate) {
+          const ang = Math.atan2(nearCrate.y + nearCrate.h / 2 - b.y, nearCrate.x + nearCrate.w / 2 - b.x);
+          b.angle = ang;
+          if (minCr > 150) setMove(Math.cos(ang), Math.sin(ang));
+          if (b.ammo >= 1 && Math.random() < 0.04) performAttack(b, ang);
+          return;
+        }
+
+        // 랜덤 배회
+        if (b.aiTimer <= 0) {
+          b.aiTimer = 1.5 + Math.random() * 1.5;
+          b.aiTargetAngle = Math.atan2(cy - b.y, cx - b.x) + (Math.random() - 0.5) * 1.8;
+        }
+        setMove(Math.cos(b.aiTargetAngle) * 0.7, Math.sin(b.aiTargetAngle) * 0.7);
+      }
+
+      function updateHUD() {
+        const aliveCount = entities.filter(e => e.alive).length;
+        hudAlive.textContent = aliveCount;
+        hudKills.textContent = player.kills;
+        hudCubes.textContent = player.cubes;
+
+        const hpPct = Math.max(0, (player.hp / player.maxHp) * 100);
+        hudHpBar.style.width = `${hpPct}%`;
+        hudHpBar.className = hpPct > 40 ? 'h-full bg-emerald-400 transition-all duration-100' : 'h-full bg-red-500 transition-all duration-100';
+        hudHpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+
+        // 탄창 3칸
+        const bars = hudAmmoBars.children;
+        for (let i = 0; i < 3; i++) {
+          const fill = Math.max(0, Math.min(1, player.ammo - i));
+          bars[i].firstElementChild.style.width = `${fill * 100}%`;
+        }
+
+        // 특수 공격 게이지
+        const pct = Math.floor(player.superCharge);
+        superPct.textContent = `${pct}%`;
+        const circ = 276.46;
+        superRing.style.strokeDashoffset = circ * (1 - player.superCharge / 100);
+        if (pct >= 100) {
+          superBtn.classList.add('bg-yellow-400', 'super-ready-anim');
+          superBtn.classList.remove('bg-slate-600');
+        } else {
+          superBtn.classList.remove('bg-yellow-400', 'super-ready-anim');
+          superBtn.classList.add('bg-slate-600');
+        }
+      }
+
+      // ========================
+      // 11. 렌더링
+      // ========================
+      function draw() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        ctx.clearRect(0, 0, w, h);
+
+        let sx = 0, sy = 0;
+        if (shakeTime > 0) {
+          sx = (Math.random() - 0.5) * shakeAmp * 2;
+          sy = (Math.random() - 0.5) * shakeAmp * 2;
+        }
+
+        ctx.save();
+        ctx.translate(w / 2 - camera.x + sx, h / 2 - camera.y + sy);
+
+        // 바닥 잔디 체커보드
+        const startCol = Math.max(0, Math.floor((camera.x - w / 2) / TILE));
+        const endCol = Math.min(Math.ceil(WORLD_SIZE / TILE), Math.ceil((camera.x + w / 2) / TILE));
+        const startRow = Math.max(0, Math.floor((camera.y - h / 2) / TILE));
+        const endRow = Math.min(Math.ceil(WORLD_SIZE / TILE), Math.ceil((camera.y + h / 2) / TILE));
+
+        for (let r = startRow; r < endRow; r++) {
+          for (let c = startCol; c < endCol; c++) {
+            ctx.fillStyle = (r + c) % 2 === 0 ? '#78c850' : '#6ab944';
+            ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
+          }
+        }
+
+        // 월드 외곽선
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+
+        // 파워 큐브
+        cubes.forEach(cb => {
+          const yOff = Math.sin(cb.bob) * 4;
+          ctx.fillStyle = 'rgba(0,0,0,0.25)';
+          ctx.beginPath();
+          ctx.ellipse(cb.x, cb.y + 12, 12, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#34d399';
+          ctx.strokeStyle = '#064e3b';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(cb.x - 12, cb.y - 12 + yOff, 24, 24, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#a7f3d0';
+          ctx.fillRect(cb.x - 5, cb.y - 5 + yOff, 10, 10);
+        });
+
+        // 돌 벽
+        walls.forEach(wl => {
+          // 그림자
+          ctx.fillStyle = 'rgba(0,0,0,0.28)';
+          ctx.fillRect(wl.x + 6, wl.y + 10, wl.w, wl.h);
+          // 몸체
+          ctx.fillStyle = '#64748b';
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.roundRect(wl.x, wl.y, wl.w, wl.h, 10);
+          ctx.fill();
+          ctx.stroke();
+          // 윗면 하이라이트
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath();
+          ctx.roundRect(wl.x + 6, wl.y + 6, wl.w - 12, wl.h * 0.48, 6);
+          ctx.fill();
+        });
+
+        // 파괴 가능한 상자
+        crates.forEach(c => {
+          ctx.fillStyle = 'rgba(0,0,0,0.25)';
+          ctx.fillRect(c.x + 5, c.y + 8, c.w, c.h);
+
+          ctx.fillStyle = c.hitFlash > 0 ? '#ffffff' : '#b45309';
+          ctx.strokeStyle = '#451a03';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.roundRect(c.x, c.y, c.w, c.h, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          if (c.hitFlash <= 0) {
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(c.x + 8, c.y + 8, c.w - 16, c.h - 16);
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(c.x + 8, c.y + 8);
+            ctx.lineTo(c.x + c.w - 8, c.y + c.h - 8);
+            ctx.moveTo(c.x + c.w - 8, c.y + 8);
+            ctx.lineTo(c.x + 8, c.y + c.h - 8);
+            ctx.stroke();
+          }
+
+          // 상자 체력바
+          if (c.hp < c.maxHp) {
+            ctx.fillStyle = '#111';
+            ctx.fillRect(c.x, c.y - 12, c.w, 7);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(c.x + 1, c.y - 11, (c.w - 2) * Math.max(0, c.hp / c.maxHp), 5);
+          }
+        });
+
+        // 브롤러 그리기
+        entities.forEach(b => {
+          if (!b.alive) return;
+          const distToPlayer = Math.hypot(b.x - player.x, b.y - player.y);
+          const hidden = !b.isPlayer && b.inBush && b.revealTimer <= 0 && distToPlayer > 140;
+          if (hidden) return;
+
+          ctx.save();
+          if (b.inBush && b.isPlayer) ctx.globalAlpha = 0.65;
+
+          const jumpScale = b.jumping ? 1 + Math.sin((b.jumpTimer / b.jumpDuration) * Math.PI) * 0.55 : 1;
+          const jumpY = b.jumping ? -Math.sin((b.jumpTimer / b.jumpDuration) * Math.PI) * 70 : 0;
+
+          // 그림자
+          ctx.fillStyle = 'rgba(0,0,0,0.3)';
+          ctx.beginPath();
+          ctx.ellipse(b.x, b.y + b.radius * 0.75, b.radius * 0.95, b.radius * 0.45, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 특수 공격 충전 링 (발밑)
+          if (b.superCharge >= 100) {
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.radius + 9, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.translate(b.x, b.y + jumpY);
+          ctx.scale(jumpScale, jumpScale);
+
+          // 무기 방향 표시
+          ctx.save();
+          ctx.rotate(b.angle);
+          ctx.fillStyle = '#1f2937';
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(b.radius - 6, -6, 18, 12, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          // 캐릭터 몸체
+          ctx.fillStyle = b.hitFlash > 0 ? '#ffffff' : b.color;
+          ctx.strokeStyle = '#111111';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // 하이라이트
+          ctx.fillStyle = b.accent;
+          ctx.beginPath();
+          ctx.arc(-b.radius * 0.3, -b.radius * 0.3, b.radius * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+
+          // 이름 & 체력바
+          const barW = 54;
+          const barX = b.x - barW / 2;
+          const barY = b.y + jumpY - b.radius - 20;
+
+          ctx.fillStyle = '#000';
+          ctx.beginPath();
+          ctx.roundRect(barX - 2, barY - 2, barW + 4, 11, 5);
+          ctx.fill();
+
+          ctx.fillStyle = b.isPlayer ? '#22c55e' : '#ef4444';
+          ctx.beginPath();
+          ctx.roundRect(barX, barY, barW * Math.max(0, b.hp / b.maxHp), 7, 3);
+          ctx.fill();
+
+          ctx.font = 'bold 12px Jua, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#000';
+          ctx.strokeText(b.cubes > 0 ? `${b.name} ⚡${b.cubes}` : b.name, b.x, barY - 5);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(b.cubes > 0 ? `${b.name} ⚡${b.cubes}` : b.name, b.x, barY - 5);
+        });
+
+        // 수풀 (브롤러 위 반투명 레이어)
+        bushes.forEach(bu => {
+          ctx.fillStyle = 'rgba(21, 128, 61, 0.78)';
+          ctx.strokeStyle = '#14532d';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(bu.x, bu.y, bu.w, bu.h, 18);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(34, 197, 94, 0.45)';
+          for (let ox = 24; ox < bu.w; ox += 44) {
+            for (let oy = 24; oy < bu.h; oy += 44) {
+              ctx.beginPath();
+              ctx.arc(bu.x + ox, bu.y + oy, 16, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        });
+
+        // 총알
+        bullets.forEach(bl => {
+          ctx.fillStyle = bl.color;
+          ctx.strokeStyle = '#111';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(bl.x, bl.y, bl.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // 파티클
+        particles.forEach(p => {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // 독구름 (바깥 영역)
+        ctx.save();
+        ctx.fillStyle = 'rgba(162, 28, 175, 0.42)';
+        ctx.beginPath();
+        ctx.rect(-1000, -1000, WORLD_SIZE + 2000, WORLD_SIZE + 2000);
+        ctx.arc(WORLD_SIZE / 2, WORLD_SIZE / 2, poisonRadius, 0, Math.PI * 2, true);
+        ctx.fill('evenodd');
+
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(WORLD_SIZE / 2, WORLD_SIZE / 2, poisonRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 데미지 플로팅 텍스트
+        floatingTexts.forEach(ft => {
+          ctx.font = `bold ${ft.size}px Jua, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.globalAlpha = Math.min(1, ft.life * 2);
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#000';
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        });
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      function loop(now) {
+        if (gameState !== 'playing') return;
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      // ========================
+      // 12. 입력 이벤트 바인딩
+      // ========================
+      window.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if (gameState === 'playing' && (e.code === 'Space' || e.code === 'KeyE')) {
+          e.preventDefault();
+          performSuper(player, player.angle);
+        }
+      });
+      window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+      canvas.addEventListener('mousemove', e => {
+        mouse.x = e.clientX;
+        mouse.y = e.clientY;
+      });
+      canvas.addEventListener('mousedown', e => {
+        if (gameState !== 'playing') return;
+        sfx.init();
+        if (e.button === 0) mouse.down = true;
+        if (e.button === 2) performSuper(player, player.angle);
+      });
+      window.addEventListener('mouseup', e => {
+        if (e.button === 0) mouse.down = false;
+      });
+      canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+      // 터치 조이스틱 (이동)
+      moveJoystick.addEventListener('touchstart', e => {
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        const r = moveJoystick.getBoundingClientRect();
+        touchMove.active = true;
+        touchMove.id = t.identifier;
+        touchMove.ox = r.left + r.width / 2;
+        touchMove.oy = r.top + r.height / 2;
+      });
+      window.addEventListener('touchmove', e => {
+        for (const t of e.changedTouches) {
+          if (touchMove.active && t.identifier === touchMove.id) {
+            const dx = t.clientX - touchMove.ox;
+            const dy = t.clientY - touchMove.oy;
+            const d = Math.hypot(dx, dy);
+            const maxD = 42;
+            const nd = Math.min(d, maxD);
+            const ang = Math.atan2(dy, dx);
+            touchMove.dx = (Math.cos(ang) * nd) / maxD;
+            touchMove.dy = (Math.sin(ang) * nd) / maxD;
+            moveKnob.style.transform = `translate(${touchMove.dx * maxD}px, ${touchMove.dy * maxD}px)`;
+          }
+          if (touchAim.active && t.identifier === touchAim.id) {
+            const dx = t.clientX - touchAim.ox;
+            const dy = t.clientY - touchAim.oy;
+            const d = Math.hypot(dx, dy);
+            const maxD = 42;
+            const nd = Math.min(d, maxD);
+            const ang = Math.atan2(dy, dx);
+            touchAim.dx = Math.cos(ang);
+            touchAim.dy = Math.sin(ang);
+            aimKnob.style.transform = `translate(${Math.cos(ang) * nd}px, ${Math.sin(ang) * nd}px)`;
+          }
+        }
+      }, { passive: false });
+      window.addEventListener('touchend', e => {
+        for (const t of e.changedTouches) {
+          if (touchMove.active && t.identifier === touchMove.id) {
+            touchMove.active = false;
+            touchMove.dx = 0; touchMove.dy = 0;
+            moveKnob.style.transform = '';
+          }
+          if (touchAim.active && t.identifier === touchAim.id) {
+            if (gameState === 'playing') performAttack(player, Math.atan2(touchAim.dy, touchAim.dx));
+            touchAim.active = false;
+            aimKnob.style.transform = '';
+          }
+        }
+      });
+
+      // 터치 조이스틱 (공격)
+      aimJoystick.addEventListener('touchstart', e => {
+        e.preventDefault();
+        sfx.init();
+        const t = e.changedTouches[0];
+        const r = aimJoystick.getBoundingClientRect();
+        touchAim.active = true;
+        touchAim.id = t.identifier;
+        touchAim.ox = r.left + r.width / 2;
+        touchAim.oy = r.top + r.height / 2;
+        touchAim.dx = Math.cos(player.angle);
+        touchAim.dy = Math.sin(player.angle);
+      });
+
+      // UI 버튼 이벤트
+      superBtn.addEventListener('click', () => {
+        if (gameState === 'playing') performSuper(player, player.angle);
+      });
+      muteBtn.addEventListener('click', () => {
+        sfx.muted = !sfx.muted;
+        muteBtn.textContent = sfx.muted ? '🔇' : '🔊';
+      });
+
+      document.querySelectorAll('.brawl-card').forEach(card => {
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.brawl-card').forEach(c => c.classList.remove('selected'));
+          card.classList.add('selected');
+          selectedBrawlerId = card.dataset.brawler;
+        });
+      });
+
+      document.getElementById('startBtn').addEventListener('click', startGame);
+      document.getElementById('retryBtn').addEventListener('click', startGame);
+      document.getElementById('selectBtn').addEventListener('click', () => {
+        endScreen.classList.add('hidden');
+        hud.classList.add('hidden');
+        startScreen.classList.remove('hidden');
+        gameState = 'menu';
+      });
+    })();
+  </script>
+</body>
+</html>

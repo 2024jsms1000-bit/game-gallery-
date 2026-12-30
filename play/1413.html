@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AURA RNG - 신비의 아우라 뽑기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #05050b;
+      --bg-panel: rgba(14, 15, 28, 0.82);
+      --border-glow: rgba(139, 92, 246, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 50% 25%, #121029 0%, #070712 52%, #030307 100%);
+      color: #f1f5f9;
+      font-family: 'Noto Sans KR', sans-serif;
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
+      user-select: none;
+    }
+
+    .font-title {
+      font-family: 'Cinzel', 'Noto Sans KR', serif;
+    }
+
+    /* 유리 질감 패널 */
+    .glass-panel {
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    /* 스크롤바 커스텀 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.03);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(167, 139, 250, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(167, 139, 250, 0.6);
+    }
+
+    /* 룰렛 텍스트 애니메이션 */
+    @keyframes slotPop {
+      0% { transform: scale(0.92); opacity: 0.4; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .slot-pop {
+      animation: slotPop 0.08s ease-out forwards;
+    }
+
+    /* ROLL 버튼 빛 효과 */
+    .roll-btn {
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #9333ea 100%);
+      box-shadow: 0 0 25px rgba(124, 58, 237, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .roll-btn:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 0 36px rgba(139, 92, 246, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+    .roll-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(0.98);
+    }
+    .roll-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      filter: grayscale(0.35);
+    }
+
+    /* 컷신 애니메이션 */
+    @keyframes starPulse {
+      0% { transform: translate(-50%, -50%) scale(0.1) rotate(0deg); opacity: 0; }
+      35% { opacity: 1; }
+      70% { transform: translate(-50%, -50%) scale(1.25) rotate(120deg); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(2.8) rotate(180deg); opacity: 0; }
+    }
+    .cutscene-star {
+      animation: starPulse 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes screenFlash {
+      0% { opacity: 0; }
+      20% { opacity: 0.9; }
+      100% { opacity: 0; }
+    }
+    .flash-anim {
+      animation: screenFlash 0.9s ease-out forwards;
+    }
+
+    @keyframes revealUp {
+      0% { transform: translateY(24px) scale(0.9); opacity: 0; filter: blur(6px); }
+      100% { transform: translateY(0) scale(1); opacity: 1; filter: blur(0); }
+    }
+    .reveal-up {
+      animation: revealUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 등급별 뱃지 */
+    .tier-Common { color: #cbd5e1; border-color: rgba(203, 213, 225, 0.35); background: rgba(148, 163, 184, 0.12); }
+    .tier-Rare { color: #60a5fa; border-color: rgba(96, 165, 250, 0.4); background: rgba(59, 130, 246, 0.15); }
+    .tier-Epic { color: #c084fc; border-color: rgba(192, 132, 252, 0.45); background: rgba(168, 85, 247, 0.16); }
+    .tier-Legendary { color: #fbbf24; border-color: rgba(251, 191, 36, 0.5); background: rgba(245, 158, 11, 0.18); }
+    .tier-Mythic { color: #f472b6; border-color: rgba(244, 114, 182, 0.55); background: rgba(236, 72, 153, 0.2); }
+    .tier-Divine { color: #2dd4bf; border-color: rgba(45, 212, 191, 0.6); background: rgba(20, 184, 166, 0.2); }
+    .tier-Glorious { color: #f87171; border-color: rgba(248, 113, 113, 0.65); background: rgba(239, 68, 68, 0.22); }
+    .tier-Exalted {
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.85);
+      background: linear-gradient(90deg, rgba(236,72,153,0.45), rgba(124,58,237,0.45), rgba(56,189,248,0.45));
+      text-shadow: 0 0 10px rgba(255,255,255,0.8);
+    }
+
+    /* 배경 별 깜빡임 */
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #auraCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="flex flex-col relative">
+
+  <!-- 배경 아우라 실시간 렌더링 캔버스 -->
+  <div class="fixed inset-0 z-0 canvas-container">
+    <canvas id="auraCanvas"></canvas>
+  </div>
+
+  <!-- 상단 HUD 바 -->
+  <header class="relative z-20 flex items-center justify-between px-3 sm:px-6 py-2.5 sm:py-3 glass-panel border-t-0 border-x-0">
+    <!-- 좌측: 타이틀 & 통계 -->
+    <div class="flex items-center gap-3 sm:gap-5">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-violet-500/30">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l2.2 6.8H21l-5.5 4 2.1 6.7L12 16.4 6.4 20.5l2.1-6.7L3 9.8h6.8L12 3z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-title font-bold text-sm sm:text-lg tracking-wider leading-none bg-gradient-to-r from-white via-violet-200 to-fuchsia-200 bg-clip-text text-transparent">
+            AURA RNG
+          </h1>
+          <p class="text-[10px] sm:text-xs text-slate-400 leading-tight mt-0.5">50종의 신비로운 아우라</p>
+        </div>
+      </div>
+
+      <!-- 핵심 수치 칩 -->
+      <div class="hidden md:flex items-center gap-2.5">
+        <div class="px-3 py-1 rounded-xl bg-white/5 border border-white/10 text-xs">
+          <span class="text-slate-400 mr-1">총 뽑기</span>
+          <span id="statRolls" class="font-bold text-white">0</span>
+        </div>
+        <div class="px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-xs">
+          <span class="text-emerald-300/80 mr-1">LUCK</span>
+          <span id="statLuck" class="font-bold text-emerald-300">1.00x</span>
+        </div>
+        <div class="px-3 py-1 rounded-xl bg-amber-500/10 border border-amber-400/25 text-xs">
+          <span class="text-amber-300/80 mr-1">도감</span>
+          <span id="statIndex" class="font-bold text-amber-300">0 / 50</span>
+        </div>
+        <div class="px-3 py-1 rounded-xl bg-sky-500/10 border border-sky-400/25 text-xs">
+          <span class="text-sky-300/80 mr-1">스타더스트</span>
+          <span id="statDust" class="font-bold text-sky-300">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 우측: 메뉴 버튼들 -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button onclick="openModal('storage')" class="px-2.5 sm:px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+        <span>🎒</span>
+        <span class="hidden sm:inline">보관함</span>
+      </button>
+      <button onclick="openModal('index')" class="px-2.5 sm:px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+        <span>📖</span>
+        <span class="hidden sm:inline">도감</span>
+      </button>
+      <button onclick="openModal('shop')" class="px-2.5 sm:px-3.5 py-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/30 text-violet-200 text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+        <span>⚒️</span>
+        <span class="hidden sm:inline">제작/상점</span>
+      </button>
+      <button onclick="openModal('settings')" class="p-2 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 text-sm transition" title="설정">
+        ⚙️
+      </button>
+      <button id="muteBtn" onclick="toggleMute()" class="p-2 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 text-sm transition" title="음소거 토글">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- 모바일용 상단 서브 스탯 바 -->
+  <div class="relative z-20 flex md:hidden items-center justify-around px-2 py-1.5 bg-black/45 border-b border-white/5 text-[11px]">
+    <div><span class="text-slate-400">롤:</span> <span id="statRollsMob" class="font-bold text-white">0</span></div>
+    <div><span class="text-emerald-300/80">행운:</span> <span id="statLuckMob" class="font-bold text-emerald-300">1.00x</span></div>
+    <div><span class="text-amber-300/80">도감:</span> <span id="statIndexMob" class="font-bold text-amber-300">0/50</span></div>
+    <div><span class="text-sky-300/80">가루:</span> <span id="statDustMob" class="font-bold text-sky-300">0</span></div>
+  </div>
+
+  <!-- 중앙 장착 아우라 타이틀 오버레이 -->
+  <main class="relative z-10 flex-1 flex flex-col items-center justify-between pointer-events-none py-4 sm:py-6 px-4">
+    <!-- 장착된 아우라 정보 -->
+    <div id="equippedHeader" class="text-center mt-1 sm:mt-2 transition-all duration-300">
+      <div id="equippedTierBadge" class="inline-block px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wider border mb-1.5 tier-Common">
+        COMMON
+      </div>
+      <h2 id="equippedName" class="font-title text-2xl sm:text-4xl font-black tracking-wide drop-shadow-[0_0_20px_rgba(255,255,255,0.45)]">
+        흔함 (Common)
+      </h2>
+      <p id="equippedChance" class="text-xs sm:text-sm font-medium text-slate-300 mt-0.5 tracking-widest">
+        1 in 2
+      </p>
+    </div>
+
+    <!-- 보너스 행운 알림 (10회 뽑기마다 2배) -->
+    <div class="w-full max-w-sm flex flex-col items-center gap-2 mt-auto mb-2">
+      <div id="bonusBanner" class="hidden px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-500/25 via-yellow-400/30 to-amber-500/25 border border-amber-300/50 text-amber-200 text-xs font-bold shadow-lg shadow-amber-500/20 animate-pulse">
+        ✨ 다음 뽑기 행운 2배 보너스! (10회 달성)
+      </div>
+
+      <!-- 룰렛 스쳐 지나가는 슬롯 표시창 -->
+      <div id="rouletteBox" class="hidden glass-panel rounded-2xl px-6 py-3 min-w-[260px] text-center border border-violet-400/40 pointer-events-auto">
+        <div id="rouletteTier" class="text-[10px] font-bold tracking-widest uppercase text-slate-400">ROLLING...</div>
+        <div id="rouletteName" class="font-title text-xl sm:text-2xl font-black mt-0.5">...</div>
+        <div id="rouletteChance" class="text-xs text-slate-300 mt-0.5">1 in ?</div>
+      </div>
+
+      <!-- 10회 보너스 게이지 -->
+      <div class="w-56 sm:w-64 glass-panel rounded-full p-1 pointer-events-auto">
+        <div class="flex items-center justify-between px-2.5 text-[10px] text-slate-300 mb-0.5">
+          <span>2x 행운 보너스</span>
+          <span id="pityText">0 / 10</span>
+        </div>
+        <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+          <div id="pityBar" class="h-full bg-gradient-to-r from-violet-400 to-amber-300 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 하단 컨트롤 바 -->
+  <footer class="relative z-20 glass-panel border-b-0 border-x-0 px-3 sm:px-6 py-3 sm:py-4">
+    <div class="max-w-3xl mx-auto flex items-center justify-center gap-2.5 sm:gap-4">
+      <!-- 자동 뽑기 토글 -->
+      <button id="autoRollBtn" onclick="toggleAutoRoll()" class="px-3.5 sm:px-5 py-3 sm:py-3.5 rounded-2xl bg-white/5 hover:bg-white/12 border border-white/15 text-xs sm:text-sm font-bold transition flex items-center gap-2 min-w-[100px] sm:min-w-[130px] justify-center">
+        <span id="autoDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+        <span>AUTO</span>
+      </button>
+
+      <!-- 메인 ROLL 버튼 -->
+      <button id="rollBtn" onclick="startRoll()" class="roll-btn flex-1 max-w-xs py-3 sm:py-3.5 px-6 rounded-2xl text-white font-title font-black text-lg sm:text-xl tracking-widest flex items-center justify-center gap-2">
+        <span id="rollBtnText">ROLL</span>
+      </button>
+
+      <!-- 빠른 자동 스킵 정보 버튼 -->
+      <button onclick="openModal('settings')" class="px-3.5 sm:px-5 py-3 sm:py-3.5 rounded-2xl bg-white/5 hover:bg-white/12 border border-white/15 text-xs sm:text-sm font-bold transition flex flex-col items-center justify-center min-w-[100px] sm:min-w-[130px]">
+        <span class="text-[10px] text-slate-400 leading-none">자동 스킵</span>
+        <span id="skipFilterLabel" class="text-violet-300 mt-1 leading-none">OFF</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- 뽑기 결과 선택 모달 (장착 / 보관 / 버리기) -->
+  <div id="resultModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div id="resultCard" class="glass-panel rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center border-2 border-white/20 reveal-up relative overflow-hidden">
+      <div id="resultGlow" class="absolute inset-0 opacity-25 pointer-events-none"></div>
+      <div class="relative z-10">
+        <div id="resultNewBadge" class="hidden inline-block px-3 py-0.5 rounded-full bg-amber-400 text-black text-[10px] font-black tracking-wider mb-2">
+          NEW DISCOVERY!
+        </div>
+        <div id="resultTier" class="inline-block px-3 py-1 rounded-full text-xs font-bold border mb-2">COMMON</div>
+        <h3 id="resultName" class="font-title text-3xl font-black tracking-wide mb-1">아우라</h3>
+        <p id="resultChance" class="text-sm font-semibold text-slate-300 mb-3">1 in 2</p>
+        <p id="resultDesc" class="text-xs text-slate-400 mb-5 leading-relaxed">신비로운 기운이 감돕니다.</p>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="resolveRoll('equip')" class="py-2.5 px-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-bold transition shadow-lg shadow-violet-600/30">
+            장착
+          </button>
+          <button onclick="resolveRoll('keep')" class="py-2.5 px-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold transition">
+            보관
+          </button>
+          <button onclick="resolveRoll('skip')" class="py-2.5 px-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs sm:text-sm font-bold transition">
+            버리기
+          </button>
+        </div>
+        <p class="text-[10px] text-slate-400 mt-3">버리기 시 스타더스트(<span id="resultDustReward" class="text-sky-300 font-bold">+1</span>)를 획득합니다.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 고등급 아우라 컷신 오버레이 -->
+  <div id="cutsceneOverlay" class="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-black overflow-hidden">
+    <div id="cutsceneFlash" class="absolute inset-0 bg-white opacity-0 pointer-events-none"></div>
+    <!-- 중앙 빛나는 별 SVG -->
+    <svg id="cutsceneStar" class="absolute top-1/2 left-1/2 w-64 h-64 sm:w-96 sm:h-96 pointer-events-none" viewBox="0 0 200 200">
+      <path d="M100 0 L114 86 L200 100 L114 114 L100 200 L86 114 L0 100 L86 86 Z" fill="currentColor" />
+    </svg>
+    <div id="cutsceneText" class="relative z-10 text-center opacity-0 transition-opacity duration-500 px-4">
+      <p id="cutsceneTier" class="text-xs sm:text-sm font-black tracking-[0.35em] uppercase mb-2"></p>
+      <h2 id="cutsceneName" class="font-title text-4xl sm:text-6xl font-black tracking-wider drop-shadow-[0_0_30px_rgba(255,255,255,0.85)]"></h2>
+      <p id="cutsceneChance" class="text-base sm:text-xl font-bold tracking-widest mt-3 text-white/90"></p>
+    </div>
+  </div>
+
+  <!-- 통합 모달 (보관함 / 도감 / 상점 / 설정) -->
+  <div id="menuModal" class="fixed inset-0 z-30 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-6">
+    <div class="glass-panel rounded-3xl w-full max-w-3xl max-h-[86dvh] flex flex-col overflow-hidden border border-white/15">
+      <!-- 모달 헤더 -->
+      <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+        <div class="flex items-center gap-2 sm:gap-3">
+          <h3 id="modalTitle" class="text-base sm:text-lg font-bold text-white">메뉴</h3>
+          <span id="modalSubtitle" class="text-xs text-slate-400"></span>
+        </div>
+        <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-slate-300 transition">
+          ✕
+        </button>
+      </div>
+
+      <!-- 모달 바디 -->
+      <div id="modalBody" class="flex-1 overflow-y-auto p-4 sm:p-5"></div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toastContainer" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 정확히 50개의 고유한 아우라 데이터 정의
+    //    (Common -> Rare -> Epic -> Legendary -> Mythic -> Divine -> Glorious -> Exalted)
+    // =========================================================================
+    const AURAS = [
+      // Common (1 ~ 10)
+      { id: 1,  name: 'Common',          kr: '흔함',           chance: 2,          tier: 'Common',    colors: ['#cbd5e1', '#94a3b8'], fx: 'orb',       desc: '가장 기초적인 순수한 빛의 파편입니다.' },
+      { id: 2,  name: 'Uncommon',        kr: '평범하지 않음',  chance: 4,          tier: 'Common',    colors: ['#a7f3d0', '#34d399'], fx: 'orb',       desc: '은은한 풀빛 기운이 감돌기 시작합니다.' },
+      { id: 3,  name: 'Good',            kr: '좋음',           chance: 6,          tier: 'Common',    colors: ['#fde68a', '#fbbf24'], fx: 'sparkle',   desc: '기분 좋은 따뜻한 온기가 느껴집니다.' },
+      { id: 4,  name: 'Natural',         kr: '자연',           chance: 8,          tier: 'Common',    colors: ['#86efac', '#16a34a'], fx: 'wave',      desc: '숲의 바람과 이슬이 어우러진 파동입니다.' },
+      { id: 5,  name: 'Rare',            kr: '희귀',           chance: 16,         tier: 'Common',    colors: ['#93c5fd', '#3b82f6'], fx: 'ring',      desc: '푸른 마력이 선명한 고리를 그리며 회전합니다.' },
+      { id: 6,  name: 'Divinus',         kr: '디비누스',       chance: 32,         tier: 'Rare',      colors: ['#fef08a', '#f59e0b'], fx: 'ring',      desc: '신성한 빛줄기가 주변을 맴돕니다.' },
+      { id: 7,  name: 'Crystallized',    kr: '결정화',         chance: 64,         tier: 'Rare',      colors: ['#67e8f9', '#06b6d4'], fx: 'shard',     desc: '투명한 얼음 결정들이 공중에 떠다닙니다.' },
+      { id: 8,  name: 'Rage',            kr: '분노',           chance: 128,        tier: 'Rare',      colors: ['#fca5a5', '#ef4444'], fx: 'flame',     desc: '타오르는 붉은 투기가 맹렬히 뿜어져 나옵니다.' },
+      { id: 9,  name: 'Topaz',           kr: '토파즈',         chance: 150,        tier: 'Rare',      colors: ['#fde047', '#ca8a04'], fx: 'shard',     desc: '황금빛 보석의 파편이 찬란하게 반짝입니다.' },
+      { id: 10, name: 'Ruby',            kr: '루비',           chance: 350,        tier: 'Rare',      colors: ['#fb7185', '#be123c'], fx: 'shard',     desc: '심홍빛 보석의 정수가 깃든 아우라입니다.' },
+
+      // Rare / Epic (11 ~ 20)
+      { id: 11, name: 'Forbidden',       kr: '금기',           chance: 404,        tier: 'Rare',      colors: ['#a855f7', '#581c87'], fx: 'glitch',    desc: '알 수 없는 오류의 기운이 일렁입니다.' },
+      { id: 12, name: 'Emerald',         kr: '에메랄드',       chance: 500,        tier: 'Rare',      colors: ['#6ee7b7', '#059669'], fx: 'shard',     desc: '깊은 녹색의 보석 빛이 사방으로 퍼집니다.' },
+      { id: 13, name: 'Gilded',          kr: '도금',           chance: 512,        tier: 'Rare',      colors: ['#fde68a', '#d97706'], fx: 'ring',      desc: '고귀한 황금의 고리가 회전합니다.' },
+      { id: 14, name: 'Ink',             kr: '먹물',           chance: 700,        tier: 'Rare',      colors: ['#94a3b8', '#0f172a'], fx: 'wave',      desc: '어두운 잉크가 허공에 번지듯 흐릅니다.' },
+      { id: 15, name: 'Jackpot',         kr: '잭팟',           chance: 777,        tier: 'Epic',      colors: ['#fde047', '#eab308'], fx: 'sparkle',   desc: '행운의 상징! 별빛이 쉴 새 없이 터져 나옵니다.' },
+      { id: 16, name: 'Ash',             kr: '잿더미',         chance: 1000,       tier: 'Epic',      colors: ['#fdba74', '#475569'], fx: 'flame',     desc: '꺼지지 않는 불씨와 재가 바람에 흩날립니다.' },
+      { id: 17, name: 'Lunar',           kr: '루나',           chance: 2000,       tier: 'Epic',      colors: ['#c4b5fd', '#4338ca'], fx: 'ring',      desc: '차분한 달빛의 고리가 고요히 회전합니다.' },
+      { id: 18, name: 'Solar',           kr: '솔라',           chance: 2500,       tier: 'Epic',      colors: ['#fde047', '#ea580c'], fx: 'flame',     desc: '뜨거운 태양의 코로나가 뿜어져 나옵니다.' },
+      { id: 19, name: 'Starlight',       kr: '별빛',           chance: 3500,       tier: 'Epic',      colors: ['#e0f2fe', '#38bdf8'], fx: 'sparkle',   desc: '밤하늘의 무수한 별들이 궤도를 그립니다.' },
+      { id: 20, name: 'Aquamarine',      kr: '아쿠아마린',     chance: 4500,       tier: 'Epic',      colors: ['#67e8f9', '#0284c7'], fx: 'wave',      desc: '깊은 바다의 청량한 파동이 퍼져나갑니다.' },
+
+      // Epic / Legendary (21 ~ 30)
+      { id: 21, name: 'Sapphire',        kr: '사파이어',       chance: 5000,       tier: 'Epic',      colors: ['#60a5fa', '#1d4ed8'], fx: 'shard',     desc: '푸른 하늘의 결정을 응축한 아우라입니다.' },
+      { id: 22, name: 'Hazard',          kr: '해저드',         chance: 7000,       tier: 'Epic',      colors: ['#bef264', '#4d7c0f'], fx: 'lightning', desc: '위험한 방사능 빛의 번개가 튑니다.' },
+      { id: 23, name: 'Bounded',         kr: '속박',           chance: 10000,      tier: 'Legendary', colors: ['#818cf8', '#312e81'], fx: 'ring',      desc: '보이지 않는 사슬과 마법진이 회전합니다.' },
+      { id: 24, name: 'Celestial',       kr: '천상',           chance: 15000,      tier: 'Legendary', colors: ['#f0abfc', '#818cf8'], fx: 'halo',      desc: '천상의 성스러운 후광과 빛의 고리가 뜹니다.' },
+      { id: 25, name: 'Kyawthuite',      kr: '키아우투아이트', chance: 25000,      tier: 'Legendary', colors: ['#fdba74', '#be123c'], fx: 'shard',     desc: '세상에서 가장 희귀한 붉은 보석의 빛입니다.' },
+      { id: 26, name: 'Arcane',          kr: '비전',           chance: 35000,      tier: 'Legendary', colors: ['#38bdf8', '#7c3aed'], fx: 'magic',     desc: '고대의 비전 마법진이 겹겹이 펼쳐집니다.' },
+      { id: 27, name: 'Magnetic',        kr: '마그네틱',       chance: 50000,      tier: 'Legendary', colors: ['#22d3ee', '#f43f5e'], fx: 'lightning', desc: '양극의 자기장이 충돌하며 전류를 만듭니다.' },
+      { id: 28, name: 'Twilight',        kr: '황혼',           chance: 75000,      tier: 'Legendary', colors: ['#c084fc', '#fb923c'], fx: 'wave',      desc: '해가 지고 별이 뜨는 신비한 경계의 빛입니다.' },
+      { id: 29, name: 'Astral',          kr: '아스트랄',       chance: 100000,     tier: 'Mythic',    colors: ['#c084fc', '#38bdf8'], fx: 'starfield', desc: '별의 영혼이 깃든 우주적 에너지가 흐릅니다.' },
+      { id: 30, name: 'Hades',           kr: '하데스',         chance: 150000,     tier: 'Mythic',    colors: ['#f97316', '#450a0a'], fx: 'flame',     desc: '명계의 붉은 업화가 대지를 태우듯 솟아오릅니다.' },
+
+      // Mythic / Divine (31 ~ 40)
+      { id: 31, name: 'Poseidon',        kr: '포세이돈',       chance: 250000,     tier: 'Mythic',    colors: ['#38bdf8', '#0c4a6e'], fx: 'wave',      desc: '거대한 심해의 파도와 번개가 소용돌이칩니다.' },
+      { id: 32, name: 'Zeus',            kr: '제우스',         chance: 400000,     tier: 'Mythic',    colors: ['#fef08a', '#3b82f6'], fx: 'lightning', desc: '천둥의 신의 벼락이 하늘을 가릅니다.' },
+      { id: 33, name: 'Cosmos',          kr: '코스모스',       chance: 650000,     tier: 'Mythic',    colors: ['#a78bfa', '#ec4899'], fx: 'starfield', desc: '은하수가 소용돌이치는 장엄한 우주입니다.' },
+      { id: 34, name: 'Eclipse',         kr: '일식',           chance: 1000000,    tier: 'Divine',    colors: ['#facc15', '#18181b'], fx: 'eclipse',   desc: '어둠이 태양을 삼킬 때 뿜어져 나오는 광휘.' },
+      { id: 35, name: 'Chromatic',       kr: '크로마틱',       chance: 2000000,    tier: 'Divine',    colors: ['#f472b6', '#38bdf8'], fx: 'rainbow',   desc: '무지갯빛 프리즘 파동이 쉴 새 없이 번집니다.' },
+      { id: 36, name: 'Matrix',          kr: '매트릭스',       chance: 3500000,    tier: 'Divine',    colors: ['#4ade80', '#064e3b'], fx: 'glitch',    desc: '세상을 이루는 디지털 코드가 빛으로 쏟아집니다.' },
+      { id: 37, name: 'Overdrive',       kr: '오버드라이브',   chance: 5000000,    tier: 'Divine',    colors: ['#ef4444', '#facc15'], fx: 'lightning', desc: '한계를 돌파한 초고에너지의 폭주입니다.' },
+      { id: 38, name: 'Symphony',        kr: '심포니',         chance: 8000000,    tier: 'Divine',    colors: ['#e0f2fe', '#c084fc'], fx: 'halo',      desc: '우주의 선율이 빛의 고리가 되어 울려 퍼집니다.' },
+      { id: 39, name: 'Bloodlust',       kr: '블러드러스트',   chance: 12000000,   tier: 'Glorious',  colors: ['#f43f5e', '#4c0519'], fx: 'eclipse',   desc: '붉은 달 아래 깨어난 압도적인 투기입니다.' },
+      { id: 40, name: 'Archangel',       kr: '대천사',         chance: 20000000,   tier: 'Glorious',  colors: ['#fef9c3', '#38bdf8'], fx: 'halo',      desc: '천상의 빛이 내려앉아 거대한 날개를 펼칩니다.' },
+
+      // Glorious / Exalted (41 ~ 50)
+      { id: 41, name: 'Abyssal Hunter',  kr: '심연의 사냥꾼',  chance: 35000000,   tier: 'Glorious',  colors: ['#22d3ee', '#0f172a'], fx: 'magic',     desc: '끝없는 심연의 바다를 지배하는 고대의 포식자.' },
+      { id: 42, name: 'Gargantua',       kr: '가르강튀아',     chance: 50000000,   tier: 'Glorious',  colors: ['#fb923c', '#020617'], fx: 'blackhole', desc: '빛조차 삼키는 거대한 블랙홀의 강착원반.' },
+      { id: 43, name: 'Overture',        kr: '서곡',           chance: 75000000,   tier: 'Glorious',  colors: ['#93c5fd', '#e879f9'], fx: 'magic',     desc: '운명의 시작을 알리는 장엄한 시간의 시계.' },
+      { id: 44, name: 'Genesis',         kr: '창세기',         chance: 100000000,  tier: 'Exalted',   colors: ['#f0abfc', '#2dd4bf'], fx: 'rainbow',   desc: '새로운 우주가 탄생하는 태초의 폭발입니다.' },
+      { id: 45, name: 'Aegis',           kr: '이지스',         chance: 180000000,  tier: 'Exalted',   colors: ['#38bdf8', '#fde047'], fx: 'magic',     desc: '모든 차원을 수호하는 절대적인 신의 방패.' },
+      { id: 46, name: 'Sovereign',       kr: '주권자',         chance: 300000000,  tier: 'Exalted',   colors: ['#fde047', '#ffffff'], fx: 'halo',      desc: '모든 아우라 위에 군림하는 빛의 황제.' },
+      { id: 47, name: 'Luminary',        kr: '루미너리',       chance: 500000000,  tier: 'Exalted',   colors: ['#fef08a', '#ec4899'], fx: 'starfield', desc: '우주에서 가장 밝게 빛나는 영원한 항성.' },
+      { id: 48, name: 'Oblivion',        kr: '망각',           chance: 850000000,  tier: 'Exalted',   colors: ['#a855f7', '#000000'], fx: 'blackhole', desc: '존재와 기억마저 지워버리는 공허의 균열.' },
+      { id: 49, name: 'Eternity',        kr: '영원',           chance: 1200000000, tier: 'Exalted',   colors: ['#67e8f9', '#f472b6'], fx: 'eclipse',   desc: '시간의 끝과 시작이 맞닿은 무한의 고리.' },
+      { id: 50, name: 'Omnipotent',      kr: '전능',           chance: 2000000000, tier: 'Exalted',   colors: ['#ffffff', '#c084fc'], fx: 'omni',      desc: '모든 차원과 법칙을 초월한 궁극의 경지.' }
+    ];
+
+    // 상점 / 제작 아이템 (건틀릿 & 포션)
+    const SHOP_ITEMS = [
+      { id: 'gauntlet_luck1',   type: 'gear',   name: '별빛의 건틀릿',     desc: '기본 행운 +50% 증가',             cost: 25,   luckMult: 1.5,  speedMult: 1.0 },
+      { id: 'gauntlet_speed1',  type: 'gear',   name: '바람의 장갑',       desc: '뽑기 속도 25% 빨라짐',            cost: 50,   luckMult: 1.0,  speedMult: 0.75 },
+      { id: 'gauntlet_solar',   type: 'gear',   name: '태양의 건틀릿',     desc: '기본 행운 2.5배, 속도 15% 단축',  cost: 180,  luckMult: 2.5,  speedMult: 0.85 },
+      { id: 'gauntlet_galaxy',  type: 'gear',   name: '은하의 팔찌',       desc: '기본 행운 5배, 속도 30% 단축',    cost: 650,  luckMult: 5.0,  speedMult: 0.70 },
+      { id: 'gauntlet_chrono',  type: 'gear',   name: '크로노 건틀릿',     desc: '기본 행운 12배, 속도 45% 단축',   cost: 2500, luckMult: 12.0, speedMult: 0.55 },
+      { id: 'potion_lucky',     type: 'potion', name: '행운의 포션',       desc: '다음 15회 뽑기 동안 행운 2배',    cost: 15,   buffRolls: 15, buffMult: 2 },
+      { id: 'potion_heavenly',  type: 'potion', name: '천상의 포션',       desc: '다음 1회 뽑기 동안 행운 500배!',  cost: 120,  buffRolls: 1,  buffMult: 500 }
+    ];
+
+    // =========================================================================
+    // 2. 게임 상태 (LocalStorage 저장/로드)
+    // =========================================================================
+    const SAVE_KEY = 'aura_rng_save_v1';
+
+    let state = {
+      totalRolls: 0,
+      dust: 0,
+      equippedId: 1,
+      inventory: [1],         // 보관된 아우라 id 목록 (중복 허용)
+      discovered: { 1: 1 },   // { auraId: count }
+      ownedGear: [],          // 구매한 장비 id
+      equippedGear: null,
+      buffs: [],              // { name, mult, remaining }
+      autoSkipChance: 0,      // 0 = OFF, N 이하 자동 스킵
+      skipCutscene: false,
+      muted: false
+    };
+
+    let isRolling = false;
+    let isAutoRoll = false;
+    let autoRollTimer = null;
+    let pendingAura = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed };
+        }
+      } catch (e) {
+        console.warn('저장 데이터 로드 실패:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('저장 실패:', e);
+      }
+    }
+
+    function getAura(id) {
+      return AURAS.find(a => a.id === id) || AURAS[0];
+    }
+
+    function formatNumber(n) {
+      return n.toLocaleString('ko-KR');
+    }
+
+    function getDustValue(aura) {
+      return Math.max(1, Math.floor(Math.log2(aura.chance) * 1.6));
+    }
+
+    function getTotalLuck() {
+      let luck = 1.0;
+      if (state.equippedGear) {
+        const gear = SHOP_ITEMS.find(g => g.id === state.equippedGear);
+        if (gear) luck *= gear.luckMult;
+      }
+      // 10회마다 2배 보너스
+      if ((state.totalRolls + 1) % 10 === 0) {
+        luck *= 2.0;
+      }
+      // 포션 버프
+      for (const b of state.buffs) {
+        if (b.remaining > 0) luck *= b.mult;
+      }
+      return luck;
+    }
+
+    function getRollSpeedMultiplier() {
+      if (state.equippedGear) {
+        const gear = SHOP_ITEMS.find(g => g.id === state.equippedGear);
+        if (gear) return gear.speedMult;
+      }
+      return 1.0;
+    }
+
+    // =========================================================================
+    // 3. Web Audio API 사운드 효과 엔진
+    // =========================================================================
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playTone(freq, duration = 0.08, type = 'sine', vol = 0.12, slide = 0) {
+      if (state.muted || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (slide !== 0) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), audioCtx.currentTime + duration);
+        }
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playClickSound() {
+      initAudio();
+      playTone(520, 0.06, 'triangle', 0.1, 140);
+    }
+
+    function playTickSound() {
+      playTone(280 + Math.random() * 180, 0.035, 'sine', 0.04);
+    }
+
+    function playResultSound(chance) {
+      if (chance >= 100000) {
+        // 신화 이상 컷신 사운드
+        playTone(220, 0.6, 'sawtooth', 0.09, 220);
+        setTimeout(() => playTone(440, 0.7, 'triangle', 0.11, 220), 180);
+        setTimeout(() => playTone(660, 1.1, 'sine', 0.12, 330), 360);
+      } else if (chance >= 1000) {
+        playTone(440, 0.25, 'triangle', 0.1, 120);
+        setTimeout(() => playTone(660, 0.35, 'sine', 0.1, 100), 120);
+      } else {
+        playTone(392, 0.12, 'sine', 0.08, 60);
+      }
+    }
+
+    function toggleMute() {
+      state.muted = !state.muted;
+      document.getElementById('muteBtn').textContent = state.muted ? '🔇' : '🔊';
+      saveState();
+    }
+
+    // =========================================================================
+    // 4. UI 업데이트 & 토스트
+    // =========================================================================
+    function showToast(msg, color = 'border-violet-400/50') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = `px-4 py-2 rounded-full glass-panel text-xs font-bold text-white border ${color} shadow-xl transition-all duration-300`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-10px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2200);
+    }
+
+    function updateHUD() {
+      const luck = getTotalLuck();
+      const discoveredCount = Object.keys(state.discovered).length;
+
+      document.getElementById('statRolls').textContent = formatNumber(state.totalRolls);
+      document.getElementById('statLuck').textContent = `${luck.toFixed(luck >= 10 ? 1 : 2)}x`;
+      document.getElementById('statIndex').textContent = `${discoveredCount} / 50`;
+      document.getElementById('statDust').textContent = formatNumber(state.dust);
+
+      document.getElementById('statRollsMob').textContent = formatNumber(state.totalRolls);
+      document.getElementById('statLuckMob').textContent = `${luck.toFixed(luck >= 10 ? 1 : 2)}x`;
+      document.getElementById('statIndexMob').textContent = `${discoveredCount}/50`;
+      document.getElementById('statDustMob').textContent = formatNumber(state.dust);
+
+      // 10회 보너스 바
+      const pityMod = state.totalRolls % 10;
+      const isNextBonus = (state.totalRolls + 1) % 10 === 0;
+      document.getElementById('pityText').textContent = isNextBonus ? 'READY!' : `${pityMod} / 10`;
+      document.getElementById('pityBar').style.width = isNextBonus ? '100%' : `${(pityMod / 10) * 100}%`;
+      document.getElementById('bonusBanner').classList.toggle('hidden', !isNextBonus);
+
+      // 자동 스킵 표시
+      document.getElementById('skipFilterLabel').textContent =
+        state.autoSkipChance > 0 ? `< 1/${formatNumber(state.autoSkipChance)}` : 'OFF';
+
+      // 음소거 아이콘
+      document.getElementById('muteBtn').textContent = state.muted ? '🔇' : '🔊';
+
+      // 장착 아우라 헤더
+      const eq = getAura(state.equippedId);
+      const badge = document.getElementById('equippedTierBadge');
+      badge.className = `inline-block px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wider border mb-1.5 tier-${eq.tier}`;
+      badge.textContent = eq.tier.toUpperCase();
+
+      const nameEl = document.getElementById('equippedName');
+      nameEl.textContent = `${eq.kr} (${eq.name})`;
+      nameEl.style.color = eq.colors[0];
+      nameEl.style.textShadow = `0 0 24px ${eq.colors[0]}88, 0 0 8px ${eq.colors[1]}aa`;
+
+      document.getElementById('equippedChance').textContent = `1 in ${formatNumber(eq.chance)}`;
+    }
+
+    // =========================================================================
+    // 5. 확률 뽑기(RNG) 로직
+    // =========================================================================
+    function rollSingleAura() {
+      const luck = getTotalLuck();
+      // 높은 등급부터 독립 확률 판정 (솔스 RNG 스타일)
+      for (let i = AURAS.length - 1; i >= 0; i--) {
+        const aura = AURAS[i];
+        const effectiveChance = Math.max(1, aura.chance / luck);
+        if (Math.random() < 1 / effectiveChance) {
+          return aura;
+        }
+      }
+      return AURAS[0];
+    }
+
+    async function startRoll() {
+      if (isRolling) return;
+      initAudio();
+      playClickSound();
+
+      isRolling = true;
+      document.getElementById('rollBtn').disabled = true;
+      document.getElementById('rollBtnText').textContent = '...';
+
+      const result = rollSingleAura();
+      const speedMult = getRollSpeedMultiplier();
+
+      // 룰렛 연출
+      const rouletteBox = document.getElementById('rouletteBox');
+      const rTier = document.getElementById('rouletteTier');
+      const rName = document.getElementById('rouletteName');
+      const rChance = document.getElementById('rouletteChance');
+      rouletteBox.classList.remove('hidden');
+
+      const spinCount = Math.max(6, Math.round(12 * speedMult));
+      for (let i = 0; i < spinCount; i++) {
+        const fake = AURAS[Math.floor(Math.random() * Math.min(AURAS.length, 28 + Math.floor(Math.random() * 22)))];
+        rTier.textContent = fake.tier.toUpperCase();
+        rName.textContent = fake.kr;
+        rName.style.color = fake.colors[0];
+        rChance.textContent = `1 in ${formatNumber(fake.chance)}`;
+        rName.classList.remove('slot-pop');
+        void rName.offsetWidth;
+        rName.classList.add('slot-pop');
+        playTickSound();
+        await sleep(Math.round((35 + i * 6) * speedMult));
+      }
+
+      rouletteBox.classList.add('hidden');
+
+      // 롤 수 증가 및 포션 차감
+      state.totalRolls += 1;
+      state.buffs.forEach(b => b.remaining -= 1);
+      state.buffs = state.buffs.filter(b => b.remaining > 0);
+
+      // 도감 갱신
+      const isNew = !state.discovered[result.id];
+      state.discovered[result.id] = (state.discovered[result.id] || 0) + 1;
+      saveState();
+      updateHUD();
+
+      // 고등급 컷신 연출 (1 in 1,000 이상)
+      if (result.chance >= 1000 && !state.skipCutscene) {
+        await playCutscene(result);
+      } else {
+        playResultSound(result.chance);
+      }
+
+      // Auto Roll + 자동 스킵 필터 처리
+      if (isAutoRoll && state.autoSkipChance > 0 && result.chance < state.autoSkipChance) {
+        const reward = getDustValue(result);
+        state.dust += reward;
+        saveState();
+        updateHUD();
+        finishRollCycle();
+        return;
+      }
+
+      // 결과 모달 표시
+      pendingAura = result;
+      showResultModal(result, isNew);
+    }
+
+    function playCutscene(aura) {
+      return new Promise(resolve => {
+        playResultSound(aura.chance);
+        const overlay = document.getElementById('cutsceneOverlay');
+        const flash = document.getElementById('cutsceneFlash');
+        const star = document.getElementById('cutsceneStar');
+        const textWrap = document.getElementById('cutsceneText');
+
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+        overlay.style.background = `radial-gradient(circle, ${aura.colors[1]}55 0%, #000000 72%)`;
+
+        star.style.color = aura.colors[0];
+        star.classList.remove('cutscene-star');
+        void star.offsetWidth;
+        star.classList.add('cutscene-star');
+
+        flash.classList.remove('flash-anim');
+        void flash.offsetWidth;
+        flash.classList.add('flash-anim');
+
+        document.getElementById('cutsceneTier').textContent = aura.tier.toUpperCase();
+        document.getElementById('cutsceneTier').style.color = aura.colors[0];
+        document.getElementById('cutsceneName').textContent = `${aura.kr} (${aura.name})`;
+        document.getElementById('cutsceneName').style.color = aura.colors[0];
+        document.getElementById('cutsceneChance').textContent = `1 in ${formatNumber(aura.chance)}`;
+
+        textWrap.style.opacity = '0';
+        setTimeout(() => { textWrap.style.opacity = '1'; }, 450);
+
+        const duration = aura.chance >= 1000000 ? 2800 : 1850;
+        setTimeout(() => {
+          overlay.classList.add('hidden');
+          overlay.classList.remove('flex');
+          resolve();
+        }, duration);
+      });
+    }
+
+    function showResultModal(aura, isNew) {
+      const modal = document.getElementById('resultModal');
+      const card = document.getElementById('resultCard');
+      const glow = document.getElementById('resultGlow');
+
+      glow.style.background = `radial-gradient(circle at 50% 20%, ${aura.colors[0]}, transparent 70%)`;
+      card.style.borderColor = `${aura.colors[0]}88`;
+
+      document.getElementById('resultNewBadge').classList.toggle('hidden', !isNew);
+      const tierEl = document.getElementById('resultTier');
+      tierEl.className = `inline-block px-3 py-1 rounded-full text-xs font-bold border mb-2 tier-${aura.tier}`;
+      tierEl.textContent = aura.tier.toUpperCase();
+
+      const nameEl = document.getElementById('resultName');
+      nameEl.textContent = `${aura.kr}`;
+      nameEl.style.color = aura.colors[0];
+
+      document.getElementById('resultChance').textContent = `${aura.name} • 1 in ${formatNumber(aura.chance)}`;
+      document.getElementById('resultDesc').textContent = aura.desc;
+      document.getElementById('resultDustReward').textContent = `+${getDustValue(aura)}`;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function resolveRoll(action) {
+      if (!pendingAura) return;
+      const aura = pendingAura;
+      pendingAura = null;
+
+      if (action === 'equip') {
+        state.equippedId = aura.id;
+        if (!state.inventory.includes(aura.id)) state.inventory.push(aura.id);
+        showToast(`${aura.kr} 아우라를 장착했습니다!`);
+      } else if (action === 'keep') {
+        state.inventory.push(aura.id);
+        showToast(`${aura.kr} 아우라를 보관했습니다.`);
+      } else {
+        const reward = getDustValue(aura);
+        state.dust += reward;
+        showToast(`버리기 완료: 스타더스트 +${reward}`, 'border-sky-400/50');
+      }
+
+      document.getElementById('resultModal').classList.add('hidden');
+      document.getElementById('resultModal').classList.remove('flex');
+      saveState();
+      updateHUD();
+      finishRollCycle();
+    }
+
+    function finishRollCycle() {
+      isRolling = false;
+      document.getElementById('rollBtn').disabled = false;
+      document.getElementById('rollBtnText').textContent = 'ROLL';
+
+      if (isAutoRoll) {
+        clearTimeout(autoRollTimer);
+        autoRollTimer = setTimeout(() => {
+          if (isAutoRoll && !isRolling) startRoll();
+        }, 300);
+      }
+    }
+
+    function toggleAutoRoll() {
+      isAutoRoll = !isAutoRoll;
+      const dot = document.getElementById('autoDot');
+      const btn = document.getElementById('autoRollBtn');
+      if (isAutoRoll) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse';
+        btn.classList.add('border-emerald-400/50', 'bg-emerald-500/15', 'text-emerald-200');
+        showToast('자동 뽑기가 시작되었습니다.');
+        if (!isRolling) startRoll();
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+        btn.classList.remove('border-emerald-400/50', 'bg-emerald-500/15', 'text-emerald-200');
+        clearTimeout(autoRollTimer);
+        showToast('자동 뽑기가 중지되었습니다.');
+      }
+    }
+
+    function sleep(ms) {
+      return new Promise(r => setTimeout(r, ms));
+    }
+
+    // =========================================================================
+    // 6. 모달 UI (보관함 / 도감 / 상점 / 설정)
+    // =========================================================================
+    function openModal(tab) {
+      const modal = document.getElementById('menuModal');
+      const title = document.getElementById('modalTitle');
+      const subtitle = document.getElementById('modalSubtitle');
+      const body = document.getElementById('modalBody');
+
+      if (tab === 'storage') {
+        title.textContent = '🎒 아우라 보관함';
+        subtitle.textContent = `보유 중: ${state.inventory.length}개`;
+        const uniqueInv = [...state.inventory].reverse();
+        body.innerHTML = uniqueInv.length === 0
+          ? `<div class="text-center py-12 text-slate-400 text-sm">보관 중인 아우라가 없습니다.</div>`
+          : `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              ${uniqueInv.map((id, idx) => {
+                const a = getAura(id);
+                const isEq = state.equippedId === id;
+                return `
+                  <div class="p-3 rounded-2xl bg-white/5 border ${isEq ? 'border-violet-400 bg-violet-500/10' : 'border-white/10'} flex flex-col justify-between gap-2">
+                    <div>
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border tier-${a.tier}">${a.tier}</span>
+                      <div class="font-bold text-sm mt-1.5" style="color:${a.colors[0]}">${a.kr}</div>
+                      <div class="text-[11px] text-slate-400">1 in ${formatNumber(a.chance)}</div>
+                    </div>
+                    <div class="flex gap-1.5">
+                      <button onclick="equipFromStorage(${a.id})" class="flex-1 py-1.5 rounded-xl text-[11px] font-bold ${isEq ? 'bg-violet-500/40 text-violet-200' : 'bg-violet-600 hover:bg-violet-500 text-white'}">
+                        ${isEq ? '장착 중' : '장착'}
+                      </button>
+                      ${!isEq ? `<button onclick="salvageFromStorage(${idx}, ${a.id})" class="px-2 py-1.5 rounded-xl text-[11px] bg-white/10 hover:bg-red-500/30 text-slate-300">분해</button>` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>`;
+      } else if (tab === 'index') {
+        const count = Object.keys(state.discovered).length;
+        title.textContent = '📖 아우라 도감';
+        subtitle.textContent = `${count} / 50 발견 (${Math.round((count / 50) * 100)}%)`;
+        body.innerHTML = `
+          <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden mb-4">
+            <div class="h-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400" style="width: ${(count / 50) * 100}%"></div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+            ${AURAS.map(a => {
+              const found = state.discovered[a.id] || 0;
+              if (!found) {
+                return `
+                  <div class="p-3 rounded-2xl bg-black/40 border border-white/5 text-center opacity-55">
+                    <div class="text-[10px] text-slate-500">#${a.id}</div>
+                    <div class="font-bold text-slate-500 my-1">???</div>
+                    <div class="text-[10px] text-slate-600">1 in ${formatNumber(a.chance)}</div>
+                  </div>
+                `;
+              }
+              return `
+                <div onclick="equipIfOwned(${a.id})" class="cursor-pointer p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-center transition">
+                  <div class="text-[9px] font-bold px-2 py-0.5 inline-block rounded-full border tier-${a.tier}">${a.tier}</div>
+                  <div class="font-bold text-xs sm:text-sm mt-1" style="color:${a.colors[0]}">${a.kr}</div>
+                  <div class="text-[10px] text-slate-400">1 in ${formatNumber(a.chance)}</div>
+                  <div class="text-[10px] text-emerald-300 mt-0.5">획득 ${found}회</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (tab === 'shop') {
+        title.textContent = '⚒️ 제작 / 상점';
+        subtitle.textContent = `보유 스타더스트: ${formatNumber(state.dust)}`;
+        const buffHtml = state.buffs.length > 0
+          ? `<div class="mb-4 p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/30 text-xs text-emerald-200 flex flex-wrap gap-2">
+              ${state.buffs.map(b => `<span class="px-2.5 py-1 rounded-full bg-emerald-500/20 font-bold">✨ ${b.name} (${b.mult}x) • ${b.remaining}회 남음</span>`).join('')}
+            </div>`
+          : '';
+        body.innerHTML = buffHtml + `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${SHOP_ITEMS.map(item => {
+              const owned = state.ownedGear.includes(item.id);
+              const eq = state.equippedGear === item.id;
+              return `
+                <div class="p-4 rounded-2xl bg-white/5 border ${eq ? 'border-amber-400/60 bg-amber-500/10' : 'border-white/10'} flex flex-col justify-between gap-3">
+                  <div>
+                    <div class="flex items-center justify-between">
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${item.type === 'gear' ? 'bg-violet-500/25 text-violet-200' : 'bg-sky-500/25 text-sky-200'}">
+                        ${item.type === 'gear' ? '장비 (건틀릿)' : '포션'}
+                      </span>
+                      <span class="text-xs font-bold text-sky-300">✦ ${formatNumber(item.cost)}</span>
+                    </div>
+                    <h4 class="font-bold text-sm text-white mt-2">${item.name}</h4>
+                    <p class="text-xs text-slate-400 mt-0.5">${item.desc}</p>
+                  </div>
+                  ${item.type === 'gear'
+                    ? (owned
+                        ? `<button onclick="equipGear('${item.id}')" class="w-full py-2 rounded-xl text-xs font-bold ${eq ? 'bg-amber-500/30 text-amber-200' : 'bg-violet-600 hover:bg-violet-500 text-white'}">${eq ? '장착 중' : '장착하기'}</button>`
+                        : `<button onclick="buyItem('${item.id}')" class="w-full py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white">제작 / 구매</button>`)
+                    : `<button onclick="buyItem('${item.id}')" class="w-full py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">구매 및 사용</button>`
+                  }
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (tab === 'settings') {
+        title.textContent = '⚙️ 설정';
+        subtitle.textContent = '자동 스킵 및 편의 설정';
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+              <h4 class="font-bold text-sm mb-1">자동 스킵 필터 (AUTO ROLL 전용)</h4>
+              <p class="text-xs text-slate-400 mb-3">선택한 확률 미만의 아우라는 자동으로 분해되어 스타더스트로 전환됩니다.</p>
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                ${[0, 10, 100, 1000, 10000, 100000].map(val => `
+                  <button onclick="setSkipFilter(${val})" class="py-2 rounded-xl text-xs font-bold border ${state.autoSkipChance === val ? 'bg-violet-600 border-violet-400 text-white' : 'bg-white/5 border-white/10 text-slate-300'}">
+                    ${val === 0 ? 'OFF' : `1/${formatNumber(val)}`}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between">
+              <div>
+                <h4 class="font-bold text-sm">컷신 연출 건너뛰기</h4>
+                <p class="text-xs text-slate-400">1 in 1,000 이상 획득 시 전체화면 컷신을 생략합니다.</p>
+              </div>
+              <button onclick="toggleCutsceneSkip()" class="px-4 py-2 rounded-xl text-xs font-bold ${state.skipCutscene ? 'bg-violet-600 text-white' : 'bg-white/10 text-slate-300'}">
+                ${state.skipCutscene ? 'ON' : 'OFF'}
+              </button>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-between">
+              <div>
+                <h4 class="font-bold text-sm text-red-300">데이터 초기화</h4>
+                <p class="text-xs text-red-200/70">모든 뽑기 기록, 도감, 보관함이 삭제됩니다.</p>
+              </div>
+              <button onclick="resetGame()" class="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-500 text-white">
+                초기화
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('menuModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function equipFromStorage(id) {
+      state.equippedId = id;
+      saveState();
+      updateHUD();
+      openModal('storage');
+      showToast(`${getAura(id).kr} 장착 완료!`);
+    }
+
+    function equipIfOwned(id) {
+      state.equippedId = id;
+      saveState();
+      updateHUD();
+      showToast(`${getAura(id).kr} 미리보기 장착!`);
+      closeModal();
+    }
+
+    function salvageFromStorage(reversedIndex, id) {
+      const realIndex = state.inventory.length - 1 - reversedIndex;
+      if (realIndex < 0) return;
+      state.inventory.splice(realIndex, 1);
+      const reward = getDustValue(getAura(id));
+      state.dust += reward;
+      saveState();
+      updateHUD();
+      openModal('storage');
+      showToast(`분해 완료: 스타더스트 +${reward}`, 'border-sky-400/50');
+    }
+
+    function buyItem(itemId) {
+      const item = SHOP_ITEMS.find(i => i.id === itemId);
+      if (!item) return;
+      if (state.dust < item.cost) {
+        showToast('스타더스트가 부족합니다!', 'border-red-400/60');
+        return;
+      }
+      state.dust -= item.cost;
+      if (item.type === 'gear') {
+        state.ownedGear.push(item.id);
+        state.equippedGear = item.id;
+        showToast(`${item.name} 제작 및 장착 완료!`);
+      } else {
+        state.buffs.push({ name: item.name, mult: item.buffMult, remaining: item.buffRolls });
+        showToast(`${item.name} 효과 발동! (${item.buffRolls}회)`);
+      }
+      saveState();
+      updateHUD();
+      openModal('shop');
+    }
+
+    function equipGear(itemId) {
+      state.equippedGear = itemId;
+      saveState();
+      updateHUD();
+      openModal('shop');
+    }
+
+    function setSkipFilter(val) {
+      state.autoSkipChance = val;
+      saveState();
+      updateHUD();
+      openModal('settings');
+    }
+
+    function toggleCutsceneSkip() {
+      state.skipCutscene = !state.skipCutscene;
+      saveState();
+      openModal('settings');
+    }
+
+    function resetGame() {
+      localStorage.removeItem(SAVE_KEY);
+      location.reload();
+    }
+
+    // =========================================================================
+    // 7. HTML5 Canvas 실시간 아우라 시각화 엔진
+    // =========================================================================
+    const canvas = document.getElementById('auraCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, t = 0;
+
+    // 배경 별
+    const bgStars = Array.from({ length: 120 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: Math.random() * 1.6 + 0.3,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.015 + Math.random() * 0.025
+    }));
+
+    // 궤도 파티클
+    const particles = Array.from({ length: 90 }, (_, i) => ({
+      angle: Math.random() * Math.PI * 2,
+      radius: 40 + Math.random() * 220,
+      speed: (0.008 + Math.random() * 0.02) * (i % 2 === 0 ? 1 : -1),
+      size: 1.5 + Math.random() * 3.5,
+      yOffset: (Math.random() - 0.5) * 160,
+      life: Math.random()
+    }));
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    function drawAuraScene() {
+      t += 0.016;
+      const aura = getAura(state.equippedId);
+      const c1 = aura.colors[0];
+      const c2 = aura.colors[1];
+      const power = Math.min(1, Math.log10(Math.max(2, aura.chance)) / 9); // 0 ~ 1
+      const cx = W / 2;
+      const cy = H * 0.48;
+      const scale = Math.min(W, H) / 680;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // 1) 우주 배경 별
+      for (const s of bgStars) {
+        const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2 + s.phase));
+        ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2) 중앙 대형 오로라 글로우
+      const glowRadius = (160 + power * 240) * Math.max(0.75, scale);
+      const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, glowRadius);
+      grad.addColorStop(0, `${c1}${Math.round((0.35 + power * 0.35) * 255).toString(16).padStart(2, '0')}`);
+      grad.addColorStop(0.45, `${c2}${Math.round((0.18 + power * 0.22) * 255).toString(16).padStart(2, '0')}`);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3) 등급 및 타입별 회전 마법진 / 이펙트
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      const baseR = (95 + power * 75) * Math.max(0.7, scale);
+
+      // 회전하는 고리
+      const ringCount = aura.chance >= 1000000 ? 4 : aura.chance >= 10000 ? 3 : aura.chance >= 16 ? 2 : 1;
+      for (let r = 0; r < ringCount; r++) {
+        ctx.save();
+        ctx.rotate(t * (0.35 + r * 0.22) * (r % 2 === 0 ? 1 : -1));
+        ctx.strokeStyle = r % 2 === 0 ? c1 : c2;
+        ctx.globalAlpha = 0.28 + power * 0.45;
+        ctx.lineWidth = r === 0 ? 2.2 : 1.3;
+        ctx.setLineDash(r % 2 === 0 ? [12, 8] : [4, 10]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, baseR + r * 36 * scale, (baseR + r * 36 * scale) * (r === 1 ? 0.48 : 1), 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.setLineDash([]);
+
+      // 빛줄기 (Legendary 이상)
+      if (aura.chance >= 10000) {
+        const rays = aura.chance >= 100000000 ? 12 : 8;
+        ctx.save();
+        ctx.rotate(t * 0.25);
+        for (let i = 0; i < rays; i++) {
+          const ang = (Math.PI * 2 / rays) * i;
+          ctx.save();
+          ctx.rotate(ang);
+          const rg = ctx.createLinearGradient(0, 0, baseR * 2.1, 0);
+          rg.addColorStop(0, `${c1}66`);
+          rg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.moveTo(0, -6);
+          ctx.lineTo(baseR * 2.1, -2);
+          ctx.lineTo(baseR * 2.1, 2);
+          ctx.lineTo(0, 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      // 블랙홀 / 일식 코어
+      if (aura.fx === 'eclipse' || aura.fx === 'blackhole') {
+        ctx.beginPath();
+        ctx.arc(0, 0, baseR * 0.56, 0, Math.PI * 2);
+        ctx.fillStyle = '#030306';
+        ctx.fill();
+        ctx.strokeStyle = c1;
+        ctx.lineWidth = 4;
+        ctx.shadowColor = c1;
+        ctx.shadowBlur = 24;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      // 번개 아크
+      if (aura.fx === 'lightning' || aura.fx === 'omni') {
+        if (Math.random() < 0.35 + power * 0.4) {
+          ctx.strokeStyle = c1;
+          ctx.lineWidth = 2;
+          ctx.globalAlpha = 0.85;
+          ctx.beginPath();
+          let lx = (Math.random() - 0.5) * 40;
+          let ly = -baseR * 1.1;
+          ctx.moveTo(lx, ly);
+          for (let s = 0; s < 6; s++) {
+            lx += (Math.random() - 0.5) * 65;
+            ly += baseR * 0.36;
+            ctx.lineTo(lx, ly);
+          }
+          ctx.stroke();
+        }
+      }
+
+      // 4) 궤도 파티클
+      const activeParticles = Math.floor(18 + power * 70);
+      for (let i = 0; i < activeParticles; i++) {
+        const p = particles[i];
+        p.angle += p.speed * (1 + power * 0.9);
+        const px = Math.cos(p.angle) * (p.radius * scale * (0.75 + power * 0.45));
+        const py = Math.sin(p.angle) * (p.radius * scale * 0.55) + Math.sin(t * 2 + i) * 14;
+        ctx.globalAlpha = 0.4 + 0.5 * Math.sin(t * 3 + i);
+        ctx.fillStyle = i % 2 === 0 ? c1 : c2;
+        ctx.shadowColor = c1;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(px, py, p.size * (0.8 + power * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+
+      // 5) 중앙 캐릭터 실루엣 / 빛나는 코어
+      const floatY = Math.sin(t * 2.4) * 6;
+      ctx.save();
+      ctx.translate(0, floatY);
+
+      // 외곽 아우라 실루엣
+      ctx.fillStyle = '#090914';
+      ctx.strokeStyle = c1;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = c1;
+      ctx.shadowBlur = 18 + power * 24;
+
+      // 머리
+      ctx.beginPath();
+      ctx.arc(0, -34, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 몸통
+      ctx.beginPath();
+      ctx.roundRect(-18, -14, 36, 52, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // 가슴 빛나는 코어
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.arc(0, 6, 6 + Math.sin(t * 5) * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+      ctx.restore();
+
+      requestAnimationFrame(drawAuraScene);
+    }
+
+    // 초기화 실행
+    window.onload = function () {
+      loadState();
+      resizeCanvas();
+      updateHUD();
+      drawAuraScene();
+    };
+  </script>
+</body>
+</html>
