@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>프로야구 2026: 미니 시리즈</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at top, #1e293b, #0f172a);
+            color: #fff;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+        }
+        .font-display {
+            font-family: 'Black Han Sans', sans-serif;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+        .game-btn {
+            transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.1s ease;
+        }
+        .game-btn:active {
+            transform: scale(0.94);
+            filter: brightness(1.15);
+        }
+        .pitch-btn.active {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #000;
+            border-color: #fde68a;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
+        }
+        /* 볼카운트 LED */
+        .led {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            background: #334155;
+            border: 1px solid #475569;
+            display: inline-block;
+            transition: background 0.15s, box-shadow 0.15s;
+        }
+        .led.ball.on { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+        .led.strike.on { background: #eab308; box-shadow: 0 0 8px #eab308; }
+        .led.out.on { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+        /* 다이아몬드 주자 표시 */
+        .diamond-wrap {
+            position: relative;
+            width: 44px;
+            height: 44px;
+        }
+        .base-icon {
+            position: absolute;
+            width: 13px;
+            height: 13px;
+            background: #334155;
+            border: 1.5px solid #94a3b8;
+            transform: rotate(45deg);
+            transition: all 0.2s ease;
+        }
+        .base-icon.on {
+            background: #fbbf24;
+            border-color: #fef3c7;
+            box-shadow: 0 0 10px #fbbf24;
+        }
+        #base-2 { top: 2px; left: 15.5px; }
+        #base-3 { top: 15.5px; left: 2px; }
+        #base-1 { top: 15.5px; right: 2px; }
+        /* 캔버스 컨테이너 */
+        #field-container {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            overflow: hidden;
+            background: #14532d;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        /* 결과 배너 애니메이션 */
+        @keyframes popBanner {
+            0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+            20% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+            80% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1.05); opacity: 0; }
+        }
+        .banner-anim {
+            animation: popBanner 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-5px, 4px); }
+            40% { transform: translate(5px, -4px); }
+            60% { transform: translate(-4px, -3px); }
+            80% { transform: translate(4px, 3px); }
+        }
+        .screen-shake {
+            animation: shake 0.35s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 상단 스코어보드 (중계 UI) -->
+    <header class="w-full px-2 pt-2 pb-1 z-20 shrink-0">
+        <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 max-w-4xl mx-auto">
+            <!-- 팀 점수 -->
+            <div class="flex items-center gap-2 sm:gap-4">
+                <div class="flex flex-col text-xs sm:text-sm font-bold leading-tight">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] font-black">원정</span>
+                        <span class="text-slate-300">타이거즈</span>
+                        <span id="score-away" class="text-base sm:text-lg font-black text-amber-300 w-5 text-right">0</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-3 mt-0.5">
+                        <span class="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[11px] font-black">홈</span>
+                        <span class="text-white">자이언츠</span>
+                        <span id="score-home" class="text-base sm:text-lg font-black text-amber-300 w-5 text-right">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 이닝 & 공/수 표시 -->
+            <div class="flex flex-col items-center px-2 border-x border-slate-700">
+                <div id="inning-display" class="font-display text-lg sm:text-xl text-amber-400 tracking-wide">1회 초</div>
+                <div id="role-badge" class="text-[11px] font-black px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-400/40">
+                    수비 (투구)
+                </div>
+            </div>
+
+            <!-- 주자 다이아몬드 & 볼카운트 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="diamond-wrap" title="주자 상황">
+                    <div id="base-2" class="base-icon"></div>
+                    <div id="base-3" class="base-icon"></div>
+                    <div id="base-1" class="base-icon"></div>
+                </div>
+                <div class="flex flex-col gap-0.5 text-[11px] font-black">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 text-green-400">B</span>
+                        <span id="b-0" class="led ball"></span>
+                        <span id="b-1" class="led ball"></span>
+                        <span id="b-2" class="led ball"></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 text-yellow-400">S</span>
+                        <span id="s-0" class="led strike"></span>
+                        <span id="s-1" class="led strike"></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 text-red-400">O</span>
+                        <span id="o-0" class="led out"></span>
+                        <span id="o-1" class="led out"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 야구장 캔버스 영역 -->
+    <main id="field-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 실시간 메시지 배너 (안타, 홈런, 스트라이크 등) -->
+        <div id="result-banner" class="hidden pointer-events-none fixed left-1/2 top-[38%] z-30 text-center w-full px-4">
+            <div id="result-text" class="font-display text-5xl sm:text-7xl tracking-wider drop-shadow-[0_6px_0_rgba(0,0,0,0.75)]"></div>
+            <div id="result-sub" class="text-base sm:text-xl font-black text-white mt-1 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]"></div>
+        </div>
+
+        <!-- 투구 모드 전용: 안내 텍스트 -->
+        <div id="guide-pill" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-black/55 border border-white/20 text-xs sm:text-sm font-bold text-amber-200 whitespace-nowrap">
+            투구 코스를 클릭하고 구종을 선택하세요!
+        </div>
+
+        <!-- 음소거 버튼 -->
+        <button id="sound-toggle" class="game-btn absolute top-3 right-3 z-20 w-9 h-9 rounded-full glass-panel flex items-center justify-center text-lg" title="소리 켜기/끄기">
+            🔊
+        </button>
+
+        <!-- 시작 오버레이 -->
+        <div id="start-overlay" class="absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+            <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-md w-full text-center border-2 border-amber-400/50">
+                <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-black tracking-widest mb-2 border border-amber-400/40">
+                    3이닝 미니 시리즈
+                </div>
+                <h1 class="font-display text-4xl sm:text-5xl text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-orange-500 drop-shadow mb-2">
+                    프로야구 2026
+                </h1>
+                <p class="text-slate-300 text-sm mb-5 leading-relaxed">
+                    <strong class="text-blue-300">홈팀 자이언츠</strong>를 이끌고 승리하세요!<br>
+                    • <strong>투구(수비):</strong> 스트라이크 존 코스 클릭 → 구종 선택 → 타이밍 투구<br>
+                    • <strong>타격(공격):</strong> 공이 홈플레이트에 올 때 <kbd class="px-1.5 py-0.5 rounded bg-slate-700 text-amber-300">스페이스바</kbd> 또는 클릭!
+                </p>
+                <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
+                    <button id="start-btn" class="game-btn flex-1 py-3.5 px-6 rounded-2xl font-display text-2xl bg-gradient-to-b from-amber-400 to-orange-600 text-slate-950 shadow-[0_6px_0_#9a3412] hover:brightness-110">
+                        경기 시작
+                    </button>
+                </div>
+                <button id="practice-toggle" class="mt-4 text-xs text-slate-400 hover:text-amber-300 underline underline-offset-4">
+                    공격(타격)부터 먼저 시작하고 싶다면? (모드 전환 가능)
+                </button>
+            </div>
+        </div>
+
+        <!-- 경기 종료 오버레이 -->
+        <div id="gameover-overlay" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+            <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center border-2 border-amber-400/60">
+                <div id="final-badge" class="text-5xl mb-2">🏆</div>
+                <h2 id="final-title" class="font-display text-4xl sm:text-5xl text-amber-300 mb-3">승리!</h2>
+                <div class="bg-slate-900/90 rounded-2xl p-4 mb-5 border border-slate-700 flex items-center justify-around">
+                    <div>
+                        <div class="text-xs text-slate-400 font-bold">원정 타이거즈</div>
+                        <div id="final-away" class="font-display text-4xl text-white mt-1">0</div>
+                    </div>
+                    <div class="text-2xl font-black text-slate-500">VS</div>
+                    <div>
+                        <div class="text-xs text-blue-300 font-bold">홈 자이언츠</div>
+                        <div id="final-home" class="font-display text-4xl text-amber-400 mt-1">0</div>
+                    </div>
+                </div>
+                <div id="final-stats" class="text-xs text-slate-300 mb-5 flex justify-center gap-4">
+                    <span>안타: <strong id="stat-hits" class="text-white">0</strong></span>
+                    <span>홈런: <strong id="stat-hr" class="text-amber-300">0</strong></span>
+                    <span>삼진: <strong id="stat-so" class="text-cyan-300">0</strong></span>
+                </div>
+                <button id="restart-btn" class="game-btn w-full py-3.5 rounded-2xl font-display text-2xl bg-gradient-to-b from-emerald-400 to-green-600 text-slate-950 shadow-[0_6px_0_#14532d]">
+                    다시 하기
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 하단 컨트롤 패널 (투구/타격 상황에 따라 자동 전환) -->
+    <footer class="w-full px-2 py-2 z-20 shrink-0 bg-slate-950/90 border-t border-slate-800">
+        <div class="max-w-4xl mx-auto flex flex-col gap-2">
+            <!-- 투구 컨트롤 -->
+            <div id="pitch-controls" class="flex flex-col sm:flex-row items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 w-full sm:w-auto justify-center">
+                    <button data-pitch="fastball" class="pitch-btn game-btn active flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs sm:text-sm font-black border border-slate-600 bg-slate-800 text-slate-200">
+                        직구<span class="block text-[10px] opacity-75">152km</span>
+                    </button>
+                    <button data-pitch="curve" class="pitch-btn game-btn flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs sm:text-sm font-black border border-slate-600 bg-slate-800 text-slate-200">
+                        커브<span class="block text-[10px] opacity-75">124km</span>
+                    </button>
+                    <button data-pitch="slider" class="pitch-btn game-btn flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs sm:text-sm font-black border border-slate-600 bg-slate-800 text-slate-200">
+                        슬라이더<span class="block text-[10px] opacity-75">138km</span>
+                    </button>
+                    <button data-pitch="fork" class="pitch-btn game-btn flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs sm:text-sm font-black border border-slate-600 bg-slate-800 text-slate-200">
+                        포크볼<span class="block text-[10px] opacity-75">133km</span>
+                    </button>
+                </div>
+
+                <!-- 투구 타이밍 게이지 & 버튼 -->
+                <div class="flex items-center gap-2 w-full sm:w-auto flex-1 max-w-sm">
+                    <div id="gauge-wrap" class="relative h-6 flex-1 bg-slate-800 rounded-full overflow-hidden border-2 border-slate-600">
+                        <div class="absolute inset-y-0 left-[38%] w-[24%] bg-emerald-500/40"></div>
+                        <div class="absolute inset-y-0 left-[46%] w-[8%] bg-amber-400"></div>
+                        <div id="gauge-cursor" class="absolute inset-y-0 w-2 bg-white shadow-[0_0_8px_#fff] rounded-full" style="left: 0%;"></div>
+                    </div>
+                    <button id="pitch-action-btn" class="game-btn px-5 py-2.5 rounded-xl font-display text-lg bg-gradient-to-b from-blue-400 to-blue-600 text-white shadow-[0_4px_0_#1e3a8a] whitespace-nowrap">
+                        투구!
+                    </button>
+                </div>
+            </div>
+
+            <!-- 타격 컨트롤 -->
+            <div id="bat-controls" class="hidden flex items-center justify-between gap-3">
+                <div class="hidden sm:flex items-center gap-2 text-xs text-slate-300 font-bold">
+                    <span class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-amber-300">SPACE</span>
+                    <span>또는 화면 터치로 스윙!</span>
+                </div>
+                <button id="swing-btn" class="game-btn w-full sm:w-auto sm:min-w-[220px] py-3 px-6 rounded-2xl font-display text-2xl bg-gradient-to-b from-red-500 to-rose-700 text-white shadow-[0_5px_0_#881337] tracking-wider mx-auto">
+                    ⚾ 풀스윙!
+                </button>
+                <button id="skip-mode-btn" class="hidden sm:block text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:text-white whitespace-nowrap">
+                    공수 교대 테스트
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // ==========================================
+        // 1. Web Audio API 효과음 시스템
+        // ==========================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+            }
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+            playTone(freq, type, duration, vol = 0.2, slideTo = null) {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            }
+            playPitch() {
+                this.playTone(260, 'sine', 0.14, 0.15, 90);
+            }
+            playSwing() {
+                this.playTone(320, 'triangle', 0.12, 0.14, 110);
+            }
+            playMitt() {
+                this.playTone(140, 'square', 0.08, 0.18, 50);
+            }
+            playHit(power = 1) {
+                if (this.muted) return;
+                this.init();
+                // 나무 배트 크랙 사운드
+                this.playTone(580 * power, 'triangle', 0.07, 0.35, 160);
+                this.playTone(240, 'sine', 0.1, 0.3, 80);
+            }
+            playCheer(big = false) {
+                if (this.muted) return;
+                this.init();
+                const duration = big ? 1.4 : 0.7;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = big ? 1100 : 850;
+                filter.Q.value = 1.2;
+                const gain = this.ctx.createGain();
+                gain.gain.value = big ? 0.25 : 0.15;
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start();
+            }
+            playHomeRunFanfare() {
+                if (this.muted) return;
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((n, idx) => {
+                    setTimeout(() => this.playTone(n, 'triangle', 0.28, 0.22), idx * 110);
+                });
+                this.playCheer(true);
+            }
+            playStrikeout() {
+                this.playTone(220, 'sawtooth', 0.22, 0.16, 130);
+                setTimeout(() => this.playTone(170, 'sawtooth', 0.25, 0.16, 90), 140);
+            }
+        }
+        const sfx = new SoundEngine();
+
+        // ==========================================
+        // 2. 게임 상태 및 상수
+        // ==========================================
+        const PITCH_TYPES = {
+            fastball: { name: '직구', speed: 0.024, breakX: 0, breakY: 0, color: '#f87171', kmh: 152 },
+            curve:    { name: '커브', speed: 0.017, breakX: 0.28, breakY: 0.36, color: '#60a5fa', kmh: 124 },
+            slider:   { name: '슬라이더', speed: 0.021, breakX: 0.42, breakY: 0.08, color: '#facc15', kmh: 138 },
+            fork:     { name: '포크볼', speed: 0.019, breakX: 0, breakY: 0.48, color: '#a78bfa', kmh: 133 }
+        };
+
+        const state = {
+            phase: 'start', // start, playing, gameover
+            inning: 1,
+            maxInnings: 3,
+            isTop: true, // true = 1회초(원정 공격, 플레이어 투구), false = 1회말(홈 공격, 플레이어 타격)
+            scoreAway: 0,
+            scoreHome: 0,
+            balls: 0,
+            strikes: 0,
+            outs: 0,
+            bases: [false, false, false], // 1루, 2루, 3루
+            stats: { hits: 0, hr: 0, so: 0 },
+
+            // 투구 상태
+            selectedPitch: 'fastball',
+            targetZone: { x: 0, y: 0 }, // 스트라이크 존 기준 -1 ~ 1
+            gaugeActive: false,
+            gaugeValue: 0,
+            gaugeDir: 1,
+
+            // 공 애니메이션 상태
+            ballActive: false,
+            ballMode: null, // 'pitch' | 'hit'
+            ballProgress: 0, // 0(마운드) -> 1(홈플레이트)
+            ballPitch: null,
+            ballStart: { x: 0, y: 0 },
+            ballEnd: { x: 0, y: 0 },
+            ballCurrent: { x: 0, y: 0, r: 6 },
+            ballTrail: [],
+
+            // 타구 궤적
+            hitResult: null,
+            hitDuration: 0,
+            hitElapsed: 0,
+            hitAngle: 0,
+            hitPower: 0,
+            hitHeight: 0,
+
+            // 스윙 애니메이션
+            swingTimer: 0,
+            canSwing: false,
+            aiBatTimer: null,
+            particles: [],
+            homeFirstStart: false
+        };
+
+        // DOM 요소
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const fieldContainer = document.getElementById('field-container');
+
+        const ui = {
+            scoreAway: document.getElementById('score-away'),
+            scoreHome: document.getElementById('score-home'),
+            inning: document.getElementById('inning-display'),
+            roleBadge: document.getElementById('role-badge'),
+            guidePill: document.getElementById('guide-pill'),
+            pitchControls: document.getElementById('pitch-controls'),
+            batControls: document.getElementById('bat-controls'),
+            gaugeCursor: document.getElementById('gauge-cursor'),
+            pitchActionBtn: document.getElementById('pitch-action-btn'),
+            swingBtn: document.getElementById('swing-btn'),
+            resultBanner: document.getElementById('result-banner'),
+            resultText: document.getElementById('result-text'),
+            resultSub: document.getElementById('result-sub'),
+            startOverlay: document.getElementById('start-overlay'),
+            gameoverOverlay: document.getElementById('gameover-overlay'),
+            soundToggle: document.getElementById('sound-toggle'),
+            skipModeBtn: document.getElementById('skip-mode-btn')
+        };
+
+        // 반응형 캔버스 크기 조정
+        let W = 0, H = 0;
+        let zoneRect = { x: 0, y: 0, w: 0, h: 0 };
+
+        function resizeCanvas() {
+            const rect = fieldContainer.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            W = rect.width;
+            H = rect.height;
+            canvas.width = W * dpr;
+            canvas.height = H * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // 스트라이크 존 위치 계산 (화면 중앙 하단부)
+            const zw = Math.min(W * 0.36, 175);
+            const zh = Math.min(H * 0.34, 195);
+            zoneRect = {
+                x: W / 2 - zw / 2,
+                y: H * 0.43 - zh / 2,
+                w: zw,
+                h: zh
+            };
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // ==========================================
+        // 3. UI 업데이트 헬퍼
+        // ==========================================
+        function updateUI() {
+            ui.scoreAway.textContent = state.scoreAway;
+            ui.scoreHome.textContent = state.scoreHome;
+            ui.inning.textContent = `${state.inning}회 ${state.isTop ? '초' : '말'}`;
+
+            // 주자 표시
+            for (let i = 0; i < 3; i++) {
+                const el = document.getElementById(`base-${i + 1}`);
+                el.classList.toggle('on', state.bases[i]);
+            }
+            // 볼카운트 LED
+            for (let i = 0; i < 3; i++) {
+                document.getElementById(`b-${i}`).classList.toggle('on', i < state.balls);
+            }
+            for (let i = 0; i < 2; i++) {
+                document.getElementById(`s-${i}`).classList.toggle('on', i < state.strikes);
+                document.getElementById(`o-${i}`).classList.toggle('on', i < state.outs);
+            }
+
+            // 공수 전환 UI
+            if (state.isTop) {
+                ui.roleBadge.textContent = '수비 (투구)';
+                ui.roleBadge.className = 'text-[11px] font-black px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-400/40';
+                ui.pitchControls.classList.remove('hidden');
+                ui.batControls.classList.add('hidden');
+                ui.guidePill.textContent = state.gaugeActive
+                    ? '초록/노랑 구간에서 [투구!] 클릭!'
+                    : '스트라이크 존 코스를 터치한 뒤 [투구!]를 누르세요';
+            } else {
+                ui.roleBadge.textContent = '공격 (타격)';
+                ui.roleBadge.className = 'text-[11px] font-black px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/40';
+                ui.pitchControls.classList.add('hidden');
+                ui.batControls.classList.remove('hidden');
+                ui.guidePill.textContent = '공이 홈플레이트에 올 때 스페이스바 / 터치로 스윙!';
+            }
+        }
+
+        function showBanner(text, sub = '', colorClass = 'text-amber-300') {
+            ui.resultText.textContent = text;
+            ui.resultText.className = `font-display text-5xl sm:text-7xl tracking-wider drop-shadow-[0_6px_0_rgba(0,0,0,0.85)] ${colorClass}`;
+            ui.resultSub.textContent = sub;
+            ui.resultBanner.classList.remove('hidden', 'banner-anim');
+            void ui.resultBanner.offsetWidth; // reflow
+            ui.resultBanner.classList.add('banner-anim');
+            setTimeout(() => ui.resultBanner.classList.add('hidden'), 1450);
+        }
+
+        function triggerShake() {
+            fieldContainer.classList.remove('screen-shake');
+            void fieldContainer.offsetWidth;
+            fieldContainer.classList.add('screen-shake');
+        }
+
+        function spawnParticles(x, y, count = 24, color = '#fbbf24') {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2 + Math.random() * 6;
+                state.particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 2,
+                    size: 3 + Math.random() * 5,
+                    color: i % 2 === 0 ? color : '#ffffff',
+                    life: 1
+                });
+            }
+        }
+
+        // ==========================================
+        // 4. 야구 규칙 & 이닝 진행 로직
+        // ==========================================
+        function resetCount() {
+            state.balls = 0;
+            state.strikes = 0;
+        }
+
+        function addRuns(count) {
+            if (state.isTop) state.scoreAway += count;
+            else state.scoreHome += count;
+        }
+
+        function advanceRunners(hitBases) {
+            let runs = 0;
+            if (hitBases === 4) {
+                runs = 1 + state.bases.filter(Boolean).length;
+                state.bases = [false, false, false];
+            } else {
+                const next = [false, false, false];
+                for (let i = 2; i >= 0; i--) {
+                    if (state.bases[i]) {
+                        const dest = i + hitBases;
+                        if (dest >= 3) runs++;
+                        else next[dest] = true;
+                    }
+                }
+                if (hitBases >= 1 && hitBases <= 3) {
+                    next[hitBases - 1] = true;
+                }
+                state.bases = next;
+            }
+            if (runs > 0) addRuns(runs);
+            return runs;
+        }
+
+        function walkBatter() {
+            let runs = 0;
+            if (state.bases[0]) {
+                if (state.bases[1]) {
+                    if (state.bases[2]) runs++;
+                    state.bases[2] = true;
+                }
+                state.bases[1] = true;
+            }
+            state.bases[0] = true;
+            if (runs > 0) addRuns(runs);
+            return runs;
+        }
+
+        function recordOut(isStrikeout = false) {
+            state.outs++;
+            resetCount();
+            if (isStrikeout && state.isTop) state.stats.so++;
+            if (state.outs >= 3) {
+                setTimeout(switchInning, 950);
+            } else if (!state.isTop) {
+                scheduleAiPitch();
+            }
+        }
+
+        function switchInning() {
+            state.outs = 0;
+            state.bases = [false, false, false];
+            resetCount();
+            state.ballActive = false;
+
+            if (state.isTop) {
+                // 3회초 끝나고 홈팀이 이미 앞서고 있으면 끝내기 승리(생략 가능) 대신 끝까지 즐길 수 있게 진행
+                state.isTop = false;
+                showBanner('공수 교대!', `${state.inning}회 말 공격 시작`, 'text-blue-300');
+                updateUI();
+                scheduleAiPitch();
+            } else {
+                if (state.inning >= state.maxInnings) {
+                    endGame();
+                    return;
+                }
+                state.inning++;
+                state.isTop = true;
+                showBanner('공수 교대!', `${state.inning}회 초 수비 시작`, 'text-red-300');
+                updateUI();
+            }
+        }
+
+        function endGame() {
+            state.phase = 'gameover';
+            state.ballActive = false;
+            clearTimeout(state.aiBatTimer);
+            const away = state.scoreAway;
+            const home = state.scoreHome;
+
+            document.getElementById('final-away').textContent = away;
+            document.getElementById('final-home').textContent = home;
+            document.getElementById('stat-hits').textContent = state.stats.hits;
+            document.getElementById('stat-hr').textContent = state.stats.hr;
+            document.getElementById('stat-so').textContent = state.stats.so;
+
+            const badge = document.getElementById('final-badge');
+            const title = document.getElementById('final-title');
+            if (home > away) {
+                badge.textContent = '🏆';
+                title.textContent = '짜릿한 승리!';
+                title.className = 'font-display text-4xl sm:text-5xl text-amber-300 mb-3';
+                sfx.playHomeRunFanfare();
+            } else if (home < away) {
+                badge.textContent = '😢';
+                title.textContent = '아쉬운 패배';
+                title.className = 'font-display text-4xl sm:text-5xl text-rose-400 mb-3';
+            } else {
+                badge.textContent = '🤝';
+                title.textContent = '무승부!';
+                title.className = 'font-display text-4xl sm:text-5xl text-sky-300 mb-3';
+            }
+            ui.gameoverOverlay.classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 5. 투구(수비) & AI 타격 로직
+        // ==========================================
+        function startGauge() {
+            if (state.phase !== 'playing' || !state.isTop || state.ballActive) return;
+            if (!state.gaugeActive) {
+                state.gaugeActive = true;
+                state.gaugeValue = 0;
+                state.gaugeDir = 1;
+                ui.pitchActionBtn.textContent = '결정!';
+                ui.pitchActionBtn.classList.replace('from-blue-400', 'from-amber-400');
+                ui.pitchActionBtn.classList.replace('to-blue-600', 'to-orange-600');
+                updateUI();
+            } else {
+                // 게이지 확정 -> 투구 발사!
+                state.gaugeActive = false;
+                ui.pitchActionBtn.textContent = '투구!';
+                ui.pitchActionBtn.classList.replace('from-amber-400', 'from-blue-400');
+                ui.pitchActionBtn.classList.replace('to-orange-600', 'to-blue-600');
+                // 중앙(50)에서 벗어난 만큼 제구력 오차 발생
+                const err = Math.abs(state.gaugeValue - 50) / 50; // 0(완벽) ~ 1(실투)
+                launchPitch(state.selectedPitch, state.targetZone.x, state.targetZone.y, err);
+            }
+        }
+
+        function launchPitch(pitchKey, tx, ty, accuracyErr = 0) {
+            const p = PITCH_TYPES[pitchKey];
+            const scatter = accuracyErr * 0.65;
+            const finalX = tx + (Math.random() - 0.5) * scatter;
+            const finalY = ty + (Math.random() - 0.5) * scatter;
+
+            state.ballActive = true;
+            state.ballMode = 'pitch';
+            state.ballProgress = 0;
+            state.ballPitch = { ...p, key: pitchKey };
+            state.ballStart = { x: W / 2, y: H * 0.32 };
+            state.ballEnd = {
+                x: zoneRect.x + (finalX + 1) * 0.5 * zoneRect.w,
+                y: zoneRect.y + (finalY + 1) * 0.5 * zoneRect.h,
+                normX: finalX,
+                normY: finalY
+            };
+            state.ballTrail = [];
+            state.canSwing = true;
+            sfx.playPitch();
+            updateUI();
+        }
+
+        function resolvePitchAtPlate() {
+            state.ballActive = false;
+            state.canSwing = false;
+            const { normX, normY } = state.ballEnd;
+            const isStrike = Math.abs(normX) <= 1.05 && Math.abs(normY) <= 1.05;
+
+            if (state.isTop) {
+                // AI 타자의 반응 (수비 모드)
+                const aiSwingProb = isStrike ? 0.68 : 0.25;
+                if (Math.random() < aiSwingProb) {
+                    const roll = Math.random();
+                    if (roll < 0.35) {
+                        sfx.playSwing();
+                        handleStrike(true);
+                    } else if (roll < 0.60) {
+                        sfx.playHit(0.7);
+                        handleFoul();
+                    } else if (roll < 0.80) {
+                        sfx.playHit(0.8);
+                        showBanner('땅볼 아웃!', '수비 깔끔하게 처리', 'text-emerald-300');
+                        recordOut(false);
+                    } else if (roll < 0.94) {
+                        sfx.playHit(1.0);
+                        const r = advanceRunners(1);
+                        showBanner('안타 허용', r > 0 ? `${r}실점` : '1루타', 'text-rose-400');
+                        resetCount();
+                    } else {
+                        sfx.playHit(1.3);
+                        sfx.playCheer(false);
+                        triggerShake();
+                        const r = advanceRunners(4);
+                        showBanner('피홈런!', `${r}실점`, 'text-red-500');
+                        resetCount();
+                    }
+                } else {
+                    sfx.playMitt();
+                    if (isStrike) handleStrike(false);
+                    else handleBall();
+                }
+            } else {
+                // 플레이어가 가만히 지켜봄 (공격 모드)
+                sfx.playMitt();
+                if (isStrike) handleStrike(false);
+                else handleBall();
+            }
+            updateUI();
+        }
+
+        function handleStrike(swinging = false) {
+            state.strikes++;
+            if (state.strikes >= 3) {
+                sfx.playStrikeout();
+                showBanner(swinging ? '헛스윙 삼진!' : '루킹 삼진!', '삼진 아웃!', 'text-yellow-300');
+                recordOut(true);
+            } else {
+                showBanner('스트라이크!', swinging ? '헛스윙' : `${state.ballPitch?.kmh || 145}km/h`, 'text-yellow-300');
+                if (!state.isTop) scheduleAiPitch();
+            }
+        }
+
+        function handleBall() {
+            state.balls++;
+            if (state.balls >= 4) {
+                const r = walkBatter();
+                showBanner('볼넷!', r > 0 ? `밀어내기 ${r}득점!` : '타자 1루 진루', 'text-green-400');
+                resetCount();
+                if (!state.isTop) scheduleAiPitch();
+            } else {
+                showBanner('볼', `B:${state.balls} S:${state.strikes}`, 'text-green-400');
+                if (!state.isTop) scheduleAiPitch();
+            }
+        }
+
+        function handleFoul() {
+            if (state.strikes < 2) state.strikes++;
+            showBanner('파울!', '관중석으로 벗어났습니다', 'text-slate-200');
+            if (!state.isTop) scheduleAiPitch();
+        }
+
+        function scheduleAiPitch() {
+            clearTimeout(state.aiBatTimer);
+            if (state.phase !== 'playing' || state.isTop || state.outs >= 3) return;
+            state.aiBatTimer = setTimeout(() => {
+                if (state.phase !== 'playing' || state.isTop || state.ballActive) return;
+                const keys = Object.keys(PITCH_TYPES);
+                const key = keys[Math.floor(Math.random() * keys.length)];
+                const tx = (Math.random() - 0.5) * 1.55;
+                const ty = (Math.random() - 0.5) * 1.55;
+                launchPitch(key, tx, ty, 0.08);
+            }, 1200);
+        }
+
+        // ==========================================
+        // 6. 플레이어 타격(스윙) 판정
+        // ==========================================
+        function playerSwing() {
+            if (state.phase !== 'playing' || state.isTop) return;
+            state.swingTimer = 1.0;
+
+            if (!state.ballActive || state.ballMode !== 'pitch' || !state.canSwing) {
+                sfx.playSwing();
+                return;
+            }
+
+            state.canSwing = false;
+            const prog = state.ballProgress; // 이상적인 타격 타이밍 = 0.88 ~ 0.98
+            const diff = Math.abs(prog - 0.92);
+            const { normX, normY } = state.ballEnd;
+            const distFromZone = Math.hypot(normX, normY);
+
+            // 너무 일찍/늦게 치거나 존 밖의 공
+            if (diff > 0.24 || distFromZone > 1.75) {
+                sfx.playSwing();
+                state.ballActive = false;
+                handleStrike(true);
+                updateUI();
+                return;
+            }
+
+            // 타격 성공 판정
+            state.ballMode = 'hit';
+            state.hitElapsed = 0;
+            state.hitDuration = 1.1;
+            state.hitAngle = (Math.random() - 0.5) * 0.9; // 좌우 타구 방향
+
+            if (diff < 0.055 && distFromZone < 1.0) {
+                // 퍼펙트! 홈런
+                state.hitResult = 'HR';
+                state.hitPower = 1.0;
+                state.hitHeight = 180;
+                state.stats.hits++;
+                state.stats.hr++;
+                sfx.playHit(1.4);
+                sfx.playHomeRunFanfare();
+                triggerShake();
+                spawnParticles(W / 2, H * 0.55, 45, '#fbbf24');
+                const runs = advanceRunners(4);
+                showBanner('홈런!!', `대형 아치! ${runs}득점!`, 'text-amber-300');
+                resetCount();
+                setTimeout(() => { state.ballActive = false; scheduleAiPitch(); }, 1250);
+            } else if (diff < 0.11) {
+                // 안타 (1루타 / 2루타 / 3루타)
+                const extra = Math.random();
+                const bases = extra > 0.85 ? 3 : extra > 0.52 ? 2 : 1;
+                const label = bases === 3 ? '3루타!' : bases === 2 ? '2루타!' : '안타!';
+                state.hitResult = 'HIT';
+                state.hitPower = 0.65 + bases * 0.1;
+                state.hitHeight = bases === 1 ? 65 : 120;
+                state.stats.hits++;
+                sfx.playHit(1.1);
+                sfx.playCheer(bases >= 2);
+                spawnParticles(W / 2, H * 0.55, 22, '#60a5fa');
+                const runs = advanceRunners(bases);
+                showBanner(label, runs > 0 ? `${runs}타점 적시타!` : `${bases}루까지 진루!`, 'text-sky-300');
+                resetCount();
+                setTimeout(() => { state.ballActive = false; scheduleAiPitch(); }, 1100);
+            } else if (diff < 0.17) {
+                // 파울
+                state.hitResult = 'FOUL';
+                state.hitPower = 0.5;
+                state.hitHeight = 95;
+                state.hitAngle = (Math.random() > 0.5 ? 1 : -1) * 1.1;
+                sfx.playHit(0.7);
+                setTimeout(() => { state.ballActive = false; }, 650);
+                handleFoul();
+            } else {
+                // 범타 (땅볼 / 뜬공 아웃)
+                const isFly = Math.random() > 0.5;
+                state.hitResult = 'OUT';
+                state.hitPower = 0.45;
+                state.hitHeight = isFly ? 130 : 25;
+                sfx.playHit(0.65);
+                showBanner(isFly ? '뜬공 아웃!' : '땅볼 아웃!', '수비수에게 잡혔습니다', 'text-rose-300');
+                setTimeout(() => { state.ballActive = false; }, 800);
+                recordOut(false);
+            }
+            updateUI();
+        }
+
+        // ==========================================
+        // 7. 야구장 렌더링 (유사 3D 원근 뷰)
+        // ==========================================
+        function drawStadium() {
+            // 1. 밤하늘 & 조명탑
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.34);
+            skyGrad.addColorStop(0, '#090d1a');
+            skyGrad.addColorStop(1, '#1e3a5f');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, W, H * 0.34);
+
+            // 관중석 실루엣
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, H * 0.24, W, H * 0.1);
+            // 관중석 컬러 라이트(도트)
+            for (let x = 10; x < W; x += 18) {
+                ctx.fillStyle = (x % 54 === 0) ? '#fbbf24' : (x % 36 === 0) ? '#ef4444' : '#3b82f6';
+                ctx.globalAlpha = 0.55;
+                ctx.fillRect(x, H * 0.26 + ((x * 7) % 14), 4, 4);
+            }
+            ctx.globalAlpha = 1;
+
+            // 조명탑 빛
+            const drawLight = (lx) => {
+                const rad = ctx.createRadialGradient(lx, H * 0.12, 4, lx, H * 0.12, 95);
+                rad.addColorStop(0, 'rgba(255,250,220,0.85)');
+                rad.addColorStop(1, 'rgba(255,250,220,0)');
+                ctx.fillStyle = rad;
+                ctx.beginPath();
+                ctx.arc(lx, H * 0.12, 95, 0, Math.PI * 2);
+                ctx.fill();
+            };
+            drawLight(W * 0.15);
+            drawLight(W * 0.85);
+
+            // 2. 외야 잔디 (줄무늬)
+            const grassGrad = ctx.createLinearGradient(0, H * 0.32, 0, H);
+            grassGrad.addColorStop(0, '#166534');
+            grassGrad.addColorStop(1, '#15803d');
+            ctx.fillStyle = grassGrad;
+            ctx.fillRect(0, H * 0.32, W, H * 0.68);
+
+            // 외야 펜스 라인
+            ctx.fillStyle = '#1e3a8a';
+            ctx.fillRect(0, H * 0.31, W, 12);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(0, H * 0.31, W, 3);
+
+            // 3. 내야 흙 (원근 사다리꼴)
+            ctx.fillStyle = '#a16207';
+            ctx.beginPath();
+            ctx.moveTo(W * 0.34, H * 0.34);
+            ctx.lineTo(W * 0.66, H * 0.34);
+            ctx.lineTo(W * 0.92, H);
+            ctx.lineTo(W * 0.08, H);
+            ctx.closePath();
+            ctx.fill();
+
+            // 내야 안쪽 잔디
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.ellipse(W / 2, H * 0.66, W * 0.33, H * 0.21, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 파울 라인
+            ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(W * 0.06, H);
+            ctx.lineTo(W * 0.34, H * 0.34);
+            ctx.moveTo(W * 0.94, H);
+            ctx.lineTo(W * 0.66, H * 0.34);
+            ctx.stroke();
+
+            // 4. 투수 마운드 & 투수 실루엣
+            ctx.fillStyle = '#ca8a04';
+            ctx.beginPath();
+            ctx.ellipse(W / 2, H * 0.365, 36, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(W / 2 - 11, H * 0.36, 22, 3);
+
+            // 투수 캐릭터 (심플)
+            ctx.fillStyle = state.isTop ? '#2563eb' : '#dc2626';
+            ctx.fillRect(W / 2 - 7, H * 0.305, 14, 24);
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath();
+            ctx.arc(W / 2, H * 0.295, 7, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 5. 홈플레이트
+            const px = W / 2, py = H * 0.84;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(px - 26, py);
+            ctx.lineTo(px + 26, py);
+            ctx.lineTo(px + 26, py + 12);
+            ctx.lineTo(px, py + 24);
+            ctx.lineTo(px - 26, py + 12);
+            ctx.closePath();
+            ctx.fill();
+
+            // 6. 스트라이크 존 (반투명 3x3 그리드)
+            ctx.save();
+            ctx.strokeStyle = state.isTop ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.45)';
+            ctx.lineWidth = 2;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+            ctx.fillRect(zoneRect.x, zoneRect.y, zoneRect.w, zoneRect.h);
+            ctx.strokeRect(zoneRect.x, zoneRect.y, zoneRect.w, zoneRect.h);
+
+            // 내부 격자
+            ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+            ctx.lineWidth = 1;
+            for (let i = 1; i <= 2; i++) {
+                const vx = zoneRect.x + (zoneRect.w / 3) * i;
+                const hy = zoneRect.y + (zoneRect.h / 3) * i;
+                ctx.beginPath(); ctx.moveTo(vx, zoneRect.y); ctx.lineTo(vx, zoneRect.y + zoneRect.h); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(zoneRect.x, hy); ctx.lineTo(zoneRect.x + zoneRect.w, hy); ctx.stroke();
+            }
+
+            // 투구 모드: 선택한 타겟 마커
+            if (state.isTop && !state.ballActive) {
+                const tx = zoneRect.x + (state.targetZone.x + 1) * 0.5 * zoneRect.w;
+                const ty = zoneRect.y + (state.targetZone.y + 1) * 0.5 * zoneRect.h;
+                ctx.strokeStyle = PITCH_TYPES[state.selectedPitch].color;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(tx, ty, 13, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(tx, ty, 4, 0, Math.PI * 2);
+                ctx.fillStyle = PITCH_TYPES[state.selectedPitch].color;
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // 7. 타격 모드: 배트 스윙 애니메이션
+            if (!state.isTop) {
+                ctx.save();
+                const bx = W * 0.25;
+                const by = H * 0.72;
+                const swingAngle = -0.8 + (1 - state.swingTimer) * 0 + (state.swingTimer > 0 ? Math.sin(state.swingTimer * Math.PI) * 2.1 : 0);
+                ctx.translate(bx, by);
+                ctx.rotate(swingAngle);
+                ctx.fillStyle = '#d97706';
+                ctx.strokeStyle = '#78350f';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(-8, -95, 16, 100, 8);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        function updateAndDrawBall(dt) {
+            if (!state.ballActive) return;
+
+            if (state.ballMode === 'pitch') {
+                const p = state.ballPitch;
+                state.ballProgress += p.speed * (dt * 60);
+                const t = Math.min(state.ballProgress, 1);
+
+                // 구종에 따른 휘어짐(커브/슬라이더/포크볼) 계산
+                const curveFactor = Math.sin(t * Math.PI) * 55;
+                const x = state.ballStart.x + (state.ballEnd.x - state.ballStart.x) * t + p.breakX * curveFactor * t;
+                const y = state.ballStart.y + (state.ballEnd.y - state.ballStart.y) * t + p.breakY * curveFactor * t;
+                const r = 5 + t * 14;
+
+                state.ballTrail.push({ x, y, r });
+                if (state.ballTrail.length > 9) state.ballTrail.shift();
+
+                // 궤적 그리기
+                state.ballTrail.forEach((pt, idx) => {
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, pt.r * 0.85, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color;
+                    ctx.globalAlpha = (idx / state.ballTrail.length) * 0.35;
+                    ctx.fill();
+                });
+                ctx.globalAlpha = 1;
+
+                // 타이밍 링 (공격 모드에서만)
+                if (!state.isTop) {
+                    ctx.strokeStyle = (t > 0.82 && t < 0.99) ? '#fbbf24' : 'rgba(255,255,255,0.45)';
+                    ctx.lineWidth = (t > 0.82 && t < 0.99) ? 3 : 1.5;
+                    ctx.beginPath();
+                    ctx.arc(state.ballEnd.x, state.ballEnd.y, 18 + (1 - t) * 40, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // 야구공 본체
+                drawBaseball(x, y, r);
+
+                if (state.ballProgress >= 1.0) {
+                    resolvePitchAtPlate();
+                }
+            } else if (state.ballMode === 'hit') {
+                state.hitElapsed += dt;
+                const t = Math.min(state.hitElapsed / state.hitDuration, 1);
+                const x = W / 2 + Math.sin(state.hitAngle) * t * W * 0.52 * state.hitPower;
+                const arc = Math.sin(t * Math.PI) * state.hitHeight;
+                const y = H * 0.65 - t * H * 0.55 * state.hitPower - arc;
+                const r = Math.max(3.5, 16 * (1 - t * 0.72));
+                drawBaseball(x, y, r);
+            }
+        }
+
+        function drawBaseball(x, y, r) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = 'rgba(0,0,0,0.4)';
+            ctx.shadowBlur = 8;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // 실밥
+            ctx.strokeStyle = '#dc2626';
+            ctx.lineWidth = Math.max(1, r * 0.14);
+            ctx.beginPath();
+            ctx.arc(x - r * 0.55, y, r * 0.55, -0.7, 0.7);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x + r * 0.55, y, r * 0.55, Math.PI - 0.7, Math.PI + 0.7);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function updateAndDrawParticles(dt) {
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const pt = state.particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.vy += 0.18;
+                pt.life -= dt * 1.4;
+                if (pt.life <= 0) {
+                    state.particles.splice(i, 1);
+                    continue;
+                }
+                ctx.globalAlpha = pt.life;
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        // ==========================================
+        // 8. 메인 게임 루프
+        // ==========================================
+        let lastTime = performance.now();
+        function gameLoop(now) {
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            // 투구 게이지 왕복
+            if (state.gaugeActive) {
+                state.gaugeValue += state.gaugeDir * dt * 135;
+                if (state.gaugeValue >= 100) { state.gaugeValue = 100; state.gaugeDir = -1; }
+                if (state.gaugeValue <= 0) { state.gaugeValue = 0; state.gaugeDir = 1; }
+                ui.gaugeCursor.style.left = `calc(${state.gaugeValue}% - 4px)`;
+            }
+
+            if (state.swingTimer > 0) {
+                state.swingTimer = Math.max(0, state.swingTimer - dt * 4.5);
+            }
+
+            ctx.clearRect(0, 0, W, H);
+            drawStadium();
+            updateAndDrawBall(dt);
+            updateAndDrawParticles(dt);
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // 9. 이벤트 리스너
+        // ==========================================
+        // 스트라이크 존 코스 클릭/터치
+        canvas.addEventListener('pointerdown', (e) => {
+            if (state.phase !== 'playing') return;
+            const rect = canvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+
+            if (state.isTop) {
+                if (!state.ballActive && !state.gaugeActive) {
+                    const nx = Math.max(-1.2, Math.min(1.2, ((px - zoneRect.x) / zoneRect.w) * 2 - 1));
+                    const ny = Math.max(-1.2, Math.min(1.2, ((py - zoneRect.y) / zoneRect.h) * 2 - 1));
+                    state.targetZone = { x: nx, y: ny };
+                }
+            } else {
+                // 공격 모드: 캔버스 어디든 터치하면 스윙
+                playerSwing();
+            }
+        });
+
+        // 구종 선택 버튼
+        document.querySelectorAll('.pitch-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.pitch-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.selectedPitch = btn.dataset.pitch;
+            });
+        });
+
+        ui.pitchActionBtn.addEventListener('click', startGauge);
+        ui.swingBtn.addEventListener('click', playerSwing);
+
+        // 키보드 스페이스바 (타격 또는 투구 게이지)
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && state.phase === 'playing') {
+                e.preventDefault();
+                if (state.isTop) startGauge();
+                else playerSwing();
+            }
+        });
+
+        // 소리 토글
+        ui.soundToggle.addEventListener('click', () => {
+            const muted = sfx.toggleMute();
+            ui.soundToggle.textContent = muted ? '🔇' : '🔊';
+        });
+
+        // 공수 교대 테스트 버튼
+        ui.skipModeBtn.addEventListener('click', () => switchInning());
+
+        function startGame(startBattingFirst = false) {
+            sfx.init();
+            state.phase = 'playing';
+            state.inning = 1;
+            state.isTop = !startBattingFirst;
+            state.scoreAway = 0;
+            state.scoreHome = 0;
+            state.balls = 0;
+            state.strikes = 0;
+            state.outs = 0;
+            state.bases = [false, false, false];
+            state.stats = { hits: 0, hr: 0, so: 0 };
+            state.ballActive = false;
+            state.gaugeActive = false;
+
+            ui.startOverlay.classList.add('hidden');
+            ui.gameoverOverlay.classList.add('hidden');
+            updateUI();
+
+            if (!state.isTop) {
+                showBanner('플레이 볼!', '1회 말 공격부터 시작!', 'text-amber-300');
+                scheduleAiPitch();
+            } else {
+                showBanner('플레이 볼!', '1회 초 수비 시작!', 'text-amber-300');
+            }
+        }
+
+        document.getElementById('start-btn').addEventListener('click', () => startGame(false));
+        document.getElementById('practice-toggle').addEventListener('click', () => startGame(true));
+        document.getElementById('restart-btn').addEventListener('click', () => startGame(false));
+
+        // 게임 루프 시작
+        window.onload = function () {
+            resizeCanvas();
+            updateUI();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

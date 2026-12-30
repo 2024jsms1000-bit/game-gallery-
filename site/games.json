@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T03:02:58.280Z",
+  "updatedAt": "2026-12-30T03:06:37.782Z",
   "games": [
     {
       "id": "1210",
@@ -43,15 +43,15 @@
     {
       "id": "1403",
       "studentNo": "1403",
-      "name": "김수보보보",
-      "title": "냥코대전쟁 (Nyanko Battle)",
+      "name": "김수보보보보",
+      "title": "스틱맨 아레나 - 2인용 졸라맨 대전",
       "file": "1403.html",
-      "driveId": "10zwHFdRDWYphQlr8pCFciCrIqISBmLQ4",
-      "sourceName": "1403김수보보보.html",
-      "hash": "6c24c735c311551f",
-      "size": 44692,
+      "driveId": "1VSYzs-cDfSbSGsWnUXqeVu3Cn8YIH5OZ",
+      "sourceName": "1403김수보보보보.html",
+      "hash": "b8166ea7b7ad2bde",
+      "size": 59088,
       "addedAt": "2026-12-30T02:44:21.800Z",
-      "updatedAt": "2026-12-30T02:58:35.012Z"
+      "updatedAt": "2026-12-30T03:06:37.782Z"
     },
     {
       "id": "1404",
@@ -91,6 +91,19 @@
       "size": 41812,
       "addedAt": "2026-12-30T02:44:21.800Z",
       "updatedAt": "2026-12-30T02:44:21.800Z"
+    },
+    {
+      "id": "1407",
+      "studentNo": "1407",
+      "name": "박수현",
+      "title": "프로야구 2026: 미니 시리즈",
+      "file": "1407.html",
+      "driveId": "1Wlf0s2FEwOy6ZQWK4nTpS7bAbPOeS1jx",
+      "sourceName": "1407박수현.html",
+      "hash": "af4d8b26c77ee1e7",
+      "size": 57228,
+      "addedAt": "2026-12-30T03:06:37.782Z",
+      "updatedAt": "2026-12-30T03:06:37.782Z"
     },
     {
       "id": "1408",
@@ -249,19 +262,6 @@
       "updatedAt": "2026-12-30T02:51:28.931Z"
     },
     {
-      "id": "1420",
-      "studentNo": "1420",
-      "name": "최정윤",
-      "title": "샤이닝 비트! K-POP 응원봉 리듬게임",
-      "file": "1420.html",
-      "driveId": "18L9j-6cg7g04XZyLUjjCBqHeVnBZBBLR",
-      "sourceName": "1420 최정윤.html",
-      "hash": "86a4fd9e23c140bd",
-      "size": 101960,
-      "addedAt": "2026-12-30T02:44:21.800Z",
-      "updatedAt": "2026-12-30T02:44:21.800Z"
-    },
-    {
       "id": "1421",
       "studentNo": "1421",
       "name": "한다원",
@@ -286,9 +286,27 @@
       "size": 98081,
       "addedAt": "2026-12-30T02:54:20.628Z",
       "updatedAt": "2026-12-30T02:54:20.628Z"
+    },
+    {
+      "id": "1431",
+      "studentNo": "1431",
+      "name": "이서하",
+      "title": "탱크 스타즈 배틀",
+      "file": "1431.html",
+      "driveId": "1iNYeMy3I6PHaPOCWZLSkWpGVZ-VECiEl",
+      "sourceName": "1431이서하.html",
+      "hash": "0f514468fee13fed",
+      "size": 51655,
+      "addedAt": "2026-12-30T03:06:37.782Z",
+      "updatedAt": "2026-12-30T03:06:37.782Z"
     }
   ],
   "rejected": [
+    {
+      "who": "1420 ㅊ최정윤.html",
+      "reason": "파일명에서 학번·이름을 찾지 못함",
+      "fix": "파일 이름을 내 학번으로 저장해서 다시 올려 주세요. 예) 3115.html"
+    },
     {
       "who": "1423홍승ㅇ현.html",
       "reason": "파일명에서 학번·이름을 찾지 못함",
