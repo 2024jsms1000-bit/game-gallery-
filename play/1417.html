@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ORBITAL RHYTHM | 불과 얼음의 춤</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --fire: #ff5522;
+      --ice: #00d9ff;
+      --gold: #ffd166;
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070912;
+      color: #f8fafc;
+      font-family: 'Noto Sans KR', sans-serif;
+    }
+    .font-title {
+      font-family: 'Black Han Sans', 'Noto Sans KR', sans-serif;
+    }
+    .font-num {
+      font-family: 'Rajdhani', 'Noto Sans KR', sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .glass-panel {
+      background: rgba(12, 16, 30, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .stage-card {
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .stage-card:hover {
+      transform: translateY(-4px);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="relative">
+
+  <!-- Fullscreen Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top In-Game HUD -->
+  <div id="hud" class="fixed top-0 inset-x-0 z-20 pointer-events-none p-3 md:p-5 hidden">
+    <div class="max-w-4xl mx-auto flex flex-col gap-2">
+      <!-- Progress Bar -->
+      <div class="w-full h-2.5 bg-white/10 rounded-full overflow-hidden border border-white/15 shadow-inner">
+        <div id="progress-bar" class="h-full bg-gradient-to-r from-[#ff5522] via-[#ffd166] to-[#00d9ff] transition-all duration-100 rounded-full" style="width: 0%"></div>
+      </div>
+
+      <!-- Stats Row -->
+      <div class="flex items-center justify-between text-xs md:text-sm font-bold">
+        <div class="flex items-center gap-2">
+          <span id="hud-stage-name" class="glass-panel px-3 py-1 rounded-full text-white/95">여명의 시작</span>
+          <span class="glass-panel px-2.5 py-1 rounded-full text-[#ffd166] font-num text-sm">
+            <span id="hud-bpm">110</span> BPM
+          </span>
+          <span id="hud-speed-badge" class="hidden px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-black"></span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="glass-panel px-3 py-1 rounded-full">
+            <span class="text-white/60 mr-1">진행도</span>
+            <span id="hud-pct" class="font-num text-[#00d9ff] text-base">0%</span>
+          </div>
+          <div class="glass-panel px-3 py-1 rounded-full">
+            <span class="text-white/60 mr-1">콤보</span>
+            <span id="hud-combo" class="font-num text-[#ffd166] text-base">0</span>
+          </div>
+          <div class="glass-panel px-3 py-1 rounded-full hidden sm:block">
+            <span class="text-white/60 mr-1">정확도</span>
+            <span id="hud-acc" class="font-num text-emerald-400 text-base">100%</span>
+          </div>
+          <button id="pause-btn" class="pointer-events-auto glass-panel hover:bg-white/20 px-3 py-1 rounded-full text-xs font-bold cursor-pointer">
+            일시정지
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Subtle Hint -->
+  <div id="play-hint" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none hidden">
+    <div class="glass-panel px-4 py-1.5 rounded-full text-xs text-white/75 font-medium">
+      아무 키(Space / Z / X / J / K) 또는 화면 클릭/터치로 박자에 맞춰 행성을 전환하세요
+    </div>
+  </div>
+
+  <!-- Title & Stage Select Overlay -->
+  <div id="menu-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#070912]/70 backdrop-blur-sm">
+    <div class="w-full max-w-3xl glass-panel rounded-2xl p-6 md:p-8 shadow-2xl border border-white/15 relative overflow-hidden">
+      <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#ff5522] via-[#ffd166] to-[#00d9ff]"></div>
+
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center gap-3 mb-2 animate-float">
+          <span class="w-5 h-5 rounded-full bg-[#ff5522] shadow-[0_0_16px_#ff5522]"></span>
+          <span class="w-10 h-0.5 bg-gradient-to-r from-[#ff5522] to-[#00d9ff]"></span>
+          <span class="w-5 h-5 rounded-full bg-[#00d9ff] shadow-[0_0_16px_#00d9ff]"></span>
+        </div>
+        <h1 class="font-title text-4xl md:text-5xl tracking-wide bg-gradient-to-r from-[#ff7b54] via-[#fff1d0] to-[#4ce8ff] bg-clip-text text-transparent">
+          ORBITAL RHYTHM
+        </h1>
+        <p class="text-base md:text-lg font-bold text-white/85 mt-1">불과 얼음의 춤</p>
+        <p class="text-xs md:text-sm text-white/60 mt-2">
+          회전하는 행성이 다음 타일의 중앙에 닿는 순간, 키보드 또는 화면을 눌러 박자를 이어가세요.
+        </p>
+      </div>
+
+      <!-- Stage Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
+        <button data-stage="0" class="stage-card text-left p-4 rounded-xl bg-gradient-to-br from-[#1b2442]/90 to-[#0f162c]/90 border-2 border-[#00d9ff]/60 hover:border-[#00d9ff] hover:shadow-[0_0_24px_rgba(0,217,255,0.28)] cursor-pointer">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-black px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">쉬움</span>
+            <span class="font-num text-sm font-bold text-[#ffd166]">110 BPM</span>
+          </div>
+          <div class="font-black text-lg text-white">스테이지 1</div>
+          <div class="text-sm font-bold text-[#7cebff]">여명의 시작</div>
+          <div class="text-xs text-white/60 mt-2">직선과 90° 회전 중심의 안정적인 리듬 입문 코스</div>
+        </button>
+
+        <button data-stage="1" class="stage-card text-left p-4 rounded-xl bg-gradient-to-br from-[#381829]/90 to-[#1f0f1c]/90 border-2 border-[#ff5522]/60 hover:border-[#ff5522] hover:shadow-[0_0_24px_rgba(255,85,34,0.3)] cursor-pointer">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-black px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">보통</span>
+            <span class="font-num text-sm font-bold text-[#ffd166]">135 BPM</span>
+          </div>
+          <div class="font-black text-lg text-white">스테이지 2</div>
+          <div class="text-sm font-bold text-[#ff8b66]">붉은 회오리</div>
+          <div class="text-xs text-white/60 mt-2">60°/120° 대각선 회전과 가속·감속 타일 등장</div>
+        </button>
+
+        <button data-stage="2" class="stage-card text-left p-4 rounded-xl bg-gradient-to-br from-[#23163b]/90 to-[#110d24]/90 border-2 border-[#c084fc]/60 hover:border-[#c084fc] hover:shadow-[0_0_24px_rgba(192,132,252,0.3)] cursor-pointer">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-black px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/40">어려움</span>
+            <span class="font-num text-sm font-bold text-[#ffd166]">160 BPM</span>
+          </div>
+          <div class="font-black text-lg text-white">스테이지 3</div>
+          <div class="text-sm font-bold text-[#d8b4fe]">별빛의 질주</div>
+          <div class="text-xs text-white/60 mt-2">역회전 소용돌이, 45° 지그재그와 고속 콤보 구간</div>
+        </button>
+      </div>
+
+      <!-- Legend -->
+      <div class="flex flex-wrap items-center justify-center gap-4 text-xs text-white/75 pt-3 border-t border-white/10">
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#ff5522] inline-block"></span> 가속 타일 (토끼)</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#38bdf8] inline-block"></span> 감속 타일 (달팽이)</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#c084fc] inline-block"></span> 역회전 타일 (소용돌이)</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#ffd166] inline-block"></span> 도착 타일</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+    <div class="w-full max-w-sm glass-panel rounded-2xl p-6 text-center border border-white/20">
+      <h2 class="font-title text-3xl text-white mb-2">일시정지</h2>
+      <p class="text-xs text-white/65 mb-5">계속하거나 스테이지 선택 화면으로 돌아갈 수 있습니다.</p>
+      <div class="flex flex-col gap-2.5">
+        <button id="resume-btn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#ff5522] to-[#ff8800] font-bold text-white cursor-pointer hover:brightness-110">계속하기</button>
+        <button id="pause-retry-btn" class="w-full py-2.5 rounded-xl bg-white/15 hover:bg-white/25 font-bold text-white cursor-pointer">처음부터 다시</button>
+        <button id="pause-menu-btn" class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/15 font-bold text-white/80 cursor-pointer">스테이지 선택</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result Overlay (Clear / Fail) -->
+  <div id="result-overlay" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md glass-panel rounded-2xl p-7 text-center border-2 border-[#ffd166]/60 shadow-2xl">
+      <p id="res-badge" class="text-xs font-black tracking-[0.25em] text-[#ffd166] mb-1">RESULT</p>
+      <h2 id="res-title" class="font-title text-5xl text-white mb-2">클리어!</h2>
+      <p id="res-reason" class="text-sm text-white/75 mb-5">완벽한 리듬으로 모든 타일을 통과했습니다.</p>
+
+      <div class="grid grid-cols-3 gap-2.5 mb-6 text-center">
+        <div class="bg-white/5 rounded-xl p-3 border border-white/10">
+          <div class="text-[11px] text-white/60">진행도</div>
+          <div id="res-pct" class="font-num text-2xl font-bold text-[#00d9ff]">100%</div>
+        </div>
+        <div class="bg-white/5 rounded-xl p-3 border border-white/10">
+          <div class="text-[11px] text-white/60">최대 콤보</div>
+          <div id="res-combo" class="font-num text-2xl font-bold text-[#ffd166]">0</div>
+        </div>
+        <div class="bg-white/5 rounded-xl p-3 border border-white/10">
+          <div class="text-[11px] text-white/60">정확도</div>
+          <div id="res-acc" class="font-num text-2xl font-bold text-emerald-400">100%</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <button id="res-retry-btn" class="w-full py-3 rounded-xl bg-gradient-to-r from-[#ff5522] to-[#00d9ff] font-black text-white text-lg cursor-pointer hover:brightness-110">
+          다시 도전 (Space)
+        </button>
+        <button id="res-menu-btn" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-white/90 cursor-pointer">
+          스테이지 선택
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO API PROCEDURAL RHYTHM SYNTHESIZER
+    // =========================================================================
+    class RhythmAudio {
+      constructor() {
+        this.ctx = null;
+        this.step = 0;
+      }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      playBeat(stageIdx, stepIdx) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        // Kick drum on every beat
+        const kick = this.ctx.createOscillator();
+        const kGain = this.ctx.createGain();
+        kick.type = 'sine';
+        kick.frequency.setValueAtTime(stageIdx === 2 ? 165 : 138, now);
+        kick.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+        kGain.gain.setValueAtTime(0.32, now);
+        kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        kick.connect(kGain).connect(this.ctx.destination);
+        kick.start(now);
+        kick.stop(now + 0.17);
+
+        // Hi-hat tick
+        const bufSize = Math.floor(this.ctx.sampleRate * 0.04);
+        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+        const hat = this.ctx.createBufferSource();
+        hat.buffer = buf;
+        const hFilter = this.ctx.createBiquadFilter();
+        hFilter.type = 'highpass';
+        hFilter.frequency.value = 6000;
+        const hGain = this.ctx.createGain();
+        hGain.gain.setValueAtTime(stepIdx % 2 === 1 ? 0.12 : 0.05, now);
+        hGain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        hat.connect(hFilter).connect(hGain).connect(this.ctx.destination);
+        hat.start(now);
+
+        // Melodic synth note tied to stage scale
+        const scales = [
+          [261.63, 293.66, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66], // Stage 1: Dawn C Major Pentatonic
+          [220.00, 261.63, 293.66, 329.63, 392.00, 329.63, 261.63, 246.94], // Stage 2: Red Vortex A Minor
+          [293.66, 349.23, 392.00, 440.00, 523.25, 440.00, 392.00, 349.23]  // Stage 3: Starlight Rush D Minor
+        ];
+        const scale = scales[stageIdx] || scales[0];
+        const freq = scale[stepIdx % scale.length];
+
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const oGain = this.ctx.createGain();
+        osc.type = stageIdx === 2 ? 'sawtooth' : stageIdx === 1 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1600, now);
+        filter.frequency.exponentialRampToValueAtTime(420, now + 0.22);
+        oGain.gain.setValueAtTime(stageIdx === 2 ? 0.08 : 0.12, now);
+        oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(filter).connect(oGain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+
+        // Bass chord every 4 beats
+        if (stepIdx % 4 === 0) {
+          const bass = this.ctx.createOscillator();
+          const bGain = this.ctx.createGain();
+          bass.type = 'triangle';
+          bass.frequency.setValueAtTime(freq / 2, now);
+          bGain.gain.setValueAtTime(0.18, now);
+          bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          bass.connect(bGain).connect(this.ctx.destination);
+          bass.start(now);
+          bass.stop(now + 0.48);
+        }
+      }
+      playHit(judgment) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        const f = judgment === '완벽' ? 880 : judgment === '아슬아슬' ? 520 : 660;
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.15, now + 0.05);
+        g.gain.setValueAtTime(0.09, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(g).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+      playFail() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 0.4);
+        g.gain.setValueAtTime(0.22, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+        osc.connect(g).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.45);
+      }
+      playClear() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + i * 0.09);
+          g.gain.setValueAtTime(0.16, now + i * 0.09);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.45);
+          osc.connect(g).connect(this.ctx.destination);
+          osc.start(now + i * 0.09);
+          osc.stop(now + i * 0.09 + 0.48);
+        });
+      }
+    }
+    const audio = new RhythmAudio();
+
+    // =========================================================================
+    // 2. STAGE DEFINITIONS & PATH GENERATION
+    // =========================================================================
+    const ORBIT_RADIUS = 92; // Fixed distance between tile centers
+
+    const STAGES = [
+      {
+        name: '여명의 시작',
+        bpm: 110,
+        bgTop: '#0b1026',
+        bgBot: '#182447',
+        tileFill: '#1e2c52',
+        tileStroke: '#5cc8ff',
+        accent: '#00d9ff',
+        // Direction angles in degrees (0 = right, 90 = down, -90 = up, 180 = left)
+        steps: [
+          { d: 0 }, { d: 0 }, { d: 0 }, { d: 0 },
+          { d: -90 }, { d: 0 }, { d: 0 }, { d: 90 },
+          { d: 0 }, { d: 0 }, { d: -90 }, { d: -90 },
+          { d: 0 }, { d: 0 }, { d: 90 }, { d: 0 },
+          { d: 0 }, { d: 90 }, { d: 0 }, { d: 0 },
+          { d: -90 }, { d: 0 }, { d: 0 }, { d: -90 },
+          { d: 0 }, { d: 0 }, { d: 0 }, { d: 90 },
+          { d: 0 }, { d: 0 }, { d: 0 }
+        ]
+      },
+      {
+        name: '붉은 회오리',
+        bpm: 135,
+        bgTop: '#1a0a16',
+        bgBot: '#3b1526',
+        tileFill: '#451d2e',
+        tileStroke: '#ff7043',
+        accent: '#ff5522',
+        steps: [
+          { d: 0 }, { d: 0 }, { d: -60 }, { d: 0 },
+          { d: 60 }, { d: 0 }, { d: -60 }, { d: 60 },
+          { d: 0, mod: 'fast' }, { d: 0 }, { d: 0 }, { d: 90 },
+          { d: 0 }, { d: 0, mod: 'slow' }, { d: -60 }, { d: 0 },
+          { d: -120 }, { d: 0 }, { d: 0, mod: 'fast' }, { d: 60 },
+          { d: 0 }, { d: -60 }, { d: 0 }, { d: 120 },
+          { d: 0 }, { d: 0, mod: 'swirl' }, { d: -60 }, { d: 0 },
+          { d: 60 }, { d: 0 }, { d: 0, mod: 'slow' }, { d: 0 }, { d: 0 }
+        ]
+      },
+      {
+        name: '별빛의 질주',
+        bpm: 160,
+        bgTop: '#0d091f',
+        bgBot: '#241442',
+        tileFill: '#2c1c52',
+        tileStroke: '#c084fc',
+        accent: '#d8b4fe',
+        steps: [
+          { d: 0 }, { d: 0 }, { d: -45 }, { d: 45 },
+          { d: -45 }, { d: 45 }, { d: 0, mod: 'swirl' }, { d: -90 },
+          { d: 0 }, { d: 0, mod: 'fast' }, { d: -45 }, { d: 45 },
+          { d: 0 }, { d: 90 }, { d: 0, mod: 'swirl' }, { d: 0 },
+          { d: -60 }, { d: 60 }, { d: -60 }, { d: 0, mod: 'slow' },
+          { d: 0 }, { d: 0, mod: 'fast' }, { d: -45 }, { d: -45 },
+          { d: 45 }, { d: 0, mod: 'swirl' }, { d: 45 }, { d: 0 },
+          { d: -90 }, { d: 0 }, { d: 0, mod: 'fast' }, { d: -45 },
+          { d: 45 }, { d: 0 }, { d: 0 }, { d: 0 }
+        ]
+      }
+    ];
+
+    function buildPath(stage) {
+      const tiles = [{ x: 0, y: 0, angleIn: 0, angleOut: 0, mod: null, index: 0 }];
+      let x = 0;
+      let y = 0;
+      for (let i = 0; i < stage.steps.length; i++) {
+        const s = stage.steps[i];
+        const rad = (s.d * Math.PI) / 180;
+        x += Math.cos(rad) * ORBIT_RADIUS;
+        y += Math.sin(rad) * ORBIT_RADIUS;
+        tiles[i].angleOut = rad;
+        tiles.push({
+          x,
+          y,
+          angleIn: rad + Math.PI, // angle looking back to previous tile
+          angleOut: rad,
+          mod: s.mod || null,
+          index: i + 1
+        });
+      }
+      return tiles;
+    }
+
+    // =========================================================================
+    // 3. CANVAS & GAME STATE
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+    function resize() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W;
+      canvas.height = H;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Background stars
+    const stars = Array.from({ length: 110 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.8 + Math.random() * 2,
+      a: 0.25 + Math.random() * 0.75,
+      tw: Math.random() * Math.PI * 2
+    }));
+
+    const state = {
+      mode: 'menu', // 'menu' | 'playing' | 'paused' | 'clear' | 'fail'
+      stageIdx: 0,
+      tiles: [],
+      pivotIdx: 0,
+      pivotPlanet: 'fire', // 'fire' | 'ice'
+      orbitAngle: Math.PI, // starts behind pivot tile
+      orbitDir: 1, // 1 = CW, -1 = CCW
+      speedMult: 1.0,
+      bpm: 110,
+      combo: 0,
+      maxCombo: 0,
+      judgments: [], // numeric accuracies for avg
+      beatPulse: 0,
+      shake: 0,
+      camX: 0,
+      camY: 0,
+      camZoom: 1,
+      beatAccum: 0,
+      beatStep: 0,
+      startedMoving: false,
+      trails: [],
+      ripples: [],
+      texts: [],
+      lastTime: performance.now()
+    };
+
+    function angleDiff(a, b) {
+      let d = a - b;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    }
+
+    function getOrbitingPos() {
+      const p = state.tiles[state.pivotIdx];
+      return {
+        x: p.x + Math.cos(state.orbitAngle) * ORBIT_RADIUS,
+        y: p.y + Math.sin(state.orbitAngle) * ORBIT_RADIUS
+      };
+    }
+
+    function spawnRipple(x, y, color) {
+      state.ripples.push({ x, y, r: 10, maxR: 72, life: 0.35, maxLife: 0.35, color });
+    }
+
+    function spawnText(x, y, text, color) {
+      state.texts.push({ x, y: y - 28, text, color, life: 0.65, maxLife: 0.65 });
+    }
+
+    function updateHUD() {
+      const stage = STAGES[state.stageIdx];
+      const total = state.tiles.length - 1;
+      const pct = Math.min(100, Math.round((state.pivotIdx / total) * 100));
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+      document.getElementById('hud-pct').textContent = `${pct}%`;
+      document.getElementById('hud-stage-name').textContent = stage.name;
+      document.getElementById('hud-bpm').textContent = Math.round(state.bpm * state.speedMult);
+      document.getElementById('hud-combo').textContent = state.combo;
+
+      const avgAcc = state.judgments.length > 0
+        ? Math.round((state.judgments.reduce((a, b) => a + b, 0) / state.judgments.length) * 100)
+        : 100;
+      document.getElementById('hud-acc').textContent = `${avgAcc}%`;
+
+      const badge = document.getElementById('hud-speed-badge');
+      if (state.speedMult > 1.05) {
+        badge.textContent = '가속 ×1.3';
+        badge.className = 'px-2.5 py-1 rounded-full bg-[#ff5522]/30 text-[#ff9a76] border border-[#ff5522]/60 text-[11px] font-black';
+      } else if (state.speedMult < 0.95) {
+        badge.textContent = '감속 ×0.75';
+        badge.className = 'px-2.5 py-1 rounded-full bg-[#38bdf8]/30 text-[#9ae6ff] border border-[#38bdf8]/60 text-[11px] font-black';
+      } else {
+        badge.className = 'hidden';
+      }
+    }
+
+    // =========================================================================
+    // 4. GAME CONTROL FLOW
+    // =========================================================================
+    function startStage(idx) {
+      audio.init();
+      state.stageIdx = idx;
+      const stage = STAGES[idx];
+      state.tiles = buildPath(stage);
+      state.bpm = stage.bpm;
+      state.speedMult = 1.0;
+      state.orbitDir = 1;
+      state.pivotIdx = 0;
+      state.pivotPlanet = 'fire';
+      state.orbitAngle = Math.PI;
+      state.combo = 0;
+      state.maxCombo = 0;
+      state.judgments = [];
+      state.trails = [];
+      state.ripples = [];
+      state.texts = [];
+      state.camX = 0;
+      state.camY = 0;
+      state.camZoom = 1;
+      state.shake = 0;
+      state.beatPulse = 0;
+      state.beatAccum = 0;
+      state.beatStep = 0;
+      state.startedMoving = false;
+      state.mode = 'playing';
+
+      document.getElementById('menu-overlay').classList.add('hidden');
+      document.getElementById('pause-overlay').classList.add('hidden');
+      document.getElementById('pause-overlay').classList.remove('flex');
+      document.getElementById('result-overlay').classList.add('hidden');
+      document.getElementById('result-overlay').classList.remove('flex');
+      document.getElementById('hud').classList.remove('hidden');
+      document.getElementById('play-hint').classList.remove('hidden');
+      updateHUD();
+    }
+
+    function showResult(isClear, reasonText) {
+      state.mode = isClear ? 'clear' : 'fail';
+      const total = state.tiles.length - 1;
+      const pct = Math.min(100, Math.round((state.pivotIdx / total) * 100));
+      const avgAcc = state.judgments.length > 0
+        ? Math.round((state.judgments.reduce((a, b) => a + b, 0) / state.judgments.length) * 100)
+        : 100;
+
+      document.getElementById('res-badge').textContent = isClear ? 'STAGE CLEAR' : 'TRY AGAIN';
+      document.getElementById('res-title').textContent = isClear ? '클리어!' : '실패!';
+      document.getElementById('res-reason').textContent = reasonText;
+      document.getElementById('res-pct').textContent = `${pct}%`;
+      document.getElementById('res-combo').textContent = state.maxCombo;
+      document.getElementById('res-acc').textContent = `${avgAcc}%`;
+
+      const ov = document.getElementById('result-overlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+    }
+
+    function failGame(reason = '박자 놓침!') {
+      state.shake = 18;
+      audio.playFail();
+      const pivot = state.tiles[state.pivotIdx];
+      spawnRipple(pivot.x, pivot.y, '#ff3355');
+      spawnText(pivot.x, pivot.y, reason, '#ff4d6d');
+      showResult(false, reason);
+    }
+
+    function handleTap() {
+      if (state.mode === 'fail' || state.mode === 'clear') {
+        startStage(state.stageIdx);
+        return;
+      }
+      if (state.mode !== 'playing') return;
+      audio.init();
+
+      if (!state.startedMoving) {
+        state.startedMoving = true;
+        audio.playBeat(state.stageIdx, state.beatStep++);
+        state.beatPulse = 1;
+        return;
+      }
+
+      const nextIdx = state.pivotIdx + 1;
+      if (nextIdx >= state.tiles.length) return;
+
+      const curTile = state.tiles[state.pivotIdx];
+      const targetAngle = curTile.angleOut;
+      const diff = angleDiff(state.orbitAngle, targetAngle);
+      const absDiff = Math.abs(diff);
+
+      // Forgiving yet snappy rhythm windows (radians)
+      const perfectWin = 0.24;
+      const goodWin = 0.48;
+      const missWin = 0.78;
+
+      if (absDiff > missWin) {
+        failGame('박자 놓침! (너무 이르거나 늦음)');
+        return;
+      }
+
+      // Judgment
+      let label = '아슬아슬';
+      let color = '#ff9f43';
+      let accVal = 0.65;
+      if (absDiff <= perfectWin) {
+        label = '완벽';
+        color = '#00f5d4';
+        accVal = 1.0;
+      } else if (absDiff <= goodWin) {
+        label = diff < 0 ? '빠름' : '느림';
+        color = '#ffd166';
+        accVal = 0.85;
+      }
+
+      state.judgments.push(accVal);
+      state.combo++;
+      if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+      audio.playHit(label);
+
+      // Snap pivot to next tile
+      const nextTile = state.tiles[nextIdx];
+      state.pivotIdx = nextIdx;
+      state.pivotPlanet = state.pivotPlanet === 'fire' ? 'ice' : 'fire';
+      state.orbitAngle = nextTile.angleIn;
+      state.beatPulse = 0.85;
+
+      // Apply tile modifiers
+      if (nextTile.mod === 'fast') {
+        state.speedMult = 1.3;
+        spawnText(nextTile.x, nextTile.y - 26, '가속!', '#ff7043');
+      } else if (nextTile.mod === 'slow') {
+        state.speedMult = 0.75;
+        spawnText(nextTile.x, nextTile.y - 26, '감속!', '#38bdf8');
+      } else if (nextTile.mod === 'swirl') {
+        state.orbitDir *= -1;
+        spawnText(nextTile.x, nextTile.y - 26, '역회전!', '#c084fc');
+      }
+
+      spawnRipple(nextTile.x, nextTile.y, state.pivotPlanet === 'fire' ? '#ff5522' : '#00d9ff');
+      spawnText(nextTile.x, nextTile.y, label, color);
+      updateHUD();
+
+      // Check Stage Clear
+      if (state.pivotIdx >= state.tiles.length - 1) {
+        audio.playClear();
+        showResult(true, `${STAGES[state.stageIdx].name} — 완벽하게 완주했습니다!`);
+      }
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.stage-card').forEach((card) => {
+      card.addEventListener('click', () => startStage(Number(card.dataset.stage)));
+    });
+
+    document.getElementById('pause-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.mode !== 'playing') return;
+      state.mode = 'paused';
+      const pv = document.getElementById('pause-overlay');
+      pv.classList.remove('hidden');
+      pv.classList.add('flex');
+    });
+
+    document.getElementById('resume-btn').addEventListener('click', () => {
+      state.mode = 'playing';
+      state.lastTime = performance.now();
+      document.getElementById('pause-overlay').classList.add('hidden');
+      document.getElementById('pause-overlay').classList.remove('flex');
+    });
+
+    document.getElementById('pause-retry-btn').addEventListener('click', () => startStage(state.stageIdx));
+    document.getElementById('res-retry-btn').addEventListener('click', () => startStage(state.stageIdx));
+
+    function goToMenu() {
+      state.mode = 'menu';
+      document.getElementById('hud').classList.add('hidden');
+      document.getElementById('play-hint').classList.add('hidden');
+      document.getElementById('pause-overlay').classList.add('hidden');
+      document.getElementById('pause-overlay').classList.remove('flex');
+      document.getElementById('result-overlay').classList.add('hidden');
+      document.getElementById('result-overlay').classList.remove('flex');
+      document.getElementById('menu-overlay').classList.remove('hidden');
+    }
+    document.getElementById('pause-menu-btn').addEventListener('click', goToMenu);
+    document.getElementById('res-menu-btn').addEventListener('click', goToMenu);
+
+    window.addEventListener('keydown', (e) => {
+      if (['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (e.repeat) return;
+      if (e.code === 'Escape' && state.mode === 'playing') {
+        document.getElementById('pause-btn').click();
+        return;
+      }
+      if (state.mode === 'playing' || state.mode === 'fail' || state.mode === 'clear') {
+        handleTap();
+      }
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (state.mode === 'playing') handleTap();
+    });
+
+    // =========================================================================
+    // 5. UPDATE & RENDER LOOP
+    // =========================================================================
+    function update(dt) {
+      state.beatPulse = Math.max(0, state.beatPulse - dt * 3.8);
+      if (state.shake > 0) {
+        state.shake *= Math.pow(0.002, dt);
+        if (state.shake < 0.3) state.shake = 0;
+      }
+
+      if (state.mode === 'playing' && state.startedMoving) {
+        const effBpm = state.bpm * state.speedMult;
+        const beatsPerSec = effBpm / 60;
+        const angularSpeed = Math.PI * beatsPerSec; // 180 deg per beat
+
+        const prevAngle = state.orbitAngle;
+        state.orbitAngle += state.orbitDir * angularSpeed * dt;
+
+        // Beat audio timer synced to BPM
+        state.beatAccum += dt * beatsPerSec;
+        if (state.beatAccum >= 1) {
+          state.beatAccum -= 1;
+          audio.playBeat(state.stageIdx, state.beatStep++);
+          state.beatPulse = 0.7;
+        }
+
+        // Check if orbiting planet passed past the target tile window without tapping
+        const curTile = state.tiles[state.pivotIdx];
+        const diff = angleDiff(state.orbitAngle, curTile.angleOut);
+        const passed = state.orbitDir === 1
+          ? (diff > 0.72 && angleDiff(prevAngle, curTile.angleOut) <= 0.72)
+          : (diff < -0.72 && angleDiff(prevAngle, curTile.angleOut) >= -0.72);
+        if (passed && state.pivotIdx < state.tiles.length - 1) {
+          failGame('박자 놓침! (타이밍 초과)');
+        }
+      }
+
+      // Trails
+      if (state.mode === 'playing' || state.mode === 'menu') {
+        if (state.tiles.length > 0) {
+          const p = state.tiles[state.pivotIdx];
+          const orb = getOrbitingPos();
+          const orbColor = state.pivotPlanet === 'fire' ? '#00d9ff' : '#ff5522';
+          state.trails.push({ x: orb.x, y: orb.y, color: orbColor, life: 0.35, maxLife: 0.35 });
+          if (state.startedMoving) {
+            const pColor = state.pivotPlanet === 'fire' ? '#ff5522' : '#00d9ff';
+            state.trails.push({ x: p.x, y: p.y, color: pColor, life: 0.12, maxLife: 0.12 });
+          }
+        }
+      }
+      for (let i = state.trails.length - 1; i >= 0; i--) {
+        state.trails[i].life -= dt;
+        if (state.trails[i].life <= 0) state.trails.splice(i, 1);
+      }
+
+      for (let i = state.ripples.length - 1; i >= 0; i--) {
+        const rp = state.ripples[i];
+        rp.r += (rp.maxR - rp.r) * 11 * dt;
+        rp.life -= dt;
+        if (rp.life <= 0) state.ripples.splice(i, 1);
+      }
+
+      for (let i = state.texts.length - 1; i >= 0; i--) {
+        const tx = state.texts[i];
+        tx.y -= 32 * dt;
+        tx.life -= dt;
+        if (tx.life <= 0) state.texts.splice(i, 1);
+      }
+
+      // Smooth camera lerp to active pivot
+      if (state.tiles.length > 0) {
+        const pivot = state.tiles[state.pivotIdx];
+        const lerp = 1 - Math.pow(0.001, dt);
+        state.camX += (pivot.x - state.camX) * lerp;
+        state.camY += (pivot.y - state.camY) * lerp;
+        const targetZoom = 1 + state.beatPulse * 0.035;
+        state.camZoom += (targetZoom - state.camZoom) * 10 * dt;
+      }
+    }
+
+    function drawPlanet(x, y, color, glow, radius = 15) {
+      ctx.save();
+      const grad = ctx.createRadialGradient(x, y, 2, x, y, radius * 2.2);
+      grad.addColorStop(0, glow);
+      grad.addColorStop(0.5, color);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 0.68, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 0.85, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function render(now) {
+      const stage = STAGES[state.stageIdx] || STAGES[0];
+
+      // Deep cosmic gradient background pulsing with beat
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, stage.bgTop);
+      bg.addColorStop(1, stage.bgBot);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      if (state.beatPulse > 0.01) {
+        ctx.fillStyle = `rgba(255,255,255,${state.beatPulse * 0.06})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Twinkling stars
+      stars.forEach((s) => {
+        const alpha = s.a * (0.65 + 0.35 * Math.sin(now * 0.002 + s.tw));
+        ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.save();
+      const sx = state.shake ? (Math.random() - 0.5) * state.shake : 0;
+      const sy = state.shake ? (Math.random() - 0.5) * state.shake : 0;
+      ctx.translate(W / 2 + sx, H / 2 + sy);
+      ctx.scale(state.camZoom, state.camZoom);
+      ctx.translate(-state.camX, -state.camY);
+
+      if (state.tiles.length > 0) {
+        // Draw path connector line
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = 44;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        state.tiles.forEach((t, i) => {
+          if (i === 0) ctx.moveTo(t.x, t.y);
+          else ctx.lineTo(t.x, t.y);
+        });
+        ctx.stroke();
+
+        // Draw tiles
+        state.tiles.forEach((t, i) => {
+          const isCurrent = i === state.pivotIdx;
+          const isNext = i === state.pivotIdx + 1;
+          const isGoal = i === state.tiles.length - 1;
+          const passed = i < state.pivotIdx;
+
+          ctx.save();
+          ctx.translate(t.x, t.y);
+
+          // Tile disk
+          ctx.fillStyle = passed ? 'rgba(255,255,255,0.08)' : isGoal ? '#ffd166' : stage.tileFill;
+          ctx.strokeStyle = isGoal ? '#fff7d6' : isNext ? '#ffffff' : isCurrent ? '#ffd166' : stage.tileStroke;
+          ctx.lineWidth = isNext ? 4 : 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, isNext ? 26 : 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Modifier badge icon on tile
+          if (t.mod === 'fast') {
+            ctx.fillStyle = '#ff5522';
+            ctx.beginPath();
+            ctx.arc(0, 0, 10, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (t.mod === 'slow') {
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(0, 0, 10, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (t.mod === 'swirl') {
+            ctx.strokeStyle = '#d8b4fe';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, 11, 0, Math.PI * 1.5);
+            ctx.stroke();
+          }
+
+          ctx.restore();
+        });
+
+        // Draw faint orbit ring around current pivot
+        const pivot = state.tiles[state.pivotIdx];
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(pivot.x, pivot.y, ORBIT_RADIUS, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Draw planet trails
+        state.trails.forEach((tr) => {
+          const ratio = Math.max(0, tr.life / tr.maxLife);
+          ctx.fillStyle = tr.color;
+          ctx.globalAlpha = ratio * 0.5;
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, 12 * ratio, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Draw hit ripples
+        state.ripples.forEach((rp) => {
+          const ratio = Math.max(0, rp.life / rp.maxLife);
+          ctx.strokeStyle = rp.color;
+          ctx.globalAlpha = ratio * 0.85;
+          ctx.lineWidth = 4 * ratio;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        ctx.globalAlpha = 1;
+
+        // Draw energy tether & two planets
+        const orb = getOrbitingPos();
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(pivot.x, pivot.y);
+        ctx.lineTo(orb.x, orb.y);
+        ctx.stroke();
+
+        const firePos = state.pivotPlanet === 'fire' ? pivot : orb;
+        const icePos = state.pivotPlanet === 'ice' ? pivot : orb;
+        drawPlanet(firePos.x, firePos.y, '#ff5522', 'rgba(255,100,40,0.85)');
+        drawPlanet(icePos.x, icePos.y, '#00d9ff', 'rgba(0,217,255,0.85)');
+
+        // Floating judgment texts
+        state.texts.forEach((tx) => {
+          const ratio = Math.max(0, tx.life / tx.maxLife);
+          ctx.save();
+          ctx.globalAlpha = ratio;
+          ctx.font = '900 22px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = tx.color;
+          ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+          ctx.lineWidth = 4;
+          ctx.strokeText(tx.text, tx.x, tx.y);
+          ctx.fillText(tx.text, tx.x, tx.y);
+          ctx.restore();
+        });
+      }
+
+      ctx.restore();
+    }
+
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min((now - state.lastTime) / 1000, 0.05);
+      state.lastTime = now;
+      update(dt);
+      render(now);
+    }
+
+    window.onload = function () {
+      state.tiles = buildPath(STAGES[0]);
+      requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>
