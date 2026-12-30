@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RAIL RUNNER</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Outfit:wght@500;700;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #09061a;
+      font-family: 'Outfit', 'Black Han Sans', sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .title-font {
+      font-family: 'Outfit', sans-serif;
+      letter-spacing: 0.04em;
+    }
+
+    .neon-text {
+      text-shadow: 0 0 12px rgba(0, 240, 255, 0.8), 0 0 28px rgba(255, 0, 170, 0.5);
+    }
+
+    .glass-panel {
+      background: rgba(15, 10, 38, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .btn-glow {
+      background: linear-gradient(135deg, #00e5ff 0%, #0077ff 50%, #d500f9 100%);
+      box-shadow: 0 8px 25px rgba(0, 180, 255, 0.45);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-glow:hover {
+      filter: brightness(1.1);
+      box-shadow: 0 10px 32px rgba(213, 0, 249, 0.6);
+      transform: translateY(-2px);
+    }
+
+    .btn-glow:active {
+      transform: translateY(1px) scale(0.97);
+    }
+  </style>
+</head>
+<body class="relative w-full h-full overflow-hidden text-white">
+
+  <!-- 게임 캔버스 -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 인게임 HUD -->
+  <div id="hud" class="pointer-events-none fixed top-0 left-0 right-0 flex items-start justify-between p-4 sm:p-6 z-10 opacity-0 transition-opacity duration-300">
+    <!-- 점수 & 거리 -->
+    <div class="flex flex-col gap-1">
+      <div class="glass-panel rounded-2xl px-4 py-2 flex items-baseline gap-2">
+        <span class="text-xs font-bold uppercase tracking-widest text-cyan-300">SCORE</span>
+        <span id="scoreDisplay" class="text-2xl sm:text-3xl font-black tabular-nums">0</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="glass-panel rounded-xl px-3 py-1 flex items-center gap-1.5 text-sm font-bold text-amber-300">
+          <span class="inline-block w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-200 shadow-[0_0_8px_#fbbf24]"></span>
+          <span id="coinDisplay" class="tabular-nums">0</span>
+        </div>
+        <div class="glass-panel rounded-xl px-3 py-1 text-xs font-bold text-purple-200 tabular-nums">
+          <span id="distDisplay">0</span>m
+        </div>
+      </div>
+    </div>
+
+    <!-- 우측 상태 (자석 게이지 + 음소거) -->
+    <div class="flex flex-col items-end gap-2">
+      <button id="muteBtn" class="pointer-events-auto glass-panel rounded-full w-11 h-11 flex items-center justify-center text-white hover:bg-white/10 active:scale-95 transition" aria-label="음소거 토글" title="음소거 토글">
+        <svg id="soundOnIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+        </svg>
+        <svg id="soundOffIcon" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"/>
+        </svg>
+      </button>
+
+      <!-- 자석 아이템 활성화 표시 -->
+      <div id="magnetBadge" class="hidden glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 border-cyan-400/50">
+        <span class="text-sm">🧲</span>
+        <div class="w-16 h-2 rounded-full bg-white/15 overflow-hidden">
+          <div id="magnetBar" class="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400 w-full"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 시작 화면 오버레이 -->
+  <div id="startScreen" class="fixed inset-0 z-20 flex flex-col items-center justify-center p-5 bg-[#09061a]/55 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl p-7 sm:p-10 w-full max-w-md flex flex-col items-center text-center gap-6">
+      <div>
+        <div class="text-xs font-bold tracking-[0.35em] text-cyan-300 mb-2">3-LANE ENDLESS RUNNER</div>
+        <h1 class="title-font text-5xl sm:text-6xl font-black tracking-tight neon-text leading-none">
+          RAIL<br/><span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-fuchsia-400">RUNNER</span>
+        </h1>
+      </div>
+
+      <div class="flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 text-amber-300 font-bold text-sm">
+        <span>BEST</span>
+        <span id="startBestScore" class="tabular-nums text-base">0</span>
+      </div>
+
+      <button id="startBtn" class="btn-glow w-full py-4 rounded-2xl text-xl font-black tracking-wider text-white cursor-pointer">
+        START
+      </button>
+
+      <div class="grid grid-cols-3 gap-2 w-full text-[11px] sm:text-xs text-slate-200/90 pt-2 border-t border-white/10">
+        <div class="flex flex-col items-center gap-1">
+          <span class="px-2 py-1 rounded-lg bg-white/10 font-bold">← → / A D</span>
+          <span class="text-slate-400">레인 이동</span>
+        </div>
+        <div class="flex flex-col items-center gap-1">
+          <span class="px-2 py-1 rounded-lg bg-white/10 font-bold">↑ / W / Space</span>
+          <span class="text-slate-400">점프</span>
+        </div>
+        <div class="flex flex-col items-center gap-1">
+          <span class="px-2 py-1 rounded-lg bg-white/10 font-bold">↓ / S</span>
+          <span class="text-slate-400">슬라이드</span>
+        </div>
+      </div>
+      <div class="text-[11px] text-cyan-200/70 -mt-3">모바일에서는 화면을 상/하/좌/우로 스와이프하세요</div>
+    </div>
+  </div>
+
+  <!-- 게임 오버 화면 오버레이 -->
+  <div id="gameOverScreen" class="hidden fixed inset-0 z-20 flex flex-col items-center justify-center p-5 bg-[#09061a]/65 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl p-7 sm:p-9 w-full max-w-sm flex flex-col items-center text-center gap-5">
+      <div>
+        <div class="text-xs font-bold tracking-[0.3em] text-rose-400 mb-1">CRASHED!</div>
+        <h2 class="title-font text-4xl font-black text-white">GAME OVER</h2>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 w-full">
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3 flex flex-col items-center">
+          <span class="text-[11px] text-cyan-300 font-bold tracking-wider">SCORE</span>
+          <span id="finalScore" class="text-2xl font-black tabular-nums mt-0.5">0</span>
+        </div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-3 flex flex-col items-center">
+          <span class="text-[11px] text-fuchsia-300 font-bold tracking-wider">BEST</span>
+          <span id="finalBestScore" class="text-2xl font-black tabular-nums mt-0.5">0</span>
+        </div>
+      </div>
+
+      <div class="w-full rounded-2xl bg-white/5 border border-white/10 px-4 py-2.5 flex items-center justify-between text-sm font-bold">
+        <span class="text-amber-300 flex items-center gap-1.5">
+          <span class="inline-block w-3 h-3 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-200"></span>
+          모은 코인
+        </span>
+        <span id="finalCoins" class="tabular-nums text-amber-200">0</span>
+      </div>
+
+      <div id="newRecordBadge" class="hidden text-xs font-black tracking-widest text-yellow-300 bg-yellow-400/15 border border-yellow-300/40 px-3 py-1 rounded-full">
+        ★ NEW RECORD ★
+      </div>
+
+      <button id="restartBtn" class="btn-glow w-full py-3.5 rounded-2xl text-lg font-black tracking-wider text-white cursor-pointer">
+        다시 하기
+      </button>
+      <div class="text-[11px] text-slate-400 -mt-2">Space / Enter 키로 즉시 재시작</div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================
+      // DOM 요소 참조
+      // ============================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const hud = document.getElementById('hud');
+      const scoreDisplay = document.getElementById('scoreDisplay');
+      const coinDisplay = document.getElementById('coinDisplay');
+      const distDisplay = document.getElementById('distDisplay');
+      const magnetBadge = document.getElementById('magnetBadge');
+      const magnetBar = document.getElementById('magnetBar');
+
+      const startScreen = document.getElementById('startScreen');
+      const startBestScore = document.getElementById('startBestScore');
+      const startBtn = document.getElementById('startBtn');
+
+      const gameOverScreen = document.getElementById('gameOverScreen');
+      const finalScore = document.getElementById('finalScore');
+      const finalBestScore = document.getElementById('finalBestScore');
+      const finalCoins = document.getElementById('finalCoins');
+      const newRecordBadge = document.getElementById('newRecordBadge');
+      const restartBtn = document.getElementById('restartBtn');
+
+      const muteBtn = document.getElementById('muteBtn');
+      const soundOnIcon = document.getElementById('soundOnIcon');
+      const soundOffIcon = document.getElementById('soundOffIcon');
+
+      // ============================
+      // 사운드 엔진 (Web Audio API)
+      // ============================
+      let audioCtx = null;
+      let isMuted = false;
+
+      function initAudio() {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.12) {
+        if (isMuted || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+        }
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      const SFX = {
+        jump: () => playTone(220, 560, 0.18, 'triangle', 0.14),
+        slide: () => playTone(260, 90, 0.18, 'sine', 0.14),
+        lane: () => playTone(320, 420, 0.06, 'sine', 0.06),
+        coin: () => {
+          playTone(987, 1318, 0.09, 'sine', 0.1);
+          setTimeout(() => playTone(1318, 1760, 0.11, 'sine', 0.08), 35);
+        },
+        magnet: () => {
+          playTone(440, 880, 0.25, 'triangle', 0.12);
+          setTimeout(() => playTone(660, 1180, 0.22, 'sine', 0.1), 80);
+        },
+        crash: () => {
+          playTone(150, 35, 0.42, 'sawtooth', 0.2);
+          playTone(95, 28, 0.35, 'square', 0.12);
+        }
+      };
+
+      muteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        isMuted = !isMuted;
+        soundOnIcon.classList.toggle('hidden', isMuted);
+        soundOffIcon.classList.toggle('hidden', !isMuted);
+      });
+
+      // ============================
+      // 캔버스 크기 및 원근 투영
+      // ============================
+      let W = 0;
+      let H = 0;
+      let dpr = 1;
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      // 2.5D 원근 파라미터
+      const CAM_HEIGHT = 2.6;
+      const MAX_Z = 140; // 소실점 거리
+      const PLAYER_Z = 4.2; // 플레이어가 서 있는 Z 위치
+      const LANE_WIDTH = 2.4;
+
+      function getHorizonY() {
+        return H * 0.34;
+      }
+
+      function getFov() {
+        // 모바일/데스크톱 화면 비율에 맞춘 시야각 스케일
+        return Math.min(W * 0.85, H * 1.15);
+      }
+
+      /**
+       * 월드 좌표 (x, y, z) -> 화면 좌표 (sx, sy, scale)
+       * x: 좌(-)/우(+)  y: 아래(0)/위(+)  z: 카메라 앞 깊이(+)
+       */
+      function project(x, y, z) {
+        const safeZ = Math.max(0.2, z);
+        const fov = getFov();
+        const scale = fov / safeZ;
+        const horizonY = getHorizonY();
+        const sx = W * 0.5 + x * scale;
+        const sy = horizonY + (CAM_HEIGHT - y) * scale;
+        return { x: sx, y: sy, scale };
+      }
+
+      // ============================
+      // 게임 상태 변수
+      // ============================
+      const BEST_KEY = 'rail_runner_best_v1';
+      let bestScore = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0;
+      startBestScore.textContent = bestScore.toLocaleString();
+
+      let gameState = 'menu'; // 'menu' | 'playing' | 'gameover'
+      let score = 0;
+      let coinsCollected = 0;
+      let distance = 0;
+      let speed = 28; // 초당 이동 거리(z)
+      let baseSpeed = 28;
+      const MAX_SPEED = 78;
+
+      let screenShake = 0;
+      let roadScroll = 0;
+      let spawnTimer = 0;
+      let magnetTimer = 0;
+      const MAGNET_DURATION = 8.0;
+
+      // 플레이어 상태
+      const player = {
+        lane: 0,           // -1(좌), 0(중앙), 1(우)
+        x: 0,              // 부드럽게 보간되는 현재 X 좌표
+        y: 0,              // 점프 높이
+        vy: 0,
+        isJumping: false,
+        isSliding: false,
+        slideTimer: 0,
+        runCycle: 0,
+        tilt: 0
+      };
+
+      const GRAVITY = -48;
+      const JUMP_VEL = 17.5;
+      const SLIDE_DURATION = 0.62;
+
+      // 오브젝트 풀
+      let obstacles = [];  // { type: 'train'|'barrier'|'gate', lane, z, length, hit }
+      let coins = [];      // { lane, x, y, z, spin, collected }
+      let powerups = [];   // { type: 'magnet', lane, z, collected }
+      let particles = [];  // { x, y, vx, vy, life, maxLife, color, size }
+      let buildings = [];  // 배경 네온 빌딩
+
+      function initBuildings() {
+        buildings = [];
+        for (let i = 0; i < 24; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          buildings.push({
+            side,
+            z: (i / 24) * MAX_Z,
+            width: 3.5 + Math.random() * 4.5,
+            height: 6 + Math.random() * 14,
+            offset: 6.2 + Math.random() * 3.5,
+            hue: Math.random() > 0.5 ? 190 : 295,
+            windows: Math.floor(2 + Math.random() * 3)
+          });
+        }
+      }
+      initBuildings();
+
+      // ============================
+      // 입력 처리 (키보드 + 터치 스와이프)
+      // ============================
+      function moveLeft() {
+        if (gameState !== 'playing') return;
+        if (player.lane > -1) {
+          player.lane--;
+          player.tilt = -0.35;
+          SFX.lane();
+        }
+      }
+
+      function moveRight() {
+        if (gameState !== 'playing') return;
+        if (player.lane < 1) {
+          player.lane++;
+          player.tilt = 0.35;
+          SFX.lane();
+        }
+      }
+
+      function jump() {
+        if (gameState !== 'playing') return;
+        if (player.isSliding) {
+          player.isSliding = false;
+          player.slideTimer = 0;
+        }
+        if (!player.isJumping) {
+          player.isJumping = true;
+          player.vy = JUMP_VEL;
+          SFX.jump();
+          spawnBurst(W * 0.5 + player.x * (getFov() / PLAYER_Z), getHorizonY() + CAM_HEIGHT * (getFov() / PLAYER_Z), '#00e5ff', 8);
+        }
+      }
+
+      function slide() {
+        if (gameState !== 'playing') return;
+        if (player.isJumping) {
+          // 공중에서 빠르게 내려찍기(Fast Fall)
+          player.vy = Math.min(player.vy, -32);
+        }
+        player.isSliding = true;
+        player.slideTimer = SLIDE_DURATION;
+        SFX.slide();
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', ' '].includes(e.key)) {
+          e.preventDefault();
+        }
+        if (gameState === 'menu' && (e.key === ' ' || e.key === 'Enter')) {
+          startGame();
+          return;
+        }
+        if (gameState === 'gameover' && (e.key === ' ' || e.key === 'Enter')) {
+          startGame();
+          return;
+        }
+        if (gameState !== 'playing') return;
+
+        switch (e.key.toLowerCase()) {
+          case 'arrowleft':
+          case 'a':
+            moveLeft();
+            break;
+          case 'arrowright':
+          case 'd':
+            moveRight();
+            break;
+          case 'arrowup':
+          case 'w':
+          case ' ':
+            jump();
+            break;
+          case 'arrowdown':
+          case 's':
+            slide();
+            break;
+        }
+      });
+
+      // 터치 & 마우스 스와이프
+      let touchStartX = null;
+      let touchStartY = null;
+      const SWIPE_THRESHOLD = 28;
+
+      function onPointerStart(x, y) {
+        if (gameState !== 'playing') return;
+        touchStartX = x;
+        touchStartY = y;
+      }
+
+      function onPointerEnd(x, y) {
+        if (gameState !== 'playing' || touchStartX === null || touchStartY === null) return;
+        const dx = x - touchStartX;
+        const dy = y - touchStartY;
+        const absX = Math.abs(dx);
+        const absY = Math.abs(dy);
+
+        if (Math.max(absX, absY) >= SWIPE_THRESHOLD) {
+          if (absX > absY) {
+            if (dx > 0) moveRight();
+            else moveLeft();
+          } else {
+            if (dy > 0) slide();
+            else jump();
+          }
+        }
+        touchStartX = null;
+        touchStartY = null;
+      }
+
+      window.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          onPointerStart(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchend', (e) => {
+        if (e.changedTouches.length > 0) {
+          onPointerEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('mousedown', (e) => {
+        if (e.target === canvas) onPointerStart(e.clientX, e.clientY);
+      });
+      window.addEventListener('mouseup', (e) => {
+        onPointerEnd(e.clientX, e.clientY);
+      });
+
+      // ============================
+      // 게임 시작 / 종료
+      // ============================
+      function resetGame() {
+        score = 0;
+        coinsCollected = 0;
+        distance = 0;
+        speed = baseSpeed;
+        screenShake = 0;
+        magnetTimer = 0;
+        spawnTimer = 0.6;
+
+        player.lane = 0;
+        player.x = 0;
+        player.y = 0;
+        player.vy = 0;
+        player.isJumping = false;
+        player.isSliding = false;
+        player.slideTimer = 0;
+        player.runCycle = 0;
+        player.tilt = 0;
+
+        obstacles = [];
+        coins = [];
+        powerups = [];
+        particles = [];
+        magnetBadge.classList.add('hidden');
+      }
+
+      function startGame() {
+        initAudio();
+        resetGame();
+        gameState = 'playing';
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        hud.classList.remove('opacity-0');
+        updateHUD();
+      }
+
+      function triggerGameOver() {
+        if (gameState === 'gameover') return;
+        gameState = 'gameover';
+        screenShake = 18;
+        SFX.crash();
+
+        // 충돌 파티클
+        const pProj = project(player.x, player.y + 0.9, PLAYER_Z);
+        spawnBurst(pProj.x, pProj.y, '#ff2e63', 28);
+        spawnBurst(pProj.x, pProj.y, '#ffd700', 16);
+
+        const intScore = Math.floor(score);
+        const isNewRecord = intScore > bestScore;
+        if (isNewRecord) {
+          bestScore = intScore;
+          localStorage.setItem(BEST_KEY, String(bestScore));
+          startBestScore.textContent = bestScore.toLocaleString();
+        }
+
+        finalScore.textContent = intScore.toLocaleString();
+        finalBestScore.textContent = bestScore.toLocaleString();
+        finalCoins.textContent = coinsCollected.toLocaleString();
+        newRecordBadge.classList.toggle('hidden', !isNewRecord);
+
+        hud.classList.add('opacity-0');
+        setTimeout(() => {
+          if (gameState === 'gameover') {
+            gameOverScreen.classList.remove('hidden');
+          }
+        }, 380);
+      }
+
+      startBtn.addEventListener('click', startGame);
+      restartBtn.addEventListener('click', startGame);
+
+      // ============================
+      // 스폰 로직 (장애물 / 코인 / 자석)
+      // ============================
+      function spawnPattern() {
+        const lanes = [-1, 0, 1];
+        const shuffle = (arr) => arr.sort(() => Math.random() - 0.5);
+        const startZ = MAX_Z;
+
+        // 패턴 선택
+        const roll = Math.random();
+
+        if (roll < 0.36) {
+          // 1~2개 레인에 기차 배치
+          const chosen = shuffle([...lanes]);
+          const trainCount = Math.random() < 0.45 ? 2 : 1;
+          for (let i = 0; i < trainCount; i++) {
+            obstacles.push({
+              type: 'train',
+              lane: chosen[i],
+              z: startZ + i * 2,
+              length: 14 + Math.random() * 6,
+              color: Math.random() > 0.5 ? '#ff2a85' : '#00d2ff',
+              hit: false
+            });
+          }
+          // 안전한 레인에 연속 코인 배치
+          const safeLane = chosen[trainCount];
+          spawnCoinLine(safeLane, startZ - 4, 6, 3.2, 0.7);
+        } else if (roll < 0.68) {
+          // 낮은 바리케이드 (점프 유도) + 코인 아치
+          const chosen = shuffle([...lanes]);
+          const count = Math.random() < 0.5 ? 2 : 1;
+          for (let i = 0; i < count; i++) {
+            obstacles.push({
+              type: 'barrier',
+              lane: chosen[i],
+              z: startZ,
+              length: 1.5,
+              hit: false
+            });
+          }
+          spawnCoinArc(chosen[0], startZ - 4, 5);
+        } else {
+          // 높은 표지판/게이트 (슬라이드 유도)
+          const lane = lanes[Math.floor(Math.random() * 3)];
+          obstacles.push({
+            type: 'gate',
+            lane,
+            z: startZ,
+            length: 1.8,
+            hit: false
+          });
+          // 게이트 아래 코인 배치
+          spawnCoinLine(lane, startZ - 3, 4, 2.8, 0.45);
+          // 옆 레인에 장애물 추가 (긴장감)
+          if (Math.random() < 0.6) {
+            const other = lanes.filter((l) => l !== lane)[Math.floor(Math.random() * 2)];
+            obstacles.push({
+              type: 'barrier',
+              lane: other,
+              z: startZ + 1,
+              length: 1.5,
+              hit: false
+            });
+          }
+        }
+
+        // 14% 확률로 자석 아이템 스폰
+        if (Math.random() < 0.14 && magnetTimer <= 0) {
+          const mLane = lanes[Math.floor(Math.random() * 3)];
+          powerups.push({
+            type: 'magnet',
+            lane: mLane,
+            z: startZ - 10,
+            collected: false
+          });
+        }
+      }
+
+      function spawnCoinLine(lane, zStart, count, spacing, yHeight) {
+        for (let i = 0; i < count; i++) {
+          coins.push({
+            lane,
+            x: lane * LANE_WIDTH,
+            y: yHeight,
+            z: zStart + i * spacing,
+            spin: i * 0.5,
+            collected: false
+          });
+        }
+      }
+
+      function spawnCoinArc(lane, zStart, count) {
+        for (let i = 0; i < count; i++) {
+          const t = i / (count - 1);
+          const yHeight = 0.7 + Math.sin(t * Math.PI) * 2.1;
+          coins.push({
+            lane,
+            x: lane * LANE_WIDTH,
+            y: yHeight,
+            z: zStart + i * 2.5,
+            spin: i * 0.4,
+            collected: false
+          });
+        }
+      }
+
+      // ============================
+      // 파티클 효과
+      // ============================
+      function spawnBurst(sx, sy, color, count = 10) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 80 + Math.random() * 220;
+          particles.push({
+            x: sx,
+            y: sy,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 40,
+            life: 0.45 + Math.random() * 0.25,
+            maxLife: 0.65,
+            color,
+            size: 3 + Math.random() * 4
+          });
+        }
+      }
+
+      // ============================
+      // 업데이트 루프
+      // ============================
+      function updateHUD() {
+        scoreDisplay.textContent = Math.floor(score).toLocaleString();
+        coinDisplay.textContent = coinsCollected.toLocaleString();
+        distDisplay.textContent = Math.floor(distance).toLocaleString();
+
+        if (magnetTimer > 0) {
+          magnetBadge.classList.remove('hidden');
+          magnetBar.style.width = `${Math.max(0, (magnetTimer / MAGNET_DURATION) * 100)}%`;
+        } else {
+          magnetBadge.classList.add('hidden');
+        }
+      }
+
+      function update(dt) {
+        // 배경 빌딩 스크롤 (메뉴 화면에서도 잔잔하게 움직임)
+        const ambientSpeed = gameState === 'playing' ? speed : (gameState === 'menu' ? 14 : 0);
+        roadScroll = (roadScroll + ambientSpeed * dt) % 1000;
+
+        for (const b of buildings) {
+          b.z -= ambientSpeed * dt;
+          if (b.z < 1) {
+            b.z += MAX_Z;
+            b.height = 6 + Math.random() * 14;
+            b.hue = Math.random() > 0.5 ? 190 : 295;
+          }
+        }
+
+        // 화면 흔들림 감쇠
+        if (screenShake > 0) {
+          screenShake = Math.max(0, screenShake - dt * 45);
+        }
+
+        // 파티클 업데이트
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 420 * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        if (gameState !== 'playing') return;
+
+        // 속도 점점 증가
+        speed = Math.min(MAX_SPEED, speed + dt * 0.72);
+        distance += speed * dt * 0.45;
+        score += speed * dt * 0.65;
+
+        // 자석 타이머
+        if (magnetTimer > 0) {
+          magnetTimer = Math.max(0, magnetTimer - dt);
+        }
+
+        // 플레이어 레인 보간
+        const targetX = player.lane * LANE_WIDTH;
+        player.x += (targetX - player.x) * Math.min(1, dt * 16);
+        player.tilt += (0 - player.tilt) * Math.min(1, dt * 10);
+
+        // 점프 물리
+        if (player.isJumping) {
+          player.vy += GRAVITY * dt;
+          player.y += player.vy * dt;
+          if (player.y <= 0) {
+            player.y = 0;
+            player.vy = 0;
+            player.isJumping = false;
+          }
+        }
+
+        // 슬라이드 타이머
+        if (player.isSliding) {
+          player.slideTimer -= dt;
+          if (player.slideTimer <= 0) {
+            player.isSliding = false;
+          }
+        }
+
+        player.runCycle += dt * (speed * 0.42);
+
+        // 스폰 타이머
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnPattern();
+          const minInterval = 0.62;
+          const speedFactor = (speed - baseSpeed) / (MAX_SPEED - baseSpeed);
+          spawnTimer = Math.max(minInterval, 1.38 - speedFactor * 0.72);
+        }
+
+        // 장애물 이동 & 충돌 판정
+        const playerHalfW = 0.52;
+        const playerTop = player.y + (player.isSliding ? 0.85 : 1.9);
+        const playerBottom = player.y;
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const ob = obstacles[i];
+          ob.z -= speed * dt;
+
+          const zFront = ob.z;
+          const zBack = ob.z + ob.length;
+
+          // Z 충돌 범위
+          if (!ob.hit && zFront < PLAYER_Z + 0.55 && zBack > PLAYER_Z - 0.55) {
+            const obX = ob.lane * LANE_WIDTH;
+            const dx = Math.abs(player.x - obX);
+
+            if (dx < 0.85 + playerHalfW * 0.5) {
+              if (ob.type === 'train') {
+                // 기차는 점프로도 넘기 힘듦 (옆으로 피해야 함)
+                if (playerBottom < 2.3) {
+                  ob.hit = true;
+                  triggerGameOver();
+                  return;
+                }
+              } else if (ob.type === 'barrier') {
+                // 낮은 바리케이드: 점프로 회피
+                if (playerBottom < 1.15) {
+                  ob.hit = true;
+                  triggerGameOver();
+                  return;
+                }
+              } else if (ob.type === 'gate') {
+                // 높은 게이트: 슬라이딩으로 통과
+                if (playerTop > 1.1) {
+                  ob.hit = true;
+                  triggerGameOver();
+                  return;
+                }
+              }
+            }
+          }
+
+          if (zBack < 0.5) {
+            obstacles.splice(i, 1);
+          }
+        }
+
+        // 코인 이동 & 자석 흡수 & 획득
+        for (let i = coins.length - 1; i >= 0; i--) {
+          const c = coins[i];
+          c.z -= speed * dt;
+          c.spin += dt * 5;
+
+          // 자석 활성화 시 코인이 플레이어에게 끌려옴
+          if (magnetTimer > 0 && c.z > PLAYER_Z - 1 && c.z < PLAYER_Z + 22) {
+            c.x += (player.x - c.x) * Math.min(1, dt * 14);
+            c.y += (player.y + 0.9 - c.y) * Math.min(1, dt * 14);
+          }
+
+          const distZ = Math.abs(c.z - PLAYER_Z);
+          const distX = Math.abs(c.x - player.x);
+          const distY = Math.abs(c.y - (player.y + 0.85));
+
+          if (!c.collected && distZ < 1.35 && distX < 1.1 && distY < 1.35) {
+            c.collected = true;
+            coinsCollected++;
+            score += 25;
+            SFX.coin();
+            const p = project(c.x, c.y, c.z);
+            spawnBurst(p.x, p.y, '#ffd700', 7);
+          }
+
+          if (c.collected || c.z < 0.5) {
+            coins.splice(i, 1);
+          }
+        }
+
+        // 자석 아이템
+        for (let i = powerups.length - 1; i >= 0; i--) {
+          const pw = powerups[i];
+          pw.z -= speed * dt;
+
+          const distZ = Math.abs(pw.z - PLAYER_Z);
+          const distX = Math.abs(pw.lane * LANE_WIDTH - player.x);
+
+          if (!pw.collected && distZ < 1.4 && distX < 1.15) {
+            pw.collected = true;
+            magnetTimer = MAGNET_DURATION;
+            score += 100;
+            SFX.magnet();
+            const p = project(pw.lane * LANE_WIDTH, 1.0, pw.z);
+            spawnBurst(p.x, p.y, '#00e5ff', 14);
+          }
+
+          if (pw.collected || pw.z < 0.5) {
+            powerups.splice(i, 1);
+          }
+        }
+
+        updateHUD();
+      }
+
+      // ============================
+      // 렌더링
+      // ============================
+      function drawBackground() {
+        const horizonY = getHorizonY();
+
+        // 하늘 그라데이션 (사이버펑크 석양/야경)
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+        skyGrad.addColorStop(0, '#070416');
+        skyGrad.addColorStop(0.55, '#1d0d42');
+        skyGrad.addColorStop(1, '#581c5f');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, W, horizonY + 2);
+
+        // 지평선 네온 선
+        const sunX = W * 0.5;
+        const sunR = Math.min(W, H) * 0.14;
+        const sunGrad = ctx.createLinearGradient(sunX, horizonY - sunR, sunX, horizonY + 10);
+        sunGrad.addColorStop(0, '#ffe066');
+        sunGrad.addColorStop(0.55, '#ff4d94');
+        sunGrad.addColorStop(1, 'rgba(255, 45, 133, 0)');
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.arc(sunX, horizonY - sunR * 0.15, sunR, Math.PI, 0, false);
+        ctx.fill();
+
+        // 땅(바닥) 그라데이션
+        const groundGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+        groundGrad.addColorStop(0, '#140b2e');
+        groundGrad.addColorStop(0.4, '#0c0820');
+        groundGrad.addColorStop(1, '#060410');
+        ctx.fillStyle = groundGrad;
+        ctx.fillRect(0, horizonY, W, H - horizonY);
+
+        // 원근 네온 빌딩 (먼 것부터)
+        const sortedB = [...buildings].sort((a, b) => b.z - a.z);
+        for (const b of sortedB) {
+          const xWorld = b.side * b.offset;
+          const base = project(xWorld, 0, b.z);
+          const top = project(xWorld, b.height, b.z);
+          const wPx = b.width * base.scale;
+          const hPx = base.y - top.y;
+          const alpha = Math.min(1, Math.max(0.15, 1 - b.z / MAX_Z));
+
+          ctx.fillStyle = `rgba(18, 12, 42, ${alpha})`;
+          ctx.fillRect(base.x - wPx * 0.5, top.y, wPx, hPx);
+
+          ctx.strokeStyle = `hsla(${b.hue}, 100%, 60%, ${alpha * 0.45})`;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(base.x - wPx * 0.5, top.y, wPx, hPx);
+        }
+      }
+
+      function drawTrack() {
+        const zNear = 1.0;
+        const zFar = MAX_Z;
+        const halfTrack = LANE_WIDTH * 1.65;
+
+        const bl = project(-halfTrack, 0, zNear);
+        const br = project(halfTrack, 0, zNear);
+        const tl = project(-halfTrack, 0, zFar);
+        const tr = project(halfTrack, 0, zFar);
+
+        // 트랙 바닥
+        ctx.fillStyle = '#15122b';
+        ctx.beginPath();
+        ctx.moveTo(bl.x, bl.y);
+        ctx.lineTo(br.x, br.y);
+        ctx.lineTo(tr.x, tr.y);
+        ctx.lineTo(tl.x, tl.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // 트랙 외곽 네온 라인
+        ctx.strokeStyle = '#00e5ff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(bl.x, bl.y);
+        ctx.lineTo(tl.x, tl.y);
+        ctx.moveTo(br.x, br.y);
+        ctx.lineTo(tr.x, tr.y);
+        ctx.stroke();
+
+        // 침목 (가로로 지나가는 선로 나무)
+        const tieSpacing = 2.6;
+        const offset = roadScroll % tieSpacing;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        for (let z = zNear + (tieSpacing - offset); z < zFar; z += tieSpacing) {
+          const pL = project(-halfTrack * 0.92, 0, z);
+          const pR = project(halfTrack * 0.92, 0, z);
+          ctx.lineWidth = Math.max(1, 0.18 * pL.scale);
+          ctx.beginPath();
+          ctx.moveTo(pL.x, pL.y);
+          ctx.lineTo(pR.x, pR.y);
+          ctx.stroke();
+        }
+
+        // 3개의 레인 선로(레일 2줄씩)
+        for (const lane of [-1, 0, 1]) {
+          const cx = lane * LANE_WIDTH;
+          for (const railOff of [-0.55, 0.55]) {
+            const pN = project(cx + railOff, 0, zNear);
+            const pF = project(cx + railOff, 0, zFar);
+            ctx.strokeStyle = 'rgba(200, 220, 255, 0.48)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(pN.x, pN.y);
+            ctx.lineTo(pF.x, pF.y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      function drawObstacle(ob) {
+        const cx = ob.lane * LANE_WIDTH;
+        const halfW = 0.95;
+
+        if (ob.type === 'train') {
+          const zF = Math.max(1.0, ob.z);
+          const zB = Math.max(1.2, ob.z + ob.length);
+          if (zF > MAX_Z) return;
+
+          const h = 2.65;
+          // 앞면 & 윗면 & 옆면
+          const fl = project(cx - halfW, 0, zF);
+          const fr = project(cx + halfW, 0, zF);
+          const ftl = project(cx - halfW, h, zF);
+          const ftr = project(cx + halfW, h, zF);
+          const btl = project(cx - halfW, h, zB);
+          const btr = project(cx + halfW, h, zB);
+
+          // 윗면(지붕)
+          ctx.fillStyle = '#241b44';
+          ctx.beginPath();
+          ctx.moveTo(ftl.x, ftl.y);
+          ctx.lineTo(ftr.x, ftr.y);
+          ctx.lineTo(btr.x, btr.y);
+          ctx.lineTo(btl.x, btl.y);
+          ctx.closePath();
+          ctx.fill();
+
+          // 옆면 보강
+          if (ob.lane < 0) {
+            const br = project(cx + halfW, 0, zB);
+            ctx.fillStyle = '#181130';
+            ctx.beginPath();
+            ctx.moveTo(fr.x, fr.y);
+            ctx.lineTo(ftr.x, ftr.y);
+            ctx.lineTo(btr.x, btr.y);
+            ctx.lineTo(br.x, br.y);
+            ctx.closePath();
+            ctx.fill();
+          } else if (ob.lane > 0) {
+            const bl = project(cx - halfW, 0, zB);
+            ctx.fillStyle = '#181130';
+            ctx.beginPath();
+            ctx.moveTo(fl.x, fl.y);
+            ctx.lineTo(ftl.x, ftl.y);
+            ctx.lineTo(btl.x, btl.y);
+            ctx.lineTo(bl.x, bl.y);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // 기차 앞면 본체
+          const bodyGrad = ctx.createLinearGradient(0, ftl.y, 0, fl.y);
+          bodyGrad.addColorStop(0, ob.color);
+          bodyGrad.addColorStop(1, '#1a0b2e');
+          ctx.fillStyle = bodyGrad;
+          ctx.beginPath();
+          ctx.moveTo(fl.x, fl.y);
+          ctx.lineTo(fr.x, fr.y);
+          ctx.lineTo(ftr.x, ftr.y);
+          ctx.lineTo(ftl.x, ftl.y);
+          ctx.closePath();
+          ctx.fill();
+
+          // 앞유리
+          const wPx = fr.x - fl.x;
+          const hPx = fl.y - ftl.y;
+          ctx.fillStyle = 'rgba(180, 245, 255, 0.8)';
+          ctx.fillRect(ftl.x + wPx * 0.14, ftl.y + hPx * 0.16, wPx * 0.72, hPx * 0.34);
+
+          // 헤드라이트 2개
+          ctx.fillStyle = '#fff9c4';
+          const lightR = Math.max(2, wPx * 0.09);
+          ctx.beginPath();
+          ctx.arc(fl.x + wPx * 0.24, fl.y - hPx * 0.2, lightR, 0, Math.PI * 2);
+          ctx.arc(fl.x + wPx * 0.76, fl.y - hPx * 0.2, lightR, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (ob.type === 'barrier') {
+          if (ob.z < 1.0 || ob.z > MAX_Z) return;
+          const h = 1.05;
+          const fl = project(cx - halfW * 0.95, 0, ob.z);
+          const fr = project(cx + halfW * 0.95, 0, ob.z);
+          const ftl = project(cx - halfW * 0.95, h, ob.z);
+          const ftr = project(cx + halfW * 0.95, h, ob.z);
+
+          // 기둥
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = Math.max(2, (fr.x - fl.x) * 0.06);
+          ctx.beginPath();
+          ctx.moveTo(fl.x + (fr.x - fl.x) * 0.12, fl.y);
+          ctx.lineTo(ftl.x + (ftr.x - ftl.x) * 0.12, ftl.y);
+          ctx.moveTo(fr.x - (fr.x - fl.x) * 0.12, fr.y);
+          ctx.lineTo(ftr.x - (ftr.x - fl.x) * 0.12, ftr.y);
+          ctx.stroke();
+
+          // 경고 바 (줄무늬)
+          const barW = fr.x - fl.x;
+          const barH = (fl.y - ftl.y) * 0.52;
+          ctx.fillStyle = '#ff9800';
+          ctx.fillRect(ftl.x, ftl.y, barW, barH);
+          ctx.fillStyle = '#111827';
+          ctx.fillRect(ftl.x + barW * 0.2, ftl.y, barW * 0.18, barH);
+          ctx.fillRect(ftl.x + barW * 0.62, ftl.y, barW * 0.18, barH);
+
+        } else if (ob.type === 'gate') {
+          if (ob.z < 1.0 || ob.z > MAX_Z) return;
+          const lowY = 1.25;
+          const topY = 2.85;
+          const fl = project(cx - halfW, 0, ob.z);
+          const fr = project(cx + halfW, 0, ob.z);
+          const bl = project(cx - halfW, lowY, ob.z);
+          const br = project(cx + halfW, lowY, ob.z);
+          const tl = project(cx - halfW, topY, ob.z);
+          const tr = project(cx + halfW, topY, ob.z);
+
+          // 양쪽 다리
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = Math.max(2, (fr.x - fl.x) * 0.06);
+          ctx.beginPath();
+          ctx.moveTo(fl.x, fl.y);
+          ctx.lineTo(tl.x, tl.y);
+          ctx.moveTo(fr.x, fr.y);
+          ctx.lineTo(tr.x, tr.y);
+          ctx.stroke();
+
+          // 상단 간판 (슬라이드해서 밑으로 통과!)
+          const gW = br.x - bl.x;
+          const gH = bl.y - tl.y;
+          ctx.fillStyle = '#d500f9';
+          ctx.fillRect(tl.x, tl.y, gW, gH);
+          ctx.strokeStyle = '#00e5ff';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(tl.x, tl.y, gW, gH);
+
+          // 아래 화살표 표시
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.moveTo(tl.x + gW * 0.5, tl.y + gH * 0.78);
+          ctx.lineTo(tl.x + gW * 0.34, tl.y + gH * 0.35);
+          ctx.lineTo(tl.x + gW * 0.66, tl.y + gH * 0.35);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      function drawCoin(c) {
+        if (c.z < 1.0 || c.z > MAX_Z) return;
+        const p = project(c.x, c.y, c.z);
+        const r = Math.max(3, 0.42 * p.scale);
+        const squish = Math.max(0.25, Math.abs(Math.cos(c.spin)));
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(squish, 1);
+
+        const grad = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r);
+        grad.addColorStop(0, '#fff7ae');
+        grad.addColorStop(0.6, '#fbbf24');
+        grad.addColorStop(1, '#d97706');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = Math.max(1, r * 0.15);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawPowerup(pw) {
+        if (pw.z < 1.0 || pw.z > MAX_Z) return;
+        const bob = Math.sin(performance.now() * 0.008) * 0.22;
+        const p = project(pw.lane * LANE_WIDTH, 1.05 + bob, pw.z);
+        const r = Math.max(5, 0.52 * p.scale);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        // 네온 아우라
+        ctx.fillStyle = 'rgba(0, 229, 255, 0.28)';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        // U자 자석
+        ctx.strokeStyle = '#ff2a85';
+        ctx.lineWidth = r * 0.42;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.65, Math.PI, 0, false);
+        ctx.lineTo(r * 0.65, r * 0.55);
+        ctx.moveTo(-r * 0.65, 0);
+        ctx.lineTo(-r * 0.65, r * 0.55);
+        ctx.stroke();
+
+        // 자석 끝 흰색 팁
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-r * 0.86, r * 0.36, r * 0.42, r * 0.32);
+        ctx.fillRect(r * 0.44, r * 0.36, r * 0.42, r * 0.32);
+        ctx.restore();
+      }
+
+      function drawPlayer() {
+        const groundP = project(player.x, 0, PLAYER_Z);
+        const p = project(player.x, player.y, PLAYER_Z);
+        const scale = p.scale;
+
+        // 그림자
+        const shadowScale = Math.max(0.35, 1 - player.y * 0.2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(groundP.x, groundP.y + 4, 0.62 * groundP.scale * shadowScale, 0.2 * groundP.scale * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(player.tilt);
+
+        const bodyH = (player.isSliding ? 0.82 : 1.72) * scale;
+        const bodyW = 0.72 * scale;
+        const legSwing = player.isJumping ? 0.2 : Math.sin(player.runCycle) * 0.28;
+
+        // 자석 보호막 이펙트
+        if (magnetTimer > 0) {
+          ctx.strokeStyle = 'rgba(0, 229, 255, 0.65)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, -bodyH * 0.55, bodyW * 1.15, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        if (player.isSliding) {
+          // 슬라이딩/구르기 포즈
+          ctx.fillStyle = '#00e5ff';
+          ctx.beginPath();
+          ctx.roundRect(-bodyW * 0.65, -bodyH * 0.9, bodyW * 1.3, bodyH * 0.85, bodyW * 0.35);
+          ctx.fill();
+
+          // 머리
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, -bodyH * 0.98, bodyW * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // 다리
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = bodyW * 0.28;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-bodyW * 0.22, -bodyH * 0.38);
+          ctx.lineTo(-bodyW * 0.26, -Math.max(0, legSwing * bodyH * 0.35));
+          ctx.moveTo(bodyW * 0.22, -bodyH * 0.38);
+          ctx.lineTo(bodyW * 0.26, -Math.max(0, -legSwing * bodyH * 0.35));
+          ctx.stroke();
+
+          // 상체 (네온 자켓)
+          const jacketGrad = ctx.createLinearGradient(-bodyW * 0.5, -bodyH * 0.85, bodyW * 0.5, -bodyH * 0.35);
+          jacketGrad.addColorStop(0, '#00e5ff');
+          jacketGrad.addColorStop(1, '#2979ff');
+          ctx.fillStyle = jacketGrad;
+          ctx.beginPath();
+          ctx.roundRect(-bodyW * 0.48, -bodyH * 0.82, bodyW * 0.96, bodyH * 0.52, bodyW * 0.2);
+          ctx.fill();
+
+          // 등판 백팩
+          ctx.fillStyle = '#ff2a85';
+          ctx.beginPath();
+          ctx.roundRect(-bodyW * 0.32, -bodyH * 0.78, bodyW * 0.64, bodyH * 0.36, bodyW * 0.12);
+          ctx.fill();
+
+          // 머리 (캡 모자)
+          ctx.fillStyle = '#fef3c7';
+          ctx.beginPath();
+          ctx.arc(0, -bodyH * 0.98, bodyW * 0.31, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(0, -bodyH * 1.02, bodyW * 0.33, Math.PI, 0, false);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawParticles() {
+        for (const p of particles) {
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function render() {
+        ctx.save();
+        if (screenShake > 0) {
+          const sx = (Math.random() - 0.5) * screenShake;
+          const sy = (Math.random() - 0.5) * screenShake;
+          ctx.translate(sx, sy);
+        }
+
+        drawBackground();
+        drawTrack();
+
+        // 깊이순 정렬 (먼 것 -> 가까운 것)
+        const renderList = [];
+        for (const ob of obstacles) renderList.push({ z: ob.z, kind: 'ob', data: ob });
+        for (const c of coins) renderList.push({ z: c.z, kind: 'coin', data: c });
+        for (const pw of powerups) renderList.push({ z: pw.z, kind: 'pw', data: pw });
+        renderList.sort((a, b) => b.z - a.z);
+
+        let playerDrawn = false;
+        for (const item of renderList) {
+          if (!playerDrawn && item.z < PLAYER_Z) {
+            drawPlayer();
+            playerDrawn = true;
+          }
+          if (item.kind === 'ob') drawObstacle(item.data);
+          else if (item.kind === 'coin') drawCoin(item.data);
+          else if (item.kind === 'pw') drawPowerup(item.data);
+        }
+        if (!playerDrawn) drawPlayer();
+
+        drawParticles();
+        ctx.restore();
+      }
+
+      // ============================
+      // 메인 루프
+      // ============================
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
