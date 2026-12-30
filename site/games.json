@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T02:54:20.628Z",
+  "updatedAt": "2026-12-30T02:58:35.012Z",
   "games": [
     {
       "id": "1210",
@@ -43,15 +43,15 @@
     {
       "id": "1403",
       "studentNo": "1403",
-      "name": "김수보보",
-      "title": "발로란트 웹 (VALORANT WEB)",
+      "name": "김수보보보",
+      "title": "냥코대전쟁 (Nyanko Battle)",
       "file": "1403.html",
-      "driveId": "1l4OHcyxov_h2xtyaILVwb0QrDB9W1UIm",
-      "sourceName": "1403 김수보보.html",
-      "hash": "df3fbc64a3c9f109",
-      "size": 52606,
+      "driveId": "10zwHFdRDWYphQlr8pCFciCrIqISBmLQ4",
+      "sourceName": "1403김수보보보.html",
+      "hash": "6c24c735c311551f",
+      "size": 44692,
       "addedAt": "2026-12-30T02:44:21.800Z",
-      "updatedAt": "2026-12-30T02:51:28.931Z"
+      "updatedAt": "2026-12-30T02:58:35.012Z"
     },
     {
       "id": "1404",
