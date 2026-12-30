@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>펄스 푸시 (Pulse Push)</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 폰트 로드 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: #070b18;
+            color: #f8fafc;
+            font-family: 'Noto Sans KR', sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 2인 대전 상단 플레이어 180도 회전 */
+        .rotate-180-ui {
+            transform: rotate(180deg);
+        }
+
+        /* 네온 텍스트 글로우 */
+        .neon-cyan {
+            text-shadow: 0 0 12px rgba(34, 211, 238, 0.75), 0 0 28px rgba(34, 211, 238, 0.35);
+        }
+        .neon-coral {
+            text-shadow: 0 0 12px rgba(251, 113, 133, 0.75), 0 0 28px rgba(251, 113, 133, 0.35);
+        }
+        .neon-amber {
+            text-shadow: 0 0 12px rgba(251, 191, 36, 0.8), 0 0 26px rgba(251, 191, 36, 0.4);
+        }
+
+        /* 버튼 스타일 */
+        .btn-mode {
+            transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-mode:hover {
+            transform: translateY(-2px) scale(1.02);
+        }
+        .btn-mode:active {
+            transform: translateY(1px) scale(0.97);
+        }
+
+        /* 오버레이 등장 애니메이션 */
+        @keyframes overlayPop {
+            from { opacity: 0; transform: scale(0.94); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .overlay-animate {
+            animation: overlayPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* 승리 라운드 점 글로우 */
+        .dot-p1-win {
+            background-color: #22d3ee;
+            box-shadow: 0 0 10px rgba(34, 211, 238, 0.9);
+            border-color: #67e8f9;
+        }
+        .dot-p2-win {
+            background-color: #fb7185;
+            box-shadow: 0 0 10px rgba(251, 113, 133, 0.9);
+            border-color: #fda4af;
+        }
+    </style>
+</head>
+<body class="relative w-full h-screen overflow-hidden bg-[#070b18]">
+
+    <!-- 게임 캔버스 (전체 화면) -->
+    <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+
+    <!-- 상단 플레이어(P2 / AI) HUD -->
+    <div id="hudP2" class="fixed top-3 left-4 right-14 flex items-center justify-between pointer-events-none z-10 transition-transform duration-300">
+        <div class="flex items-center gap-2.5 bg-slate-950/60 backdrop-blur-md border border-rose-500/30 rounded-full px-3.5 py-1.5">
+            <span id="p2Label" class="text-xs sm:text-sm font-black tracking-wide text-rose-400">AI</span>
+            <div id="p2Dots" class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full border border-rose-400/50 bg-slate-900 transition-all"></span>
+                <span class="w-3 h-3 rounded-full border border-rose-400/50 bg-slate-900 transition-all"></span>
+            </div>
+        </div>
+        <div id="p2Hint" class="text-[11px] font-bold text-rose-300/75 bg-slate-950/45 px-2.5 py-1 rounded-full border border-rose-500/15 hidden sm:block">
+            W / ↑ · 길게 눌러 차징
+        </div>
+    </div>
+
+    <!-- 우측 상단 음소거 & 홈 버튼 -->
+    <div class="fixed top-2.5 right-3 flex items-center gap-1.5 z-30">
+        <button id="muteBtn" class="bg-slate-900/75 hover:bg-slate-800 backdrop-blur-md border border-slate-700/80 rounded-xl p-2 text-slate-200 cursor-pointer transition" title="소리 켜기/끄기" aria-label="소리 켜기/끄기">
+            <svg id="soundOnIcon" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.07 4.93a10 10 0 010 14.14"></path>
+            </svg>
+            <svg id="soundOffIcon" class="w-4 h-4 sm:w-5 sm:h-5 hidden text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 9l6 6"></path>
+            </svg>
+        </button>
+    </div>
+
+    <!-- 하단 플레이어(P1) HUD -->
+    <div id="hudP1" class="fixed bottom-3 left-4 right-4 flex items-center justify-between pointer-events-none z-10">
+        <div class="flex items-center gap-2.5 bg-slate-950/60 backdrop-blur-md border border-cyan-500/30 rounded-full px-3.5 py-1.5">
+            <span class="text-xs sm:text-sm font-black tracking-wide text-cyan-400">P1</span>
+            <div id="p1Dots" class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full border border-cyan-400/50 bg-slate-900 transition-all"></span>
+                <span class="w-3 h-3 rounded-full border border-cyan-400/50 bg-slate-900 transition-all"></span>
+            </div>
+        </div>
+        <div class="text-[11px] font-bold text-cyan-300/75 bg-slate-950/45 px-2.5 py-1 rounded-full border border-cyan-500/15 hidden sm:block">
+            Space / ↓ · 길게 눌러 차징
+        </div>
+    </div>
+
+    <!-- 라운드 카운트다운 / 중앙 배너 -->
+    <div id="bannerOverlay" class="hidden fixed inset-0 flex-col items-center justify-center pointer-events-none z-20">
+        <div id="bannerTopText" class="hidden text-3xl sm:text-5xl font-black mb-8 rotate-180-ui"></div>
+        <div id="bannerCenterText" class="text-4xl sm:text-6xl font-black text-white tracking-tight text-center drop-shadow-2xl"></div>
+        <div id="bannerBottomText" class="hidden text-3xl sm:text-5xl font-black mt-8"></div>
+    </div>
+
+    <!-- 시작 화면 오버레이 -->
+    <div id="startOverlay" class="fixed inset-0 flex flex-col items-center justify-center p-5 text-center bg-[#070b18]/80 backdrop-blur-md z-40 overlay-animate">
+        <div class="mb-2 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-xs font-bold tracking-widest text-slate-300 uppercase">
+            1:1 Neon Tug-of-War
+        </div>
+        <h1 class="text-4xl sm:text-6xl font-black tracking-tight mb-1">
+            <span class="text-cyan-400 neon-cyan">펄스</span>
+            <span class="text-white mx-1">푸시</span>
+        </h1>
+        <p class="text-xs sm:text-sm font-bold text-rose-400/90 tracking-widest mb-7">PULSE PUSH · 3판 2선승제</p>
+
+        <!-- 모드 선택 버튼 -->
+        <div class="w-full max-w-xs flex flex-col gap-3 mb-7">
+            <button id="btnVsAi" class="btn-mode w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 font-black text-lg shadow-lg shadow-cyan-950/60 flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                </svg>
+                vs AI (혼자 하기)
+            </button>
+            <button id="btnVsLocal" class="btn-mode w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 text-white font-black text-lg shadow-lg shadow-rose-950/60 flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                </svg>
+                2인 로컬 대전 (친구와)
+            </button>
+        </div>
+
+        <!-- 조작 안내 카드 -->
+        <div class="w-full max-w-sm bg-slate-900/75 border border-slate-800 rounded-2xl p-4 text-xs text-slate-300 space-y-2 text-left">
+            <div class="flex items-start gap-2">
+                <span class="text-cyan-400 font-black shrink-0">연타</span>
+                <span>내 영역을 터치/클릭하거나 키(P1: Space/↓, P2: W/↑)를 눌러 코어를 밀어내세요.</span>
+            </div>
+            <div class="flex items-start gap-2">
+                <span class="text-teal-300 font-black shrink-0">차징</span>
+                <span><strong>0.6초</strong> 이상 꾹 눌렀다 떼면 강력한 <strong>파워 펄스</strong>가 발동됩니다!</span>
+            </div>
+            <div class="flex items-start gap-2">
+                <span class="text-amber-400 font-black shrink-0">⚡번개</span>
+                <span>중앙의 황금 번개에 코어가 닿으면 역전용 <strong>슈퍼 펄스</strong>가 폭발합니다.</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 매치 종료(최종 승리) 오버레이 -->
+    <div id="matchOverOverlay" class="hidden fixed inset-0 flex-col items-center justify-center p-6 text-center bg-[#070b18]/85 backdrop-blur-md z-40 overlay-animate">
+        <!-- 2인 대전 시 상단 플레이어용 180도 회전 승리/패배 문구 -->
+        <div id="matchTopResult" class="hidden mb-6 rotate-180-ui text-3xl sm:text-4xl font-black"></div>
+
+        <div class="bg-slate-900/90 border border-slate-700/80 rounded-3xl px-8 py-6 max-w-xs w-full shadow-2xl">
+            <div class="text-xs font-bold tracking-widest text-slate-400 uppercase mb-1">Match Finish</div>
+            <h2 id="matchWinnerTitle" class="text-3xl sm:text-4xl font-black mb-2">P1 승리!</h2>
+            <p id="matchScoreText" class="text-sm font-bold text-slate-300 mb-6">2 : 0</p>
+
+            <div class="flex flex-col gap-2.5">
+                <button id="rematchBtn" class="btn-mode w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-400 text-slate-950 font-black text-base cursor-pointer">
+                    리매치 (다시 하기)
+                </button>
+                <button id="homeBtn" class="btn-mode w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm cursor-pointer">
+                    모드 선택으로
+                </button>
+            </div>
+        </div>
+
+        <!-- 2인 대전 시 하단 플레이어용 문구 -->
+        <div id="matchBottomResult" class="hidden mt-6 text-3xl sm:text-4xl font-black"></div>
+    </div>
+
+    <script>
+        /**
+         * 펄스 푸시 (Pulse Push)
+         * - 1:1 다크 네온 아케이드 줄다리기 게임
+         * - corePos: -1.0 (P2/상단 승리) ~ 0.0 (중앙) ~ +1.0 (P1/하단 승리)
+         *   -> 코어가 -1.0에 도달하면 P1(하단)이 밀어낸 것이므로 P1 승리!
+         *   -> 코어가 +1.0에 도달하면 P2(상단)가 밀어낸 것이므로 P2 승리!
+         */
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI 요소
+        const startOverlay = document.getElementById('startOverlay');
+        const matchOverOverlay = document.getElementById('matchOverOverlay');
+        const bannerOverlay = document.getElementById('bannerOverlay');
+        const bannerTopText = document.getElementById('bannerTopText');
+        const bannerCenterText = document.getElementById('bannerCenterText');
+        const bannerBottomText = document.getElementById('bannerBottomText');
+
+        const btnVsAi = document.getElementById('btnVsAi');
+        const btnVsLocal = document.getElementById('btnVsLocal');
+        const rematchBtn = document.getElementById('rematchBtn');
+        const homeBtn = document.getElementById('homeBtn');
+        const muteBtn = document.getElementById('muteBtn');
+        const soundOnIcon = document.getElementById('soundOnIcon');
+        const soundOffIcon = document.getElementById('soundOffIcon');
+
+        const hudP2 = document.getElementById('hudP2');
+        const p2Label = document.getElementById('p2Label');
+        const p2Hint = document.getElementById('p2Hint');
+        const p1DotsEl = document.getElementById('p1Dots');
+        const p2DotsEl = document.getElementById('p2Dots');
+
+        const matchWinnerTitle = document.getElementById('matchWinnerTitle');
+        const matchScoreText = document.getElementById('matchScoreText');
+        const matchTopResult = document.getElementById('matchTopResult');
+        const matchBottomResult = document.getElementById('matchBottomResult');
+
+        // ------------------------------------------------------------
+        // Web Audio API 절차적 사운드 매니저
+        // ------------------------------------------------------------
+        let audioCtx = null;
+        let isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playPulseSound(isP1, isPower) {
+            if (isMuted || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            const base = isP1 ? 260 : 210;
+            osc.type = isPower ? 'sawtooth' : 'triangle';
+            osc.frequency.setValueAtTime(isPower ? base * 1.3 : base, now);
+            osc.frequency.exponentialRampToValueAtTime(isPower ? base * 0.45 : base * 0.65, now + (isPower ? 0.22 : 0.08));
+
+            gain.gain.setValueAtTime(isPower ? 0.16 : 0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + (isPower ? 0.24 : 0.09));
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + (isPower ? 0.25 : 0.1));
+        }
+
+        function playSuperBoostSound() {
+            if (isMuted || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const freqs = [523.25, 659.25, 783.99, 1046.5];
+            freqs.forEach((f, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(f, now + i * 0.04);
+                gain.gain.setValueAtTime(0.07, now + i * 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.26);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + i * 0.04);
+                osc.stop(now + i * 0.04 + 0.28);
+            });
+        }
+
+        function playWinSound() {
+            if (isMuted || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const notes = [392.0, 523.25, 659.25, 783.99];
+            notes.forEach((f, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(f, now + i * 0.09);
+                gain.gain.setValueAtTime(0.14, now + i * 0.09);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.4);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + i * 0.09);
+                osc.stop(now + i * 0.09 + 0.42);
+            });
+        }
+
+        muteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            isMuted = !isMuted;
+            soundOnIcon.classList.toggle('hidden', isMuted);
+            soundOffIcon.classList.toggle('hidden', !isMuted);
+        });
+
+        // ------------------------------------------------------------
+        // 게임 상태 변수
+        // ------------------------------------------------------------
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = window.devicePixelRatio || 1;
+
+        const WIN_ROUNDS = 2; // 3판 2선승제
+        const CHARGE_DURATION = 0.6; // 0.6초 차징 파워 펄스
+        const CORE_TOP_GOAL = 0.14; // 화면 높이 비율 상단 골인 지점
+        const CORE_BOTTOM_GOAL = 0.86; // 화면 높이 비율 하단 골인 지점
+
+        // 게임 모드 & 상태
+        let gameMode = 'AI'; // 'AI' | 'LOCAL'
+        let state = 'MENU'; // 'MENU' | 'COUNTDOWN' | 'PLAYING' | 'ROUND_OVER' | 'MATCH_OVER'
+
+        let p1Wins = 0;
+        let p2Wins = 0;
+
+        // 코어 위치 (-1: 상단 끝 / P1 득점, 0: 중앙, +1: 하단 끝 / P2 득점)
+        let coreNorm = 0;
+        let coreVel = 0;
+        let lastPusher = 1; // 1: P1, 2: P2 (황금 번개 발동 방향 판정용)
+
+        // 차징 상태 (각 플레이어 독립)
+        let p1Hold = { active: false, time: 0, pointerIds: new Set() };
+        let p2Hold = { active: false, time: 0, pointerIds: new Set() };
+
+        // 키보드 중복 입력 방지
+        let keysDown = new Set();
+
+        // AI 타이머
+        let aiNextTapTime = 0;
+
+        // 황금 번개(부스트) 아이템
+        let boostItem = {
+            active: false,
+            normPos: 0,
+            spawnTimer: 4.5,
+            pulse: 0
+        };
+
+        // 연출 변수
+        let shakeMagnitude = 0;
+        let timeScale = 1;
+        let slowMoTimer = 0;
+        let ripples = [];
+        let particles = [];
+        let flashAlpha = 0;
+        let flashColor = '#22d3ee';
+
+        // ------------------------------------------------------------
+        // 유틸리티 & UI 업데이트
+        // ------------------------------------------------------------
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = window.devicePixelRatio || 1;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function getCoreY() {
+            const topY = height * CORE_TOP_GOAL;
+            const botY = height * CORE_BOTTOM_GOAL;
+            return (topY + botY) / 2 + coreNorm * ((botY - topY) / 2);
+        }
+
+        function updateScoreDots() {
+            const p1Spans = p1DotsEl.querySelectorAll('span');
+            const p2Spans = p2DotsEl.querySelectorAll('span');
+            p1Spans.forEach((s, i) => {
+                s.classList.toggle('dot-p1-win', i < p1Wins);
+            });
+            p2Spans.forEach((s, i) => {
+                s.classList.toggle('dot-p2-win', i < p2Wins);
+            });
+        }
+
+        function showBanner(center, top = '', bottom = '', topColor = '', bottomColor = '') {
+            bannerCenterText.textContent = center;
+            if (top) {
+                bannerTopText.textContent = top;
+                bannerTopText.className = `text-3xl sm:text-5xl font-black mb-8 rotate-180-ui ${topColor}`;
+                bannerTopText.classList.remove('hidden');
+            } else {
+                bannerTopText.classList.add('hidden');
+            }
+            if (bottom) {
+                bannerBottomText.textContent = bottom;
+                bannerBottomText.className = `text-3xl sm:text-5xl font-black mt-8 ${bottomColor}`;
+                bannerBottomText.classList.remove('hidden');
+            } else {
+                bannerBottomText.classList.add('hidden');
+            }
+            bannerOverlay.classList.remove('hidden');
+            bannerOverlay.classList.add('flex');
+        }
+
+        function hideBanner() {
+            bannerOverlay.classList.add('hidden');
+            bannerOverlay.classList.remove('flex');
+        }
+
+        // ------------------------------------------------------------
+        // 게임 시작 & 라운드 진행
+        // ------------------------------------------------------------
+        function startMatch(mode) {
+            initAudio();
+            gameMode = mode;
+            p1Wins = 0;
+            p2Wins = 0;
+            updateScoreDots();
+
+            // 2인 로컬 대전 시 상단 HUD 180도 회전
+            if (gameMode === 'LOCAL') {
+                p2Label.textContent = 'P2';
+                hudP2.classList.add('rotate-180-ui');
+                p2Hint.classList.remove('opacity-0');
+            } else {
+                p2Label.textContent = 'AI';
+                hudP2.classList.remove('rotate-180-ui');
+                p2Hint.classList.add('opacity-0');
+            }
+
+            startOverlay.classList.add('hidden');
+            matchOverOverlay.classList.add('hidden');
+            matchOverOverlay.classList.remove('flex');
+
+            startRound();
+        }
+
+        function startRound() {
+            coreNorm = 0;
+            coreVel = 0;
+            lastPusher = 1;
+            p1Hold.active = false;
+            p1Hold.time = 0;
+            p2Hold.active = false;
+            p2Hold.time = 0;
+            boostItem.active = false;
+            boostItem.spawnTimer = 4.0 + Math.random() * 2.5;
+            ripples = [];
+            particles = [];
+            timeScale = 1;
+            slowMoTimer = 0;
+            shakeMagnitude = 0;
+            flashAlpha = 0;
+
+            state = 'COUNTDOWN';
+            showBanner('3');
+            setTimeout(() => { if (state === 'COUNTDOWN') showBanner('2'); }, 650);
+            setTimeout(() => { if (state === 'COUNTDOWN') showBanner('1'); }, 1300);
+            setTimeout(() => {
+                if (state === 'COUNTDOWN') {
+                    showBanner('PUSH!');
+                    state = 'PLAYING';
+                    aiNextTapTime = performance.now() + 260;
+                    setTimeout(() => {
+                        if (state === 'PLAYING') hideBanner();
+                    }, 450);
+                }
+            }, 1950);
+        }
+
+        // ------------------------------------------------------------
+        // 펄스 발동 & 이펙트
+        // ------------------------------------------------------------
+        function spawnRipple(x, y, color, maxRadius, lineWidth = 4) {
+            ripples.push({ x, y, radius: 12, maxRadius, color, lineWidth, alpha: 0.9 });
+        }
+
+        function spawnSparks(x, y, color, count = 12, speed = 260) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const spd = speed * (0.35 + Math.random() * 0.8);
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    size: 2.5 + Math.random() * 3.5,
+                    color,
+                    life: 1,
+                    decay: 1.8 + Math.random() * 1.2
+                });
+            }
+        }
+
+        /**
+         * 플레이어 펄스 발사
+         * @param {number} player - 1 (하단 시안) 또는 2 (상단 코랄)
+         * @param {boolean} isPower - 0.6초 차징 파워 펄스 여부
+         */
+        function triggerPulse(player, isPower = false) {
+            if (state !== 'PLAYING') return;
+
+            const isP1 = player === 1;
+            const color = isP1 ? '#22d3ee' : '#fb7185';
+            const dir = isP1 ? -1 : 1; // P1은 위로(-), P2는 아래로(+)
+            const pushForce = isPower ? 0.34 : 0.115;
+
+            coreVel += dir * pushForce * 3.8;
+            lastPusher = player;
+
+            const coreY = getCoreY();
+            const originY = isP1 ? height * 0.9 : height * 0.1;
+
+            // 타격감 이펙트
+            spawnRipple(width / 2, originY, color, isPower ? width * 0.55 : width * 0.32, isPower ? 7 : 4);
+            spawnRipple(width / 2, coreY, color, isPower ? 140 : 80, isPower ? 5 : 3);
+            spawnSparks(width / 2, coreY, color, isPower ? 22 : 9, isPower ? 340 : 190);
+
+            shakeMagnitude = Math.max(shakeMagnitude, isPower ? 11 : 3.5);
+            playPulseSound(isP1, isPower);
+
+            if (isPower) {
+                flashColor = color;
+                flashAlpha = 0.22;
+            }
+        }
+
+        /**
+         * 황금 번개(슈퍼 펄스) 발동
+         */
+        function triggerSuperBoost(winnerPlayer) {
+            const isP1 = winnerPlayer === 1;
+            const dir = isP1 ? -1 : 1;
+            const coreY = getCoreY();
+
+            coreVel += dir * 1.95; // 강력한 역전 넉백!
+            shakeMagnitude = 18;
+            flashColor = '#fbbf24';
+            flashAlpha = 0.35;
+            slowMoTimer = 0.16;
+
+            spawnRipple(width / 2, coreY, '#fbbf24', Math.max(width, height) * 0.45, 9);
+            spawnSparks(width / 2, coreY, '#fbbf24', 36, 420);
+            playSuperBoostSound();
+
+            boostItem.active = false;
+            boostItem.spawnTimer = 6.0 + Math.random() * 3.0;
+        }
+
+        /**
+         * 라운드 종료 & 득점 처리
+         */
+        function finishRound(winner) {
+            state = 'ROUND_OVER';
+            const isP1Win = winner === 1;
+
+            if (isP1Win) p1Wins++;
+            else p2Wins++;
+            updateScoreDots();
+
+            slowMoTimer = 0.45;
+            shakeMagnitude = 22;
+            flashColor = isP1Win ? '#22d3ee' : '#fb7185';
+            flashAlpha = 0.4;
+
+            const goalY = getCoreY();
+            spawnSparks(width / 2, goalY, flashColor, 48, 460);
+            playWinSound();
+
+            if (gameMode === 'LOCAL') {
+                showBanner(
+                    '',
+                    isP1Win ? '패배...' : '라운드 승리!',
+                    isP1Win ? '라운드 승리!' : '패배...',
+                    isP1Win ? 'text-slate-400' : 'text-rose-400 neon-coral',
+                    isP1Win ? 'text-cyan-400 neon-cyan' : 'text-slate-400'
+                );
+            } else {
+                showBanner(
+                    isP1Win ? '라운드 승리!' : 'AI 득점!',
+                    '', '', '', ''
+                );
+            }
+
+            setTimeout(() => {
+                if (p1Wins >= WIN_ROUNDS || p2Wins >= WIN_ROUNDS) {
+                    showMatchOver(p1Wins >= WIN_ROUNDS ? 1 : 2);
+                } else {
+                    startRound();
+                }
+            }, 1500);
+        }
+
+        function showMatchOver(winner) {
+            state = 'MATCH_OVER';
+            hideBanner();
+
+            const isP1Win = winner === 1;
+            matchWinnerTitle.textContent = isP1Win ? 'P1 승리!' : (gameMode === 'AI' ? 'AI 승리!' : 'P2 승리!');
+            matchWinnerTitle.className = `text-3xl sm:text-4xl font-black mb-2 ${isP1Win ? 'text-cyan-400 neon-cyan' : 'text-rose-400 neon-coral'}`;
+            matchScoreText.textContent = `${p1Wins} : ${p2Wins}`;
+
+            if (gameMode === 'LOCAL') {
+                matchTopResult.textContent = isP1Win ? '패배...' : '🏆 승리!';
+                matchTopResult.className = `mb-6 rotate-180-ui text-3xl sm:text-4xl font-black ${isP1Win ? 'text-slate-400' : 'text-rose-400 neon-coral'}`;
+                matchTopResult.classList.remove('hidden');
+
+                matchBottomResult.textContent = isP1Win ? '🏆 승리!' : '패배...';
+                matchBottomResult.className = `mt-6 text-3xl sm:text-4xl font-black ${isP1Win ? 'text-cyan-400 neon-cyan' : 'text-slate-400'}`;
+                matchBottomResult.classList.remove('hidden');
+            } else {
+                matchTopResult.classList.add('hidden');
+                matchBottomResult.classList.add('hidden');
+            }
+
+            matchOverOverlay.classList.remove('hidden');
+            matchOverOverlay.classList.add('flex');
+        }
+
+        // ------------------------------------------------------------
+        // 업데이트 루프
+        // ------------------------------------------------------------
+        let lastTime = 0;
+
+        function update(rawDt) {
+            // 슬로우 모션 처리
+            if (slowMoTimer > 0) {
+                slowMoTimer -= rawDt;
+                timeScale = 0.3;
+            } else {
+                timeScale += (1 - timeScale) * Math.min(1, rawDt * 8);
+            }
+            const dt = rawDt * timeScale;
+
+            // 화면 흔들림 및 플래시 감쇠
+            shakeMagnitude *= Math.pow(0.01, rawDt);
+            if (shakeMagnitude < 0.2) shakeMagnitude = 0;
+            flashAlpha = Math.max(0, flashAlpha - rawDt * 1.4);
+
+            // 차징 게이지 업데이트
+            if (state === 'PLAYING') {
+                if (p1Hold.active) p1Hold.time = Math.min(CHARGE_DURATION, p1Hold.time + rawDt);
+                if (p2Hold.active) p2Hold.time = Math.min(CHARGE_DURATION, p2Hold.time + rawDt);
+
+                // AI 로직 (보통 난이도: 일정 간격 + 밀릴 때 조금 더 빠르게)
+                if (gameMode === 'AI') {
+                    const now = performance.now();
+                    if (now >= aiNextTapTime) {
+                        triggerPulse(2, Math.random() < 0.08);
+                        // 코어가 상단(AI 쪽)으로 밀리면 약간 더 분발하는 고무줄 밸런스
+                        const urgency = coreNorm < -0.25 ? 0.72 : (coreNorm > 0.35 ? 1.15 : 1.0);
+                        aiNextTapTime = now + (225 + Math.random() * 145) * urgency;
+                    }
+                }
+
+                // 코어 물리 이동 및 마찰력
+                coreNorm += coreVel * dt;
+                coreVel *= Math.pow(0.045, dt);
+
+                // 황금 번개(부스트) 생성 및 충돌 검사
+                if (!boostItem.active) {
+                    boostItem.spawnTimer -= rawDt;
+                    if (boostItem.spawnTimer <= 0) {
+                        boostItem.active = true;
+                        boostItem.normPos = (Math.random() - 0.5) * 0.65; // 중앙 근처
+                        boostItem.pulse = 0;
+                    }
+                } else {
+                    boostItem.pulse += rawDt * 6;
+                    if (Math.abs(coreNorm - boostItem.normPos) < 0.085) {
+                        triggerSuperBoost(lastPusher);
+                    }
+                }
+
+                // 골인 판정
+                if (coreNorm <= -1) {
+                    coreNorm = -1;
+                    finishRound(1); // P1이 상단까지 밀어냄
+                } else if (coreNorm >= 1) {
+                    coreNorm = 1;
+                    finishRound(2); // P2가 하단까지 밀어냄
+                }
+            }
+
+            // 리플 업데이트
+            for (let i = ripples.length - 1; i >= 0; i--) {
+                const r = ripples[i];
+                r.radius += (r.maxRadius - r.radius) * Math.min(1, rawDt * 9);
+                r.alpha -= rawDt * 2.1;
+                if (r.alpha <= 0) ripples.splice(i, 1);
+            }
+
+            // 파티클 업데이트
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * rawDt;
+                p.y += p.vy * rawDt;
+                p.vx *= 0.94;
+                p.vy *= 0.94;
+                p.life -= p.decay * rawDt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        // ------------------------------------------------------------
+        // 렌더링 루프
+        // ------------------------------------------------------------
+        function draw() {
+            const topGoalY = height * CORE_TOP_GOAL;
+            const botGoalY = height * CORE_BOTTOM_GOAL;
+            const coreY = getCoreY();
+
+            // 배경 클리어
+            ctx.fillStyle = '#070b18';
+            ctx.fillRect(0, 0, width, height);
+
+            // 스크린 쉐이크 적용
+            const sx = (Math.random() - 0.5) * shakeMagnitude * 2;
+            const sy = (Math.random() - 0.5) * shakeMagnitude * 2;
+            ctx.save();
+            ctx.translate(sx, sy);
+
+            // 1. 상단(코랄 레드) / 하단(시안) 영역 분할 배경
+            const topGrad = ctx.createLinearGradient(0, 0, 0, coreY);
+            topGrad.addColorStop(0, 'rgba(251, 113, 133, 0.24)');
+            topGrad.addColorStop(1, 'rgba(251, 113, 133, 0.04)');
+            ctx.fillStyle = topGrad;
+            ctx.fillRect(0, 0, width, coreY);
+
+            const botGrad = ctx.createLinearGradient(0, coreY, 0, height);
+            botGrad.addColorStop(0, 'rgba(34, 211, 238, 0.04)');
+            botGrad.addColorStop(1, 'rgba(34, 211, 238, 0.24)');
+            ctx.fillStyle = botGrad;
+            ctx.fillRect(0, coreY, width, height - coreY);
+
+            // 2. 중앙 트랙 가이드 라인 & 골라인
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(width / 2, topGoalY);
+            ctx.lineTo(width / 2, botGoalY);
+            ctx.stroke();
+
+            // 상단 골라인 (P1 목표)
+            ctx.strokeStyle = 'rgba(251, 113, 133, 0.5)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([8, 8]);
+            ctx.beginPath();
+            ctx.moveTo(width * 0.08, topGoalY);
+            ctx.lineTo(width * 0.92, topGoalY);
+            ctx.stroke();
+
+            // 하단 골라인 (P2 목표)
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.5)';
+            ctx.beginPath();
+            ctx.moveTo(width * 0.08, botGoalY);
+            ctx.lineTo(width * 0.92, botGoalY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 3. 차징 게이지 시각 효과 (0.6초 꾹 누를 때)
+            if (p1Hold.active && p1Hold.time > 0.08) {
+                const ratio = p1Hold.time / CHARGE_DURATION;
+                ctx.save();
+                ctx.fillStyle = ratio >= 1 ? 'rgba(34, 211, 238, 0.95)' : 'rgba(34, 211, 238, 0.5)';
+                ctx.shadowColor = '#22d3ee';
+                ctx.shadowBlur = ratio >= 1 ? 18 : 8;
+                const barW = Math.min(260, width * 0.65) * ratio;
+                ctx.fillRect(width / 2 - barW / 2, height - 10, barW, 6);
+                ctx.restore();
+            }
+            if (p2Hold.active && p2Hold.time > 0.08 && gameMode === 'LOCAL') {
+                const ratio = p2Hold.time / CHARGE_DURATION;
+                ctx.save();
+                ctx.fillStyle = ratio >= 1 ? 'rgba(251, 113, 133, 0.95)' : 'rgba(251, 113, 133, 0.5)';
+                ctx.shadowColor = '#fb7185';
+                ctx.shadowBlur = ratio >= 1 ? 18 : 8;
+                const barW = Math.min(260, width * 0.65) * ratio;
+                ctx.fillRect(width / 2 - barW / 2, 4, barW, 6);
+                ctx.restore();
+            }
+
+            // 4. 동심원 리플 효과
+            ripples.forEach(r => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, r.alpha);
+                ctx.strokeStyle = r.color;
+                ctx.lineWidth = r.lineWidth;
+                ctx.beginPath();
+                ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // 5. 황금 번개(부스트) 아이템
+            if (boostItem.active) {
+                const by = (topGoalY + botGoalY) / 2 + boostItem.normPos * ((botGoalY - topGoalY) / 2);
+                const scale = 1 + Math.sin(boostItem.pulse) * 0.14;
+                ctx.save();
+                ctx.translate(width / 2, by);
+                ctx.scale(scale, scale);
+                ctx.shadowColor = '#fbbf24';
+                ctx.shadowBlur = 24;
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.2)';
+                ctx.beginPath();
+                ctx.arc(0, 0, 26, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                ctx.font = 'bold 24px "Noto Sans KR"';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#fef08a';
+                ctx.fillText('⚡', 0, 1);
+                ctx.restore();
+            }
+
+            // 6. 줄다리기 경계선 & 중앙 에너지 코어
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = '#ffffff';
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.moveTo(0, coreY);
+            ctx.lineTo(width, coreY);
+            ctx.stroke();
+
+            // 코어 외곽 글로우
+            const coreRadius = Math.min(34, Math.max(24, width * 0.065));
+            const coreGrad = ctx.createRadialGradient(width / 2, coreY, 4, width / 2, coreY, coreRadius * 1.9);
+            coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+            coreGrad.addColorStop(0.4, coreNorm < 0 ? 'rgba(34, 211, 238, 0.7)' : (coreNorm > 0 ? 'rgba(251, 113, 133, 0.7)' : 'rgba(255, 255, 255, 0.5)'));
+            coreGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = coreGrad;
+            ctx.beginPath();
+            ctx.arc(width / 2, coreY, coreRadius * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 코어 본체
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(width / 2, coreY, coreRadius * 0.62, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // 7. 파티클 스파크
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 8. 충격 플래시 오버레이
+            if (flashAlpha > 0) {
+                ctx.fillStyle = flashColor;
+                ctx.globalAlpha = flashAlpha;
+                ctx.fillRect(-20, -20, width + 40, height + 40);
+                ctx.globalAlpha = 1;
+            }
+
+            ctx.restore();
+        }
+
+        function loop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+            update(dt);
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // ------------------------------------------------------------
+        // 입력 이벤트 (멀티터치 / 마우스 / 키보드)
+        // ------------------------------------------------------------
+        canvas.addEventListener('pointerdown', (e) => {
+            if (state !== 'PLAYING') return;
+            initAudio();
+
+            const isTopHalf = e.clientY < height / 2;
+            if (isTopHalf && gameMode === 'LOCAL') {
+                p2Hold.pointerIds.add(e.pointerId);
+                p2Hold.active = true;
+                p2Hold.time = 0;
+            } else {
+                p1Hold.pointerIds.add(e.pointerId);
+                p1Hold.active = true;
+                p1Hold.time = 0;
+            }
+        });
+
+        function releasePointer(e) {
+            if (p1Hold.pointerIds.has(e.pointerId)) {
+                p1Hold.pointerIds.delete(e.pointerId);
+                if (p1Hold.pointerIds.size === 0 && p1Hold.active) {
+                    const isPower = p1Hold.time >= CHARGE_DURATION;
+                    p1Hold.active = false;
+                    p1Hold.time = 0;
+                    triggerPulse(1, isPower);
+                }
+            }
+            if (p2Hold.pointerIds.has(e.pointerId)) {
+                p2Hold.pointerIds.delete(e.pointerId);
+                if (p2Hold.pointerIds.size === 0 && p2Hold.active) {
+                    const isPower = p2Hold.time >= CHARGE_DURATION;
+                    p2Hold.active = false;
+                    p2Hold.time = 0;
+                    triggerPulse(2, isPower);
+                }
+            }
+        }
+
+        window.addEventListener('pointerup', releasePointer);
+        window.addEventListener('pointercancel', releasePointer);
+
+        // 키보드 조작 (P1: Space / ArrowDown, P2: W / ArrowUp)
+        window.addEventListener('keydown', (e) => {
+            const code = e.code;
+            if (['Space', 'ArrowUp', 'ArrowDown'].includes(code)) e.preventDefault();
+            if (keysDown.has(code)) return;
+            keysDown.add(code);
+
+            if (state !== 'PLAYING') return;
+            initAudio();
+
+            if (code === 'Space' || code === 'ArrowDown') {
+                p1Hold.active = true;
+                p1Hold.time = 0;
+            } else if ((code === 'KeyW' || code === 'ArrowUp') && gameMode === 'LOCAL') {
+                p2Hold.active = true;
+                p2Hold.time = 0;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const code = e.code;
+            keysDown.delete(code);
+            if (state !== 'PLAYING') return;
+
+            if (code === 'Space' || code === 'ArrowDown') {
+                if (p1Hold.active) {
+                    const isPower = p1Hold.time >= CHARGE_DURATION;
+                    p1Hold.active = false;
+                    p1Hold.time = 0;
+                    triggerPulse(1, isPower);
+                }
+            } else if ((code === 'KeyW' || code === 'ArrowUp') && gameMode === 'LOCAL') {
+                if (p2Hold.active) {
+                    const isPower = p2Hold.time >= CHARGE_DURATION;
+                    p2Hold.active = false;
+                    p2Hold.time = 0;
+                    triggerPulse(2, isPower);
+                }
+            }
+        });
+
+        // 버튼 이벤트
+        btnVsAi.addEventListener('click', () => startMatch('AI'));
+        btnVsLocal.addEventListener('click', () => startMatch('LOCAL'));
+        rematchBtn.addEventListener('click', () => startMatch(gameMode));
+        homeBtn.addEventListener('click', () => {
+            state = 'MENU';
+            matchOverOverlay.classList.add('hidden');
+            matchOverOverlay.classList.remove('flex');
+            startOverlay.classList.remove('hidden');
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // 초기화
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            requestAnimationFrame(loop);
+        });
+    </script>
+</body>
+</html>
