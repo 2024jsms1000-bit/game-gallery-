@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T01:56:28.200Z",
+  "updatedAt": "2026-12-30T01:59:40.414Z",
   "games": [
     {
       "id": "1203",
@@ -171,6 +171,19 @@
       "updatedAt": "2026-12-30T01:56:28.200Z"
     },
     {
+      "id": "1217",
+      "studentNo": "1217",
+      "name": "이현민",
+      "title": "모던 체스 (Modern Chess)",
+      "file": "1217.html",
+      "driveId": "1tF6I__4tXXxMEFTOnrzzxG06lGJLbNm4",
+      "sourceName": "1217이현민.html",
+      "hash": "a08709b9280e2947",
+      "size": 49289,
+      "addedAt": "2026-12-30T01:59:40.414Z",
+      "updatedAt": "2026-12-30T01:59:40.414Z"
+    },
+    {
       "id": "1219",
       "studentNo": "1219",
       "name": "진현",
@@ -195,7 +208,26 @@
       "size": 61815,
       "addedAt": "2026-12-30T01:56:28.200Z",
       "updatedAt": "2026-12-30T01:56:28.200Z"
+    },
+    {
+      "id": "1223",
+      "studentNo": "1223",
+      "name": "홍유나",
+      "title": "수박게임 - 과일 합치기",
+      "file": "1223.html",
+      "driveId": "1xCPwEVg8UbN_hBZk029ZNqzj3vwhpM_0",
+      "sourceName": "1223홍유나.html",
+      "hash": "e72ce7f93b931ff2",
+      "size": 36661,
+      "addedAt": "2026-12-30T01:59:40.414Z",
+      "updatedAt": "2026-12-30T01:59:40.414Z"
     }
   ],
-  "rejected": []
+  "rejected": [
+    {
+      "who": "space_sus.html",
+      "reason": "파일명에서 학번·이름을 찾지 못함",
+      "fix": "파일 이름을 내 학번으로 저장해서 다시 올려 주세요. 예) 3115.html"
+    }
+  ]
 }
